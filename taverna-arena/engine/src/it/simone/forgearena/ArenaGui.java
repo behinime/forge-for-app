@@ -36,11 +36,20 @@ public final class ArenaGui implements IGuiBase {
     @Override public boolean isLibgdxPort() { return false; }
     @Override public String getCurrentVersion() { return "arena"; }
     @Override public String getUserAgent() { return "Forge/" + forge.util.BuildInfo.getVersionString() + " (forge-arena)"; }
+    /** Our "UI thread": a single worker that plays the role of Swing's EDT. */
+    private static volatile Thread edtThread;
+    private static final java.util.concurrent.ExecutorService EDT = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "arena-edt"); t.setDaemon(true); edtThread = t; return t; });
     @Override public void invokeInEdtNow(Runnable runnable) { runnable.run(); }
-    @Override public void invokeInEdtLater(Runnable runnable) { runnable.run(); }
-    @Override public void invokeInEdtAndWait(Runnable proc) { proc.run(); }
-    @Override public void runBackgroundTask(String message, Runnable task) { task.run(); }
-    @Override public boolean isGuiThread() { return true; }
+    @Override public void invokeInEdtLater(Runnable runnable) { EDT.execute(wrap(runnable)); }
+    @Override public void invokeInEdtAndWait(Runnable proc) {
+        if (isGuiThread()) { proc.run(); return; }
+        try { EDT.submit(wrap(proc)).get(); } catch (Exception e) { throw new RuntimeException(e); }
+    }
+    @Override public void runBackgroundTask(String message, Runnable task) { new Thread(task, "Game-bg").start(); }
+    @Override public boolean isGuiThread() { return Thread.currentThread() == edtThread; }
+    private static Runnable wrap(Runnable r) { return () -> { try { r.run(); } catch (Throwable t) { t.printStackTrace(); } }; }
+    public static void runOnEdt(Runnable r) { EDT.execute(wrap(r)); }
     @Override public String getAssetsDir() { return assetsDir; }
     @Override public ImageFetcher getImageFetcher() { return null; }
     @Override public ISkinImage getSkinIcon(FSkinProp skinProp) { return null; }
@@ -74,7 +83,7 @@ public final class ArenaGui implements IGuiBase {
     @Override public void showSpellShop() { }
     @Override public void showBazaar() { }
     @Override public IGuiGame getNewGuiGame() { return null; }
-    @Override public HostedMatch hostMatch() { return null; }
+    @Override public HostedMatch hostMatch() { return new HostedMatch(); }
     @Override public UpnpServiceConfiguration getUpnpPlatformService() { return null; }
     @Override public boolean hasNetGame() { return false; }
 }

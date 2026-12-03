@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
         Window w = getWindow();
         w.setStatusBarColor(Color.parseColor("#1c1714"));
         w.setNavigationBarColor(Color.parseColor("#1c1714"));
+        w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#1c1714"));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -49,7 +50,7 @@ public class MainActivity extends Activity {
                 if (path == null || path.length() <= 1) path = "/index.html";
                 try {
                     InputStream in = getAssets().open("web" + path);
-                    String mime = path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "application/javascript" : path.endsWith(".css") ? "text/css" : "application/octet-stream";
+                    String mime = path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "application/javascript" : path.endsWith(".css") ? "text/css" : path.endsWith(".png") ? "image/png" : "application/octet-stream";
                     return new WebResourceResponse(mime, "utf-8", in);
                 } catch (Exception e) {
                     return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null);
@@ -109,6 +110,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    void push(final String json) {
+        runOnUiThread(() -> web.evaluateJavascript("window.onArena(" + JSONObject.quote(json) + ")", null));
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack()", v -> {
+            if (!"true".equals(v)) runOnUiThread(MainActivity.super::onBackPressed);
+        });
+    }
+
     class Bridge {
         @JavascriptInterface
         public String deviceInfo() {
@@ -116,7 +128,7 @@ public class MainActivity extends Activity {
             ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
             am.getMemoryInfo(mi);
             Runtime rt = Runtime.getRuntime();
-            return "RAM telefono: " + (mi.totalMem >> 20) + " MB · memoria per l'app: " + (rt.maxMemory() >> 20) + " MB · core: " + rt.availableProcessors();
+            return "RAM " + (mi.totalMem >> 20) + " MB, app " + (rt.maxMemory() >> 20) + " MB, core " + rt.availableProcessors();
         }
 
         @JavascriptInterface
@@ -130,14 +142,19 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void playAiVsAi(final long seed) {
-            bg(() -> {
-                try {
-                    String d1 = asset("decks/goblin.dck"), d2 = asset("decks/elfi.dck");
-                    js("onStatus", "Partita in corso...");
-                    js("onGame", it.simone.forgearena.SimRunner.playAiVsAi(d1, d2, seed));
-                } catch (IOException e) { throw new RuntimeException(e); }
-            });
+        public void start(final String myDeck, final String aiDeck, final String profile) {
+            bg(() -> it.simone.forgearena.ArenaMatch.start(myDeck, aiDeck, "Tu", profile, MainActivity.this::push));
+        }
+
+        @JavascriptInterface
+        public void action(final String json) {
+            it.simone.forgearena.ArenaMatch.action(json);
+        }
+
+        @JavascriptInterface
+        public String cardInfo(final String namesJson) {
+            try { return it.simone.forgearena.CardInfo.lookup(namesJson); }
+            catch (Throwable t) { return "{}"; }
         }
     }
 }

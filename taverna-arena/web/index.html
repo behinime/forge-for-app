@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="it"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Taverna Arena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral+SC:wght@600;700&family=Source+Sans+3:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head><body>
+<div id="app">
+
+<!-- ============ HOME ============ -->
+<section class="screen is-active" id="scrHome">
+  <header class="top">
+    <div class="av art-r mtn"></div>
+    <div class="t"><h1 class="big">Taverna Arena</h1><span class="kicker">Duel Commander contro l'IA</span></div>
+  </header>
+  <div class="scroll">
+    <div class="panel hero">
+      <div class="art art-r mtn" id="heroArt"><div class="cap"><div class="ttl">La sfida</div><div class="sub">Il tuo mazzo contro l'IA di Forge</div></div></div>
+      <div class="vs">
+        <button class="side" id="pickMine"><span class="kicker">Tu</span><b id="myDeckName">—</b><small id="myDeckCmdr">scegli un mazzo</small></button>
+        <div class="vsx">vs</div>
+        <button class="side r" id="pickAi"><span class="kicker">IA</span><b id="aiDeckName">—</b><small>tocca per cambiare</small></button>
+      </div>
+    </div>
+    <div class="sec">Forza dell'IA</div>
+    <div class="chips" id="aiLevel">
+      <button class="chip" data-v="Cautious">Facile</button>
+      <button class="chip" data-v="Default">Normale</button>
+      <button class="chip" data-v="Hard">Difficile</button>
+    </div>
+    <div class="sec">Ultime partite <small id="recSum"></small></div>
+    <div id="recent" class="list"></div>
+    <div id="engineStatus" class="note"></div>
+  </div>
+  <div class="dock">
+    <div class="grid2">
+      <button class="btn b-ghost sm" id="goDecks"><span class="bi">▤</span>Mazzi</button>
+      <button class="btn b-ghost sm" id="goRules"><span class="bi">?</span>Come si gioca</button>
+    </div>
+    <button class="btn b-main tall" id="btnPlay"><span class="bi">⚔</span><span class="two"><span>Gioca</span><small id="playSub">preparo il motore…</small></span></button>
+  </div>
+</section>
+
+<!-- ============ DECKS LIST ============ -->
+<section class="screen" id="scrDecks">
+  <header class="top"><button class="ib" data-back>‹</button><div class="t"><span class="kicker">I tuoi mazzi</span><h1>Mazzi</h1></div></header>
+  <div class="scroll"><div id="deckList" class="decks"></div>
+    <button class="add" id="btnImport"><i>+</i>Importa un mazzo</button>
+  </div>
+</section>
+
+<!-- ============ DECK DETAIL ============ -->
+<section class="screen" id="scrDeck">
+  <header class="top"><button class="ib" data-back>‹</button><div class="t"><span class="kicker">Mazzo</span><h1 id="deckTitle">—</h1></div><button class="ib" id="deckMenu">⋯</button></header>
+  <div class="chips" id="deckFilter">
+    <button class="chip on" data-f="all">Tutte</button><button class="chip" data-f="creature">Creature</button><button class="chip" data-f="land">Terre</button><button class="chip" data-f="other">Altro</button><button class="chip" data-f="noset">Senza edizione</button>
+  </div>
+  <div class="scroll"><div id="deckCards" class="list"></div></div>
+</section>
+
+<!-- ============ IMPORT ============ -->
+<section class="screen" id="scrImport">
+  <header class="top"><button class="ib" data-back>‹</button><div class="t"><span class="kicker">Nuovo mazzo</span><h1>Importa</h1></div></header>
+  <div class="scroll pad">
+    <label class="lbl">Nome del mazzo</label>
+    <input id="impName" class="field" placeholder="Es. Krenko Goblins">
+    <label class="lbl">Lista delle carte</label>
+    <textarea id="impText" class="field area" placeholder="Incolla la lista da Moxfield, Archidekt o un file di testo.&#10;1 Krenko, Tin Street Kingpin (WAR) 137 *CMDR*&#10;1 Sol Ring (C21) 263&#10;..."></textarea>
+    <p class="note">Se una riga ha la sigla dell'edizione, come "(C21) 263", la tengo. Le altre le puoi scegliere dopo, carta per carta.</p>
+    <div id="impMsg" class="note"></div>
+  </div>
+  <div class="dock"><button class="btn b-keep" id="btnDoImport"><span class="bi">✓</span>Importa</button></div>
+</section>
+
+<!-- ============ GAME ============ -->
+<section class="screen game" id="scrGame">
+  <div class="pbar opp" id="oppBar"></div>
+  <div class="bf opp" id="oppField"></div>
+  <div class="mid">
+    <div class="phases" id="phases"></div>
+    <div class="stack" id="stack"></div>
+  </div>
+  <div class="bf me" id="myField"></div>
+  <div class="pbar me" id="myBar"></div>
+  <div class="hand" id="hand"></div>
+  <div class="prompt" id="prompt">
+    <div class="pmsg" id="pmsg"></div>
+    <div class="pbtns"><button class="btn b-ghost" id="b2"></button><button class="btn b-main" id="b1"></button></div>
+  </div>
+</section>
+
+</div>
+
+<!-- sheet / dialogs -->
+<div class="veil" id="veil"></div>
+<div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="zoom" id="zoom"></div>
+<div class="toast" id="toast"></div>
+
+<script src="sample-decks.js"></script>
+<script src="app.js"></script>
+</body></html>

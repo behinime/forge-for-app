@@ -32,12 +32,36 @@ public final class SimRunner {
         }
         GuiBase.setInterface(new ArenaGui(assetsDir));
         FModel.initialize(null, null);
+        forge.localinstance.properties.ForgePreferences fp = FModel.getPreferences();
+        fp.setPref(forge.localinstance.properties.ForgePreferences.FPref.UI_RECORD_REPLAYS, false);
+        fp.setPref(forge.localinstance.properties.ForgePreferences.FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS, true);
+        fp.setPref(forge.localinstance.properties.ForgePreferences.FPref.UI_SHOW_AUTOTAP_PREVIEW, true);
+        fp.save();
         initialized = true;
         return "Motore pronto in " + (System.currentTimeMillis() - t) + " ms";
     }
 
+    /** Keeps "Name|SET|[num]" only when the engine knows that printing; otherwise falls back to the set or to the name. */
+    static String sanitizeLine(String line) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d+)\\s+([^|]+)\\|([^|]+)(?:\\|\\[([^\\]]+)\\])?\\s*$").matcher(line.trim());
+        if (!m.matches()) return line;
+        String qty = m.group(1), name = m.group(2).trim(), set = m.group(3).trim(), num = m.group(4);
+        try {
+            List<forge.item.PaperCard> all = FModel.getMagicDb().getCommonCards().getAllCards(name);
+            boolean setOk = false;
+            for (forge.item.PaperCard pc : all) {
+                if (!pc.getEdition().equalsIgnoreCase(set)) continue;
+                setOk = true;
+                if (num != null && num.equalsIgnoreCase(pc.getCollectorNumber())) return qty + " " + name + "|" + pc.getEdition() + "|[" + pc.getCollectorNumber() + "]";
+            }
+            if (setOk) return qty + " " + name + "|" + set.toUpperCase();
+        } catch (Exception ignored) { }
+        return qty + " " + name;
+    }
+
     public static Deck parseDeck(String text) {
-        List<String> lines = Arrays.asList(text.split("\\r?\\n"));
+        List<String> lines = new ArrayList<>();
+        for (String l : text.split("\\r?\\n")) lines.add(l.startsWith("[") || l.contains("=") ? l : sanitizeLine(l));
         return DeckSerializer.fromSections(FileSection.parseSections(lines));
     }
 

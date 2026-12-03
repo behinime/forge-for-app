@@ -1,0 +1,560 @@
+package it.simone.forgearena;
+
+import com.google.common.collect.Multiset;
+import com.google.gson.*;
+import forge.LobbyPlayer;
+import forge.card.MagicColor;
+import forge.deck.CardPool;
+import forge.game.GameEntityView;
+import forge.game.GameView;
+import forge.game.card.CardView;
+import forge.game.card.CounterType;
+import forge.game.combat.CombatView;
+import forge.game.phase.PhaseType;
+import forge.game.player.DelayedReveal;
+import forge.game.player.IHasIcon;
+import forge.game.player.PlayerView;
+import forge.game.spellability.SpellAbilityView;
+import forge.game.spellability.StackItemView;
+import forge.game.zone.ZoneType;
+import forge.gamemodes.match.AbstractGuiGame;
+import forge.interfaces.IGameController;
+import forge.item.PaperCard;
+import forge.localinstance.skin.FSkinProp;
+import forge.trackable.TrackableCollection;
+import forge.util.FSerializableFunction;
+import forge.util.ITriggerEvent;
+
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Forge match UI that lives in a web page. The engine state is pushed as JSON snapshots;
+ * the page sends back taps and answers. Questions that Forge asks synchronously
+ * (choices, confirmations, orderings...) block the game thread until the page answers.
+ */
+public class WebGuiGame extends AbstractGuiGame {
+    public interface Transport { void send(String json); }
+
+    private static final ITriggerEvent TAP = new ITriggerEvent() {
+        public int getButton() { return 1; }
+        public int getX() { return 0; }
+        public int getY() { return 0; }
+    };
+
+    private final Transport out;
+    private final Map<Integer, CompletableFuture<JsonElement>> pending = new ConcurrentHashMap<>();
+    private final AtomicInteger seq = new AtomicInteger();
+    private final Map<Integer, CardView> cardsById = new ConcurrentHashMap<>();
+    private final Map<Integer, PlayerView> playersById = new ConcurrentHashMap<>();
+    private final Map<Integer, StackItemView> stackById = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService pusher = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "arena-push"); t.setDaemon(true); return t; });
+    private volatile boolean dirty = false;
+    private volatile PlayerView me;
+    private volatile String prompt = "";
+    private volatile int promptCard = -1;
+    private volatile String[] buttons = {"", "", "0", "0"};
+    /** Phases where the engine should stop and give the human priority with an empty stack. */
+    private final Set<String> stopsMine = new HashSet<>(Arrays.asList("MAIN1", "MAIN2"));
+    private final Set<String> stopsOpp = new HashSet<>(Arrays.asList("COMBAT_DECLARE_ATTACKERS", "END_OF_TURN"));
+    private volatile boolean over = false;
+
+    public WebGuiGame(Transport out) { this.out = out; }
+
+    // ------------------------------------------------------------------ outgoing
+    private void send(JsonObject o) { out.send(o.toString()); }
+
+    private void markDirty() {
+        if (dirty) return;
+        dirty = true;
+        pusher.schedule(this::pushState, 40, TimeUnit.MILLISECONDS);
+    }
+
+    public void pushState() {
+        dirty = false;
+        try { send(snapshot()); } catch (Throwable t) { sendError(t); }
+    }
+
+    void sendError(Throwable t) {
+        JsonObject o = new JsonObject();
+        o.addProperty("t", "error");
+        java.io.StringWriter sw = new java.io.StringWriter();
+        t.printStackTrace(new java.io.PrintWriter(sw));
+        o.addProperty("msg", sw.toString());
+        send(o);
+    }
+
+    private JsonObject snapshot() {
+        GameView g = getGameView();
+        JsonObject s = new JsonObject();
+        s.addProperty("t", "state");
+        if (g == null) return s;
+        s.addProperty("turn", g.getTurn());
+        s.addProperty("phase", g.getPhase() == null ? "" : g.getPhase().name());
+        s.addProperty("active", g.getPlayerTurn() == null ? -1 : g.getPlayerTurn().getId());
+        s.addProperty("me", me == null ? -1 : me.getId());
+        s.addProperty("over", g.isGameOver());
+        if (g.isGameOver()) s.addProperty("winner", String.valueOf(g.getWinningPlayerName()));
+        s.addProperty("prompt", prompt);
+        s.addProperty("promptCard", promptCard);
+        JsonObject b = new JsonObject();
+        b.addProperty("l1", buttons[0]); b.addProperty("l2", buttons[1]);
+        b.addProperty("e1", "1".equals(buttons[2])); b.addProperty("e2", "1".equals(buttons[3]));
+        s.add("buttons", b);
+        CombatView combat = g.getCombat();
+        JsonArray ps = new JsonArray();
+        for (PlayerView p : g.getPlayers()) {
+            playersById.put(p.getId(), p);
+            JsonObject j = new JsonObject();
+            j.addProperty("id", p.getId());
+            j.addProperty("name", p.getName());
+            j.addProperty("ai", p.isAI());
+            j.addProperty("life", p.getLife());
+            j.addProperty("prio", p.getHasPriority());
+            j.addProperty("lost", p.getHasLost());
+            j.addProperty("sel", isSelectable(p));
+            j.addProperty("hi", isHighlighted(p));
+            j.addProperty("lib", p.getZoneSize(ZoneType.Library));
+            j.addProperty("handN", p.getZoneSize(ZoneType.Hand));
+            j.addProperty("lands", p.getNumLandThisTurn());
+            JsonObject mana = new JsonObject();
+            String[] k = {"W", "U", "B", "R", "G", "C"};
+            byte[] cols = MagicColor.WUBRGC;
+            for (int i = 0; i < 6; i++) { int n = p.getMana(cols[i]); if (n > 0) mana.addProperty(k[i], n); }
+            j.add("mana", mana);
+            j.add("counters", counters(p.getCounters()));
+            JsonObject cd = new JsonObject();
+            for (PlayerView opp : g.getPlayers()) {
+                if (opp == p || opp.getCommanders() == null) continue;
+                for (CardView c : opp.getCommanders()) { int d = p.getCommanderDamage(c); if (d > 0) cd.addProperty(c.getName(), d); }
+            }
+            j.add("cmdDamage", cd);
+            j.add("hand", cards(p.getHand(), combat, me != null && p.getId() == me.getId()));
+            j.add("battlefield", cards(p.getBattlefield(), combat, true));
+            j.add("graveyard", cards(p.getGraveyard(), combat, true));
+            j.add("exile", cards(p.getExile(), combat, true));
+            j.add("command", cards(p.getCommand(), combat, true));
+            ps.add(j);
+        }
+        s.add("players", ps);
+        JsonArray st = new JsonArray();
+        if (g.getStack() != null) for (StackItemView si : g.getStack()) {
+            stackById.put(si.getId(), si);
+            JsonObject j = new JsonObject();
+            j.addProperty("id", si.getId());
+            j.addProperty("text", si.getText());
+            j.addProperty("ability", si.isAbility());
+            j.addProperty("trigger", si.isTrigger());
+            j.addProperty("by", si.getActivatingPlayer() == null ? -1 : si.getActivatingPlayer().getId());
+            if (si.getSourceCard() != null) j.add("src", card(si.getSourceCard(), null, true));
+            JsonArray tg = new JsonArray();
+            if (si.getTargetCards() != null) for (CardView c : si.getTargetCards()) tg.add(c.getId());
+            j.add("tc", tg);
+            JsonArray tp = new JsonArray();
+            if (si.getTargetPlayers() != null) for (PlayerView p : si.getTargetPlayers()) tp.add(p.getId());
+            j.add("tp", tp);
+            j.addProperty("sel", isSelectable(si));
+            st.add(j);
+        }
+        s.add("stack", st);
+        return s;
+    }
+
+    private static JsonObject counters(Multiset<CounterType> m) {
+        JsonObject o = new JsonObject();
+        if (m != null) for (Multiset.Entry<CounterType> e : m.entrySet()) o.addProperty(e.getElement().getName(), e.getCount());
+        return o;
+    }
+
+    private JsonArray cards(Iterable<CardView> cs, CombatView combat, boolean visible) {
+        JsonArray a = new JsonArray();
+        if (cs != null) for (CardView c : cs) a.add(card(c, combat, visible));
+        return a;
+    }
+
+    JsonObject card(CardView c, CombatView combat, boolean visible) {
+        cardsById.put(c.getId(), c);
+        JsonObject j = new JsonObject();
+        j.addProperty("id", c.getId());
+        boolean see = visible && !c.isFaceDown() || (c.isFaceDown() && mayView(c));
+        if (visible && c.isFaceDown() && !mayView(c)) see = false;
+        j.addProperty("hidden", !see);
+        if (see) {
+            CardView.CardStateView st = c.getCurrentState();
+            j.addProperty("name", st.getName());
+            j.addProperty("tname", st.getTranslatedName());
+            j.addProperty("set", st.getSetCode());
+            j.addProperty("cost", st.getManaCost() == null ? "" : st.getManaCost().toString());
+            j.addProperty("type", st.getType() == null ? "" : st.getType().toString());
+            j.addProperty("text", c.getText());
+            if (st.isCreature()) { j.addProperty("pow", st.getPower()); j.addProperty("tou", st.getToughness()); }
+            if (st.isPlaneswalker()) j.addProperty("loy", st.getLoyalty());
+            j.addProperty("land", st.isLand());
+            j.addProperty("creature", st.isCreature());
+            j.addProperty("artifact", st.isArtifact());
+            j.addProperty("enchant", st.isEnchantment());
+            j.addProperty("pw", st.isPlaneswalker());
+            j.addProperty("color", st.getColors() == null ? "" : st.getColors().toString());
+            if (c.isDoubleFacedCard()) j.addProperty("dfc", true);
+        }
+        j.addProperty("tapped", c.isTapped());
+        j.addProperty("sick", c.isSick());
+        j.addProperty("token", c.isToken());
+        j.addProperty("cmdr", c.isCommander());
+        j.addProperty("dmg", c.getDamage());
+        j.add("counters", counters(c.getCounters()));
+        if (c.getAttachedTo() != null) j.addProperty("attachedTo", c.getAttachedTo().getId());
+        if (combat != null) {
+            if (combat.isAttacking(c)) j.addProperty("att", true);
+            if (combat.isBlocking(c)) j.addProperty("blk", true);
+        } else {
+            if (c.isAttacking()) j.addProperty("att", true);
+            if (c.isBlocking()) j.addProperty("blk", true);
+        }
+        j.addProperty("sel", isSelectable(c));
+        j.addProperty("act", isActionable(c));
+        j.addProperty("auto", getActionableStrength(c) > 1);
+        j.addProperty("hi", isHighlighted(c));
+        return j;
+    }
+
+    // ------------------------------------------------------------------ incoming
+    /** Taps run on their own thread: selecting a card can make Forge ask a question and wait for the answer,
+     *  and the page's answer must still get through (Android delivers all bridge calls on one thread). */
+    private final ExecutorService input = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(null, r, "arena-input", 64L << 20); t.setDaemon(true); return t; });
+
+    /** Called by the page (any thread). */
+    public void onAction(String json) {
+        try {
+            JsonObject a = JsonParser.parseString(json).getAsJsonObject();
+            String kind = a.get("a").getAsString();
+            if ("answer".equals(kind)) {
+                CompletableFuture<JsonElement> f = pending.remove(a.get("q").getAsInt());
+                if (f != null) f.complete(a.get("v"));
+                return;
+            }
+            input.execute(() -> doAction(a, kind));
+        } catch (Throwable t) { sendError(t); }
+    }
+
+    private void doAction(JsonObject a, String kind) {
+        try {
+            if ("refresh".equals(kind)) { pushState(); return; }
+            IGameController gc = getGameController();
+            if (gc == null) return;
+            switch (kind) {
+                case "card": {
+                    CardView c = cardsById.get(a.get("id").getAsInt());
+                    if (c != null) gc.selectCard(c, null, TAP);
+                    break;
+                }
+                case "player": {
+                    PlayerView p = playersById.get(a.get("id").getAsInt());
+                    if (p != null) gc.selectPlayer(p, TAP);
+                    break;
+                }
+                case "stack": {
+                    StackItemView si = stackById.get(a.get("id").getAsInt());
+                    if (si != null) gc.selectStackItem(si);
+                    break;
+                }
+                case "ok": gc.selectButtonOk(); break;
+                case "cancel": gc.selectButtonCancel(); break;
+                case "mana": gc.useMana((byte) a.get("color").getAsInt()); break;
+                case "undo": gc.undoLastAction(); break;
+                case "concede": gc.concede(); break;
+                case "alpha": gc.alphaStrike(); break;
+                case "stops": {
+                    stopsMine.clear(); stopsOpp.clear();
+                    for (JsonElement e : a.getAsJsonArray("mine")) stopsMine.add(e.getAsString());
+                    for (JsonElement e : a.getAsJsonArray("opp")) stopsOpp.add(e.getAsString());
+                    break;
+                }
+                default: break;
+            }
+            markDirty();
+        } catch (Throwable t) { sendError(t); }
+    }
+
+    /** Sends a question to the page and blocks until it answers. */
+    private JsonElement ask(String kind, String title, JsonObject extra) {
+        int id = seq.incrementAndGet();
+        CompletableFuture<JsonElement> f = new CompletableFuture<>();
+        pending.put(id, f);
+        JsonObject o = extra == null ? new JsonObject() : extra;
+        o.addProperty("t", "ask");
+        o.addProperty("q", id);
+        o.addProperty("kind", kind);
+        o.addProperty("title", title == null ? "" : title);
+        pushState();
+        send(o);
+        try { return f.get(); }
+        catch (InterruptedException | ExecutionException e) { return JsonNull.INSTANCE; }
+        finally { pending.remove(id); }
+    }
+
+    /** Describes any object Forge asks to choose among. */
+    private JsonObject option(Object item, String label) {
+        JsonObject j = new JsonObject();
+        if (item instanceof CardView) j.add("card", card((CardView) item, null, true));
+        else if (item instanceof PlayerView) { j.addProperty("player", ((PlayerView) item).getId()); }
+        else if (item instanceof SpellAbilityView) {
+            SpellAbilityView sa = (SpellAbilityView) item;
+            if (sa.getHostCard() != null) j.add("card", card(sa.getHostCard(), null, true));
+        }
+        j.addProperty("label", label != null ? label : String.valueOf(item));
+        return j;
+    }
+
+    private static List<Integer> ints(JsonElement e) {
+        List<Integer> r = new ArrayList<>();
+        if (e != null && e.isJsonArray()) for (JsonElement x : e.getAsJsonArray()) r.add(x.getAsInt());
+        else if (e != null && e.isJsonPrimitive()) r.add(e.getAsInt());
+        return r;
+    }
+
+    private <T> List<T> pick(String kind, String title, int min, int max, List<T> items, FSerializableFunction<T, String> display, JsonObject extra) {
+        JsonObject o = extra == null ? new JsonObject() : extra;
+        o.addProperty("min", min);
+        o.addProperty("max", max);
+        JsonArray arr = new JsonArray();
+        for (T it : items) arr.add(option(it, display == null ? null : display.apply(it)));
+        o.add("options", arr);
+        JsonElement ans = ask(kind, title, o);
+        List<T> r = new ArrayList<>();
+        if (ans == null || ans.isJsonNull()) return null;
+        for (int i : ints(ans)) if (i >= 0 && i < items.size()) r.add(items.get(i));
+        return r;
+    }
+
+    // ------------------------------------------------------------------ IGuiGame
+    @Override public <T> List<T> getChoices(String message, int min, int max, List<T> choices, List<T> selected, FSerializableFunction<T, String> display) {
+        if (choices == null || choices.isEmpty()) return new ArrayList<>();
+        if (max == 0 || (min == choices.size() && max == choices.size() && selected == null)) {
+            // pure reveal or forced: still show it
+        }
+        List<T> r = pick("choose", message, min, max, choices, display, null);
+        if (r == null) r = new ArrayList<>();
+        while (r.size() < min && r.size() < choices.size()) { for (T c : choices) if (!r.contains(c)) { r.add(c); break; } }
+        return r;
+    }
+
+    @Override public <T> OrderResult<T> order(String title, String top, int remMin, int remMax, List<T> source, List<T> dest, CardView ref, boolean sideboarding, boolean remember) {
+        JsonObject o = new JsonObject();
+        o.addProperty("top", top == null ? "" : top);
+        List<T> all = new ArrayList<>(source);
+        List<T> r = pick("order", title, all.size(), all.size(), all, null, o);
+        if (r == null || r.size() != all.size()) r = all;
+        if (dest != null && !dest.isEmpty()) { List<T> d = new ArrayList<>(dest); d.addAll(r); r = d; }
+        return new OrderResult<>(r, false);
+    }
+
+    @Override public GameEntityView chooseSingleEntityForEffect(String title, List<? extends GameEntityView> options, DelayedReveal reveal, boolean optional) {
+        if (options == null || options.isEmpty()) return null;
+        List<GameEntityView> opts = new ArrayList<>(options);
+        JsonObject o = new JsonObject();
+        if (reveal != null) { o.add("reveal", cards(reveal.getCards(), null, true)); }
+        List<GameEntityView> r = pick("choose", title, optional ? 0 : 1, 1, opts, null, o);
+        return r == null || r.isEmpty() ? null : r.get(0);
+    }
+
+    @Override public List<GameEntityView> chooseEntitiesForEffect(String title, List<? extends GameEntityView> options, int min, int max, DelayedReveal reveal) {
+        List<GameEntityView> opts = new ArrayList<>(options);
+        JsonObject o = new JsonObject();
+        if (reveal != null) { o.add("reveal", cards(reveal.getCards(), null, true)); }
+        List<GameEntityView> r = pick("choose", title, min, max, opts, null, o);
+        return r == null ? new ArrayList<>() : r;
+    }
+
+    @Override public List<CardView> manipulateCardList(String title, Iterable<CardView> cards, Iterable<CardView> manipulable, ZoneType secondPile) {
+        List<CardView> all = new ArrayList<>();
+        for (CardView c : cards) all.add(c);
+        List<CardView> r = pick("order", title, all.size(), all.size(), all, null, null);
+        return r == null || r.size() != all.size() ? all : r;
+    }
+
+    @Override public List<PaperCard> sideboard(CardPool sideboard, CardPool main, String message) { return new ArrayList<>(); }
+
+    @Override public Map<CardView, Integer> assignCombatDamage(CardView attacker, List<CardView> blockers, int damage, GameEntityView defender, boolean overrideOrder, boolean maySkip) {
+        // default: lethal damage to each blocker in order, the rest to the last blocker or to the player (trample)
+        Map<CardView, Integer> def = new LinkedHashMap<>();
+        int left = damage;
+        for (int i = 0; i < blockers.size(); i++) {
+            CardView b = blockers.get(i);
+            int lethal = Math.max(0, b.getLethalDamage());
+            int give = (i == blockers.size() - 1 && defender == null) ? left : Math.min(left, lethal);
+            def.put(b, give); left -= give;
+        }
+        if (defender != null) def.put(null, left);
+        else if (left > 0 && !blockers.isEmpty()) def.merge(blockers.get(blockers.size() - 1), left, Integer::sum);
+        List<Object> targets = new ArrayList<>(def.keySet());
+        JsonObject o = new JsonObject();
+        o.addProperty("amount", damage);
+        o.add("source", card(attacker, null, true));
+        JsonArray arr = new JsonArray();
+        for (Object t : targets) {
+            JsonObject j = t == null ? option(defender, defender == null ? "" : defender.toString()) : option(t, null);
+            if (t == null) j.addProperty("label", defender instanceof PlayerView ? ((PlayerView) defender).getName() : String.valueOf(defender));
+            j.addProperty("value", def.get(t));
+            arr.add(j);
+        }
+        o.add("targets", arr);
+        JsonElement ans = ask("distribute", "Assegna i danni da combattimento", o);
+        List<Integer> v = ints(ans);
+        if (v.size() != targets.size()) return def;
+        int sum = 0; for (int x : v) sum += x;
+        if (sum != damage) return def;
+        Map<CardView, Integer> r = new LinkedHashMap<>();
+        for (int i = 0; i < targets.size(); i++) r.put((CardView) targets.get(i), v.get(i));
+        return r;
+    }
+
+    @Override public Map<Object, Integer> assignGenericAmount(CardView source, Map<Object, Integer> targets, int amount, boolean atLeastOne, String label) {
+        List<Object> keys = new ArrayList<>(targets.keySet());
+        Map<Object, Integer> def = new LinkedHashMap<>();
+        int each = keys.isEmpty() ? 0 : amount / keys.size(), rest = keys.isEmpty() ? 0 : amount % keys.size();
+        for (int i = 0; i < keys.size(); i++) def.put(keys.get(i), each + (i < rest ? 1 : 0));
+        JsonObject o = new JsonObject();
+        o.addProperty("amount", amount);
+        o.addProperty("atLeastOne", atLeastOne);
+        o.addProperty("unit", label == null ? "" : label);
+        if (source != null) o.add("source", card(source, null, true));
+        JsonArray arr = new JsonArray();
+        for (Object k : keys) { JsonObject j = option(k, null); j.addProperty("value", def.get(k)); arr.add(j); }
+        o.add("targets", arr);
+        List<Integer> v = ints(ask("distribute", "Dividi " + amount, o));
+        if (v.size() != keys.size()) return def;
+        int sum = 0; for (int x : v) sum += x;
+        if (sum != amount) return def;
+        Map<Object, Integer> r = new LinkedHashMap<>();
+        for (int i = 0; i < keys.size(); i++) r.put(keys.get(i), v.get(i));
+        return r;
+    }
+
+    @Override public SpellAbilityView getAbilityToPlay(CardView hostCard, List<SpellAbilityView> abilities, ITriggerEvent ev) {
+        if (abilities.isEmpty()) return null;
+        if (abilities.size() == 1 && !abilities.get(0).promptIfOnlyPossibleAbility()) return abilities.get(0);
+        List<SpellAbilityView> r = pick("choose", "Cosa vuoi fare con " + (hostCard == null ? "questa carta" : hostCard.getCurrentState().getTranslatedName()) + "?", 0, 1, abilities, SpellAbilityView::getDescription, null);
+        return r == null || r.isEmpty() ? null : r.get(0);
+    }
+
+    @Override public String showInputDialog(String message, String title, FSkinProp icon, String initial, List<String> options, boolean numeric) {
+        JsonObject o = new JsonObject();
+        o.addProperty("message", message == null ? "" : message);
+        o.addProperty("initial", initial == null ? "" : initial);
+        o.addProperty("numeric", numeric);
+        if (options != null) { JsonArray a = new JsonArray(); for (String s : options) a.add(s); o.add("choices", a); }
+        JsonElement e = ask("input", title, o);
+        return e == null || e.isJsonNull() ? null : e.getAsString();
+    }
+
+    @Override public boolean confirm(CardView c, String question, boolean defaultYes, List<String> options) {
+        JsonObject o = new JsonObject();
+        o.addProperty("message", question == null ? "" : question);
+        if (c != null) o.add("card", card(c, null, true));
+        JsonArray a = new JsonArray();
+        List<String> opts = options == null || options.isEmpty() ? Arrays.asList("Sì", "No") : options;
+        for (String s : opts) a.add(s);
+        o.add("choices", a);
+        o.addProperty("def", defaultYes ? 0 : 1);
+        JsonElement e = ask("buttons", "", o);
+        return e != null && !e.isJsonNull() && e.getAsInt() == 0;
+    }
+
+    @Override public boolean showConfirmDialog(String message, String title, String yes, String no, boolean defaultYes) {
+        JsonObject o = new JsonObject();
+        o.addProperty("message", message == null ? "" : message);
+        JsonArray a = new JsonArray(); a.add(yes == null ? "Sì" : yes); a.add(no == null ? "No" : no);
+        o.add("choices", a);
+        o.addProperty("def", defaultYes ? 0 : 1);
+        JsonElement e = ask("buttons", title, o);
+        return e != null && !e.isJsonNull() && e.getAsInt() == 0;
+    }
+
+    @Override public int showOptionDialog(String message, String title, FSkinProp icon, List<String> options, int defaultOption) {
+        JsonObject o = new JsonObject();
+        o.addProperty("message", message == null ? "" : message);
+        JsonArray a = new JsonArray(); for (String s : options) a.add(s);
+        o.add("choices", a);
+        o.addProperty("def", defaultOption);
+        JsonElement e = ask("buttons", title, o);
+        return e == null || e.isJsonNull() ? defaultOption : e.getAsInt();
+    }
+
+    @Override public boolean isUiSetToSkipPhase(PlayerView playerTurn, PhaseType phase) {
+        boolean mine = me != null && playerTurn != null && playerTurn.getId() == me.getId();
+        return !(mine ? stopsMine : stopsOpp).contains(phase.name());
+    }
+
+    private void notice(String kind, String message, String title) {
+        JsonObject o = new JsonObject();
+        o.addProperty("t", kind);
+        o.addProperty("message", message == null ? "" : message);
+        o.addProperty("title", title == null ? "" : title);
+        send(o);
+    }
+
+    @Override public void alertUser() { notice("alert", "", ""); }
+    @Override public void flashIncorrectAction() { notice("flash", "", ""); }
+    @Override public void message(String message, String title) { notice("message", message, title); }
+    @Override public void showErrorDialog(String message, String title) { notice("message", message, title); }
+
+    @Override public void finishGame() {
+        over = true;
+        pushState();
+        GameView g = getGameView();
+        JsonObject o = new JsonObject();
+        o.addProperty("t", "gameover");
+        if (g != null) {
+            o.addProperty("winner", String.valueOf(g.getWinningPlayerName()));
+            o.addProperty("turn", g.getTurn());
+            o.addProperty("draw", g.getOutcome() != null && g.getOutcome().isDraw());
+        }
+        send(o);
+    }
+
+    @Override public void openView(TrackableCollection<PlayerView> myPlayers) {
+        if (myPlayers != null && !myPlayers.isEmpty()) me = myPlayers.iterator().next();
+        JsonObject o = new JsonObject();
+        o.addProperty("t", "start");
+        o.addProperty("me", me == null ? -1 : me.getId());
+        send(o);
+        markDirty();
+    }
+
+    @Override public void showPromptMessage(PlayerView player, String message, CardView card) {
+        prompt = message == null ? "" : message;
+        promptCard = card == null ? -1 : card.getId();
+        markDirty();
+    }
+
+    @Override public void updateButtons(PlayerView owner, String l1, String l2, boolean e1, boolean e2, boolean focus1) {
+        buttons = new String[]{l1 == null ? "" : l1, l2 == null ? "" : l2, e1 ? "1" : "0", e2 ? "1" : "0"};
+        markDirty();
+    }
+
+    @Override protected void updateCurrentPlayer(PlayerView player) { markDirty(); }
+    @Override public void setCard(CardView card) { }
+    @Override public void setPanelSelection(CardView hostCard) { }
+    @Override public void setPlayerAvatar(LobbyPlayer player, IHasIcon ihi) { }
+    @Override public void showCombat() { markDirty(); }
+
+    // all model changes just schedule a fresh snapshot
+    @Override public void updatePhase(boolean saveState) { markDirty(); }
+    @Override public void updateTurn(PlayerView player) { markDirty(); }
+    @Override public void updatePlayerControl() { markDirty(); }
+    @Override public void updateStack() { markDirty(); }
+    @Override public void updateZones(Iterable<forge.player.PlayerZoneUpdate> z) { markDirty(); }
+    @Override public void updateCards(Iterable<CardView> cards) { markDirty(); }
+    @Override public void refreshCardDetails(Iterable<CardView> cards) { markDirty(); }
+    @Override public void refreshField() { markDirty(); }
+    @Override public void updateManaPool(Iterable<PlayerView> p) { markDirty(); }
+    @Override public void updateLives(Iterable<PlayerView> p) { markDirty(); }
+    @Override public void setSelection(final forge.gamemodes.match.Selection next) { super.setSelection(next); markDirty(); }
+
+    public boolean isOver() { return over; }
+    public PlayerView getMe() { return me; }
+}
