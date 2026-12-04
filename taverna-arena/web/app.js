@@ -56,6 +56,7 @@ function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.c
 /* ------------------------------------------------------------------ data */
 let decks = LS.get('ta_decks_v1', null);
 if (!decks) { decks = (window.SAMPLE_DECKS || []).map(d => ({...d, sample: true})); LS.set('ta_decks_v1', decks); }
+decks.forEach(d => { if (d.sample) d.cards.forEach(c => { if (c.q === 62 && /^(Mountain|Forest)$/.test(c.n)) c.q = 60; }); });
 const settings = Object.assign({mine: decks[0] && decks[0].id, ai: decks[1] && decks[1].id, level: 'Default'}, LS.get('ta_settings_v1', {}));
 let history = LS.get('ta_hist_v1', []);
 const saveDecks = () => LS.set('ta_decks_v1', decks);
@@ -83,7 +84,7 @@ async function sfCollection(cards) {
       const byName = {}; (j.data || []).forEach(c => { byName[c.name.toLowerCase()] = c; byName[c.name.split(' // ')[0].toLowerCase()] = c; if (c.set) byName[c.set + '/' + c.collector_number] = c; });
       for (const c of chunk) {
         const hit = (c.set && c.num && byName[c.set.toLowerCase() + '/' + c.num]) || byName[c.n.toLowerCase()] || byName[c.n.split(' // ')[0].toLowerCase()];
-        if (hit) { Object.assign(c, sfImages(hit)); c.type = hit.type_line || (hit.card_faces && hit.card_faces[0].type_line) || ''; if (!c.set) { c.dset = hit.set.toUpperCase(); c.dnum = hit.collector_number; } }
+        if (hit) { Object.assign(c, sfImages(hit)); c.type = hit.type_line || (hit.card_faces && hit.card_faces[0].type_line) || ''; c.ci = (hit.color_identity || []).join(''); if (!c.set) { c.dset = hit.set.toUpperCase(); c.dnum = hit.collector_number; } }
       }
     } catch (e) { console.warn('scryfall', e); }
     await sleep(120);
@@ -140,40 +141,183 @@ function pickDeck(title, cb) {
 }
 
 /* ------------------------------------------------------------------ decks */
-function renderDecks() {
-  $('#deckList').innerHTML = decks.map(d => {
-    const c = d.cards.find(x => x.cmdr) || {};
-    return `<button class="deck" data-id="${esc(d.id)}"><div class="art ${c.art ? '' : 'art-r mtn'}" style="${c.art ? `background-image:url('${c.art}')` : ''}"></div><div class="meta"><b>${esc(d.name)}</b><small>${esc(c.n || '')} · ${deckCount(d)} carte</small></div></button>`;
-  }).join('');
-  $$('#deckList .deck').forEach(b => b.onclick = () => openDeck(b.dataset.id));
-  decks.filter(d => !d.imgsDone).forEach(d => { d.imgsDone = true; sfCollection(d.cards).then(() => { saveDecks(); if (cur === 'scrDecks') renderDecks(); if (cur === 'scrHome') renderHome(); }); });
+const WUBRG = 'WUBRG';
+const ciOf = d => {
+  const cm = d.cards.filter(c => c.cmdr);
+  if (!cm.length || cm.some(c => c.ci == null)) return null;
+  const set = new Set(cm.map(c => c.ci).join(''));
+  return WUBRG.split('').filter(x => set.has(x)).join('');
+};
+const deckTime = d => Math.max(d.used || 0, d.edited || 0, d.created || +(String(d.id).match(/\d{10,}/) || [0])[0] || 0);
+const touch = d => { d.edited = Date.now(); };
+const pipsHtml = ci => ci == null ? '' : `<span class="pips">${(ci || 'C').split('').map(x => `<i class="${x}"></i>`).join('')}</span>`;
+function sortedDecks() {
+  const want = settings.colors || [];
+  let list = decks.filter(d => {
+    if (!want.length) return true;
+    const ci = ciOf(d); if (ci == null) return false;
+    if (want.includes('C')) return ci === '' && want.length === 1;
+    return want.every(x => ci.includes(x));
+  });
+  const s = settings.sort || 'recent';
+  const ord = ci => ci == null ? 99 : ci.length * 10 + (ci ? WUBRG.indexOf(ci[0]) : 0);
+  list.sort((a, b) => s === 'name' ? a.name.localeCompare(b.name, 'it')
+    : s === 'color' ? (ord(ciOf(a)) - ord(ciOf(b))) || a.name.localeCompare(b.name, 'it')
+    : deckTime(b) - deckTime(a));
+  return list;
 }
+function renderDecks() {
+  $$('#deckSort button').forEach(b => b.classList.toggle('on', b.dataset.s === (settings.sort || 'recent')));
+  $$('#deckColors .mdot').forEach(b => b.classList.toggle('on', (settings.colors || []).includes(b.dataset.c)));
+  const list = sortedDecks();
+  $('#deckCount').textContent = list.length === decks.length ? `${decks.length} mazzi` : `${list.length} mazzi su ${decks.length}`;
+  $('#deckList').innerHTML = list.map(d => {
+    const c = d.cards.find(x => x.cmdr) || {};
+    return `<div class="deck" data-id="${esc(d.id)}"><button class="dm" data-m="${esc(d.id)}" aria-label="Opzioni">⋯</button><div class="art ${c.art ? '' : 'art-r mtn'}" style="${c.art ? `background-image:url('${c.art}')` : ''}"></div><div class="meta"><b>${esc(d.name)}</b><small>${esc(c.n || '')} · ${deckCount(d)} carte</small>${pipsHtml(ciOf(d))}</div></div>`;
+  }).join('') || '<div class="note" style="grid-column:1/-1">Nessun mazzo con questi colori.</div>';
+  $$('#deckList .deck').forEach(b => b.onclick = e => { if (e.target.closest('.dm')) return; openDeck(b.dataset.id); });
+  $$('#deckList .dm').forEach(b => b.onclick = e => { e.stopPropagation(); deckMenu(deckById(b.dataset.m), 'list'); });
+  decks.filter(d => !d.imgsDone).forEach(d => { d.imgsDone = true; sfCollection(d.cards).then(() => { saveDecks(); if (cur === 'scrDecks') renderDecks(); if (cur === 'scrHome') renderHome(); }); });
+  // color identity for decks imported before v0.3
+  const miss = decks.filter(d => !d.ciTried && ciOf(d) == null);
+  if (miss.length) {
+    const cm = miss.flatMap(d => { d.ciTried = true; return d.cards.filter(c => c.cmdr); });
+    sfCollection(cm).then(() => { saveDecks(); if (cur === 'scrDecks') renderDecks(); });
+  }
+}
+$$('#deckSort button').forEach(b => b.onclick = () => { settings.sort = b.dataset.s; saveSettings(); renderDecks(); });
+$$('#deckColors .mdot').forEach(b => b.onclick = () => {
+  let c = settings.colors || []; const x = b.dataset.c;
+  if (c.includes(x)) c = c.filter(y => y !== x); else c = x === 'C' ? ['C'] : [...c.filter(y => y !== 'C'), x];
+  settings.colors = c; saveSettings(); renderDecks();
+});
+$('#deckColorsClr').onclick = () => { settings.colors = []; saveSettings(); renderDecks(); };
+
 let openDeckId = null, deckFilter = 'all';
 function openDeck(id) { openDeckId = id; deckFilter = 'all'; renderDeck(); show('scrDeck'); }
-$$('#deckFilter .chip').forEach(c => c.onclick = () => { deckFilter = c.dataset.f; renderDeck(); });
+$$('#deckFilter .chip').forEach(c => c.onclick = () => {
+  if (c.dataset.f === 'add') { cardSearchSheet(deckById(openDeckId), null); return; }
+  deckFilter = c.dataset.f; renderDeck();
+});
+const SECTIONS = [['cmdr', 'Comandante'], ['creature', 'Creature'], ['pw', 'Planeswalker'], ['instant', 'Istantanei'], ['sorcery', 'Stregonerie'], ['artifact', 'Artefatti'], ['enchant', 'Incantesimi'], ['battle', 'Battaglie'], ['land', 'Terre'], ['other', 'Altro'], ['bad', 'Non riconosciute']];
+function sectionOf(c) {
+  if (c.cmdr) return 'cmdr';
+  if (c.bad) return 'bad';
+  const t = (c.type || '').split(' // ')[0];
+  if (/Creature/.test(t)) return 'creature';
+  if (/Land/.test(t)) return 'land';
+  if (/Planeswalker/.test(t)) return 'pw';
+  if (/Instant/.test(t)) return 'instant';
+  if (/Sorcery/.test(t)) return 'sorcery';
+  if (/Artifact/.test(t)) return 'artifact';
+  if (/Enchantment/.test(t)) return 'enchant';
+  if (/Battle/.test(t)) return 'battle';
+  return 'other';
+}
 function renderDeck() {
   const d = deckById(openDeckId); if (!d) return;
   $('#deckTitle').textContent = d.name;
+  const n = deckCount(d);
+  $('#deckKicker').textContent = `Mazzo · ${n} carte` + (n !== 100 ? ' (servono 100)' : '');
   $$('#deckFilter .chip').forEach(c => c.classList.toggle('on', c.dataset.f === deckFilter));
-  const kind = c => /Land/.test(c.type || '') ? 'land' : /Creature/.test(c.type || '') ? 'creature' : 'other';
-  const list = d.cards.map((c, i) => ({c, i})).filter(({c}) => deckFilter === 'all' || (deckFilter === 'noset' ? !c.set : kind(c) === deckFilter));
-  list.sort((a, b) => (b.c.cmdr - a.c.cmdr) || a.c.n.localeCompare(b.c.n));
-  $('#deckCards').innerHTML = list.map(({c, i}) => `<button class="crow ${c.bad ? 'bad' : ''}" data-i="${i}"><div class="th ${c.art ? '' : 'art-c'}" style="${c.art ? `background-image:url('${c.art}')` : ''}"></div>
-    <div class="nm">${c.q > 1 ? c.q + '× ' : ''}${esc(c.n)}<small>${c.cmdr ? 'Comandante · ' : ''}${c.bad ? 'Forge non conosce questa carta' : esc((c.type || '').split(' — ')[0])}</small></div>
-    ${c.set ? `<span class="pill">${esc(c.set)}${c.year ? ' · ' + c.year : ''}</span>` : `<span class="pill go">scegli</span>`}</button>`).join('');
-  $$('#deckCards .crow').forEach(b => b.onclick = () => editionSheet(d, d.cards[+b.dataset.i]));
+  const list = d.cards.map((c, i) => ({c, i})).filter(({c}) => deckFilter !== 'noset' || !c.set);
+  const row = ({c, i}) => `<button class="crow ${c.bad ? 'bad' : ''}" data-i="${i}"><div class="th ${c.art ? '' : 'art-c'}" style="${c.art ? `background-image:url('${c.art}')` : ''}"></div>
+    <div class="nm">${c.q > 1 ? c.q + '× ' : ''}${esc(c.n)}<small>${c.bad ? 'Forge non conosce questa carta' : esc((c.type || '').split(' — ')[0])}</small></div>
+    ${c.set ? `<span class="pill">${esc(c.set)}${c.year ? ' · ' + c.year : ''}</span>` : `<span class="pill go">scegli</span>`}</button>`;
+  let html = '';
+  for (const [k, label] of SECTIONS) {
+    const part = list.filter(({c}) => sectionOf(c) === k).sort((a, b) => a.c.n.localeCompare(b.c.n));
+    if (!part.length) continue;
+    html += `<div class="sec">${label}<small>${part.reduce((a, x) => a + x.c.q, 0)}</small></div>` + part.map(row).join('');
+  }
+  $('#deckCards').innerHTML = html || '<div class="note">Tutte le carte hanno già un\'edizione.</div>';
+  $$('#deckCards .crow').forEach(b => b.onclick = () => cardSheet(d, d.cards[+b.dataset.i]));
 }
-$('#deckMenu').onclick = () => {
-  const d = deckById(openDeckId);
+$('#deckMenu').onclick = () => deckMenu(deckById(openDeckId), 'deck');
+
+function deckMenu(d, from) {
+  if (!d) return;
   openSheet(`<div class="sh-head"><h2>${esc(d.name)}</h2><p>${deckCount(d)} carte</p></div><div class="sh-body"><div class="opts">
     <button class="opt" id="mRename"><span class="n">✎</span>Rinomina</button>
-    <button class="opt" id="mAllNew"><span class="n">★</span>Per le carte senza edizione usa la stampa più recente</button>
+    <button class="opt" id="mDup"><span class="n">⧉</span>Duplica il mazzo</button>
+    ${from === 'deck' ? '<button class="opt" id="mAdd"><span class="n">+</span>Aggiungi una carta</button><button class="opt" id="mAllNew"><span class="n">★</span>Per le carte senza edizione usa la stampa più recente</button>' : ''}
     <button class="opt" id="mDel" style="color:#ff8a70"><span class="n">✕</span>Elimina il mazzo</button></div></div>
     <div class="sh-foot"><button class="btn b-ghost" data-close>Chiudi</button></div>`);
-  $('#mRename').onclick = () => { const n = prompt('Nuovo nome', d.name); if (n) { d.name = n.trim(); saveDecks(); renderDeck(); } closeSheet(); };
-  $('#mAllNew').onclick = () => { d.cards.forEach(c => { if (!c.set && c.dset) { c.set = c.dset; c.num = c.dnum; } }); saveDecks(); renderDeck(); closeSheet(); };
-  $('#mDel').onclick = () => { if (!confirm('Eliminare "' + d.name + '"?')) return; decks = decks.filter(x => x !== d); saveDecks(); closeSheet(); back(); renderDecks(); };
-};
+  const refresh = () => { if (cur === 'scrDeck') renderDeck(); else renderDecks(); };
+  $('#mRename').onclick = () => renameSheet(d, refresh);
+  $('#mDup').onclick = () => {
+    const c = JSON.parse(JSON.stringify(d)); c.id = 'd' + Date.now(); c.name = d.name + ' (copia)'; c.sample = false; c.created = Date.now(); c.used = 0; c.edited = 0;
+    decks.push(c); saveDecks(); closeSheet(); refresh(); toast('Creato "' + c.name + '"');
+  };
+  if ($('#mAdd')) $('#mAdd').onclick = () => cardSearchSheet(d, null);
+  if ($('#mAllNew')) $('#mAllNew').onclick = () => { d.cards.forEach(c => { if (!c.set && c.dset) { c.set = c.dset; c.num = c.dnum; } }); touch(d); saveDecks(); renderDeck(); closeSheet(); };
+  $('#mDel').onclick = () => {
+    openSheet(`<div class="sh-head"><h2>Eliminare "${esc(d.name)}"?</h2><p>Il mazzo sparisce dall'app. Non si può annullare.</p></div>
+      <div class="sh-foot"><button class="btn b-ghost" data-close>Annulla</button><button class="btn b-main" id="mDelOk" style="background:var(--bad)">Elimina</button></div>`);
+    $('#mDelOk').onclick = () => {
+      decks = decks.filter(x => x !== d);
+      if (settings.mine === d.id) settings.mine = decks[0] && decks[0].id;
+      if (settings.ai === d.id) settings.ai = (decks[1] || decks[0] || {}).id;
+      saveDecks(); saveSettings(); closeSheet();
+      if (cur === 'scrDeck') back(); else renderDecks();
+      toast('Mazzo eliminato');
+    };
+  };
+}
+function renameSheet(d, done) {
+  openSheet(`<div class="sh-head"><h2>Rinomina il mazzo</h2></div><div class="sh-body"><input class="field" id="rnName" maxlength="60"></div>
+    <div class="sh-foot"><button class="btn b-ghost" data-close>Annulla</button><button class="btn b-keep" id="rnOk">Salva</button></div>`);
+  const f = $('#rnName'); f.value = d.name; setTimeout(() => { f.focus(); f.select(); }, 250);
+  const ok = () => { const n = f.value.trim(); if (!n) { f.focus(); return; } d.name = n; touch(d); saveDecks(); closeSheet(); done(); };
+  $('#rnOk').onclick = ok; f.onkeydown = e => { if (e.key === 'Enter') ok(); };
+}
+function cardSheet(d, card) {
+  const lands = /Basic/.test(card.type || '') || /^(Mountain|Island|Swamp|Forest|Plains|Wastes)$/.test(card.n);
+  openSheet(`<div class="cprev">${card.img ? `<img src="${card.img}" alt="">` : '<div class="ph art-c"></div>'}<div><span class="kicker">${card.cmdr ? 'Comandante' : esc((card.type || '').split(' — ')[0])}</span><h2 style="font-family:var(--display);font-size:20px;line-height:1.15">${esc(card.n)}</h2>${card.set ? `<small style="color:var(--muted)">${esc(card.set)}${card.year ? ' · ' + card.year : ''}</small>` : ''}</div></div>
+    <div class="sh-body"><div class="opts">
+      <button class="opt" id="cEd"><span class="n">◈</span>Scegli l'edizione</button>
+      <button class="opt" id="cRep"><span class="n">⇄</span>Sostituisci con un'altra carta</button>
+      ${card.cmdr ? '' : `<div class="qty"><span style="flex:1;font-weight:800">Copie</span><button id="cMinus">−</button><b id="cQ">${card.q}</b><button id="cPlus">+</button></div>`}
+      ${card.cmdr ? '' : '<button class="opt" id="cDel" style="color:#ff8a70"><span class="n">✕</span>Togli dal mazzo</button>'}
+    </div></div><div class="sh-foot"><button class="btn b-ghost" data-close>Chiudi</button></div>`);
+  $('#cEd').onclick = () => editionSheet(d, card);
+  $('#cRep').onclick = () => cardSearchSheet(d, card);
+  const setQ = q => { card.q = Math.max(1, Math.min(lands ? 99 : 1, q)); $('#cQ').textContent = card.q; touch(d); saveDecks(); renderDeck(); if (!lands && q > 1) toast('In Commander ogni carta va messa una sola volta, tranne le terre base'); };
+  if ($('#cMinus')) { $('#cMinus').onclick = () => setQ(card.q - 1); $('#cPlus').onclick = () => setQ(card.q + 1); }
+  if ($('#cDel')) $('#cDel').onclick = () => { d.cards = d.cards.filter(c => c !== card); touch(d); saveDecks(); closeSheet(); renderDeck(); toast(card.n + ' tolta dal mazzo'); };
+}
+function cardSearchSheet(d, card) {
+  openSheet(`<div class="sh-head"><span class="kicker">${card ? 'Sostituisci ' + esc(card.n) : 'Aggiungi al mazzo'}</span><h2>Cerca una carta</h2></div>
+    <div style="padding:0 16px 4px"><input class="field" id="sq" placeholder="Nome in inglese, es. Lightning Bolt" autocomplete="off"></div>
+    <div class="sh-body"><div class="sres opts" id="sres"><div class="note">Scrivi almeno 2 lettere.</div></div></div>
+    <div class="sh-foot"><button class="btn b-ghost" data-close>Annulla</button></div>`, {tall: true});
+  const f = $('#sq'); setTimeout(() => f.focus(), 250);
+  let tmr = 0, seq = 0;
+  f.oninput = () => {
+    clearTimeout(tmr); const q = f.value.trim();
+    if (q.length < 2) { $('#sres').innerHTML = '<div class="note">Scrivi almeno 2 lettere.</div>'; return; }
+    tmr = setTimeout(async () => {
+      const my = ++seq;
+      let names = [];
+      try { const r = await fetch(SF + '/cards/autocomplete?q=' + encodeURIComponent(q)); names = (await r.json()).data || []; } catch (e) { names = [q]; }
+      if (my !== seq) return;
+      if (!names.length) { $('#sres').innerHTML = '<div class="note">Nessuna carta trovata.</div>'; return; }
+      $('#sres').innerHTML = names.map(n => `<button class="opt" data-n="${esc(n)}">${esc(n)}</button>`).join('');
+      $$('#sres .opt').forEach(b => b.onclick = () => pickReplacement(d, card, b.dataset.n));
+    }, 300);
+  };
+}
+async function pickReplacement(d, card, name) {
+  let info = null;
+  try { info = (await Bridge.cardInfo([name]))[name]; } catch (e) { console.warn(e); }
+  if (!info || !info.ok) { toast('Forge non conosce "' + name + '": non si può usare in partita', 4000); return; }
+  const fresh = {n: info.name, q: 1, cmdr: card ? card.cmdr : false, set: '', num: ''};
+  if (!card && d.cards.some(c => c.n === fresh.n)) { toast(fresh.n + ' è già nel mazzo'); return; }
+  await sfCollection([fresh]);
+  if (card) { const old = card.n; for (const k of Object.keys(card)) delete card[k]; Object.assign(card, fresh); toast(old + ' → ' + fresh.n); }
+  else { d.cards.push(fresh); toast(fresh.n + ' aggiunta'); }
+  touch(d); saveDecks(); closeSheet(); renderDeck();
+}
 
 let printFilter = 'all', printQuery = '';
 async function editionSheet(deck, card) {
@@ -203,7 +347,7 @@ async function editionSheet(deck, card) {
   };
   $('#pq').oninput = e => { printQuery = e.target.value; draw(); };
   $$('#pf .chip').forEach(c => c.onclick = () => { printFilter = c.dataset.f; $$('#pf .chip').forEach(x => x.classList.toggle('on', x === c)); draw(); });
-  $('#puse').onclick = () => { const p = prints[chosen]; Object.assign(card, {set: p.set, num: p.num, year: p.year, img: p.img, art: p.art}); saveDecks(); closeSheet(); renderDeck(); toast(card.n + ': ' + p.setName); };
+  $('#puse').onclick = () => { const p = prints[chosen]; Object.assign(card, {set: p.set, num: p.num, year: p.year, img: p.img, art: p.art}); touch(deck); saveDecks(); closeSheet(); renderDeck(); toast(card.n + ': ' + p.setName); };
   draw();
 }
 
@@ -244,11 +388,11 @@ $('#btnDoImport').onclick = async () => {
   $('#impMsg').textContent = 'Cerco le immagini…';
   await sfCollection(cards);
   cards.forEach(c => { if (c.set && c.img) { c.year = c.year || ''; } });
-  const d = {id: 'd' + Date.now(), name: $('#impName').value.trim() || (cards.find(c => c.cmdr) || cards[0]).n, cards, imgsDone: true};
+  const d = {id: 'd' + Date.now(), created: Date.now(), name: $('#impName').value.trim() || (cards.find(c => c.cmdr) || cards[0]).n, cards, imgsDone: true};
   decks.push(d); saveDecks();
   const bad = cards.filter(c => c.bad);
   if (bad.length) toast('Forge non conosce: ' + bad.map(c => c.n).join(', '), 5000);
-  hist.pop(); openDeck(d.id);
+  cur = hist.pop() || 'scrDecks'; openDeck(d.id);
 };
 
 function forgeDeckText(d) {
@@ -331,6 +475,7 @@ function act(o) { if (pendingAsk && o.a !== 'answer') return; Bridge.action(o); 
 function startGame() {
   const m = deckById(settings.mine), a = deckById(settings.ai);
   if (!m || !a || !engineReady) return;
+  m.used = a.used = Date.now(); saveDecks();
   imgByName = {};
   [...m.cards, ...a.cards].forEach(c => { if (c.img) imgByName[c.n.toLowerCase()] = c.img; });
   gameMeta = {ai: a.name, mine: m.name, myCmdr: m.cards.find(c => c.cmdr), aiCmdr: a.cards.find(c => c.cmdr)};

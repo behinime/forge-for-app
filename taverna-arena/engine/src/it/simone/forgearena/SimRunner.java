@@ -41,20 +41,46 @@ public final class SimRunner {
         return "Motore pronto in " + (System.currentTimeMillis() - t) + " ms";
     }
 
-    /** Keeps "Name|SET|[num]" only when the engine knows that printing; otherwise falls back to the set or to the name. */
+    /** Printings whose own name is the asked name. Forge also indexes cards by an alternate face
+     *  (e.g. "Seething Song" also finds "Blazing Firesinger"), which must never replace the real card. */
+    static List<forge.item.PaperCard> exactPrints(String name) {
+        List<forge.item.PaperCard> all;
+        try { all = FModel.getMagicDb().getCommonCards().getAllCards(name); } catch (Exception e) { return new ArrayList<>(); }
+        if (all == null) return new ArrayList<>();
+        List<forge.item.PaperCard> exact = new ArrayList<>();
+        for (forge.item.PaperCard pc : all) {
+            String n = pc.getName();
+            if (n.equalsIgnoreCase(name) || n.toLowerCase().startsWith(name.toLowerCase() + " // ")) exact.add(pc);
+        }
+        return exact.isEmpty() ? all : exact;
+    }
+
+    /** Keeps "Name|SET|[num]" only when the engine knows that printing of that exact card;
+     *  otherwise falls back to the set, to an exact-name printing, or to the name. */
     static String sanitizeLine(String line) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d+)\\s+([^|]+)\\|([^|]+)(?:\\|\\[([^\\]]+)\\])?\\s*$").matcher(line.trim());
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d+)\\s*x?\\s+([^|]+?)(?:\\|([^|]+?)(?:\\|\\[?([^\\]]+?)\\]?)?)?\\s*$").matcher(line.trim());
         if (!m.matches()) return line;
-        String qty = m.group(1), name = m.group(2).trim(), set = m.group(3).trim(), num = m.group(4);
+        String qty = m.group(1), name = m.group(2).trim(), set = m.group(3) == null ? null : m.group(3).trim(), num = m.group(4);
         try {
             List<forge.item.PaperCard> all = FModel.getMagicDb().getCommonCards().getAllCards(name);
-            boolean setOk = false;
-            for (forge.item.PaperCard pc : all) {
-                if (!pc.getEdition().equalsIgnoreCase(set)) continue;
-                setOk = true;
-                if (num != null && num.equalsIgnoreCase(pc.getCollectorNumber())) return qty + " " + name + "|" + pc.getEdition() + "|[" + pc.getCollectorNumber() + "]";
+            List<forge.item.PaperCard> exact = exactPrints(name);
+            if (exact.isEmpty()) return line;
+            String real = exact.get(0).getName();
+            if (set != null) {
+                boolean setOk = false;
+                for (forge.item.PaperCard pc : exact) {
+                    if (!pc.getEdition().equalsIgnoreCase(set)) continue;
+                    setOk = true;
+                    if (num != null && num.equalsIgnoreCase(pc.getCollectorNumber())) return qty + " " + real + "|" + pc.getEdition() + "|[" + pc.getCollectorNumber() + "]";
+                }
+                if (setOk) return qty + " " + real + "|" + set.toUpperCase();
             }
-            if (setOk) return qty + " " + name + "|" + set.toUpperCase();
+            if (all != null && all.size() > exact.size()) {
+                // the name is shared with an alternate face: pin an exact printing so Forge cannot pick the other card
+                forge.item.PaperCard pc = exact.get(0);
+                return qty + " " + real + "|" + pc.getEdition() + "|[" + pc.getCollectorNumber() + "]";
+            }
+            return qty + " " + real;
         } catch (Exception ignored) { }
         return qty + " " + name;
     }

@@ -192,3 +192,29 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .over{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;background:rgba(8,5,3,.75)}
 .over .box{width:min(88vw,360px);text-align:center;padding:22px 18px}
 .over h2{font-family:var(--display);font-size:30px;margin:6px 0}
+
+/* deck tools (v0.3) */
+.dtools{display:flex;align-items:center;gap:10px;padding:2px 16px 8px}
+.lbl2{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;width:56px;flex-shrink:0}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:3px;gap:2px}
+.seg button{font-size:13px;font-weight:800;padding:6px 12px;border-radius:99px;color:var(--muted)}
+.seg button.on{background:var(--acc);color:#fff}
+.mfilter{display:flex;gap:7px}
+.mdot{width:28px;height:28px;border-radius:50%;border:2px solid rgba(0,0,0,.35);opacity:.38;transition:opacity .15s,transform .15s}
+.mdot.on{opacity:1;transform:scale(1.08);box-shadow:0 0 0 2px var(--gold)}
+.mdot.W{background:#f4ecc9}.mdot.U{background:#4a8fd6}.mdot.B{background:#4a3f45}.mdot.R{background:#d9573b}.mdot.G{background:#3d9a5a}.mdot.C{background:#b8b0a6}
+.clr{font-size:12.5px;font-weight:800;color:var(--acc);margin-left:auto}
+.dcount{padding:0 16px 4px;font-size:12.5px;color:var(--muted);font-weight:700}
+.deck{position:relative}
+.deck .dm{position:absolute;top:6px;right:6px;width:32px;height:32px;border-radius:50%;background:rgba(10,6,4,.62);color:#fff;font-size:18px;display:grid;place-items:center;z-index:2}
+.deck .pips{display:flex;gap:3px;margin-top:4px}.deck .pips i{width:11px;height:11px;border-radius:50%;border:1px solid rgba(0,0,0,.4)}
+.pips i.W{background:#f4ecc9}.pips i.U{background:#4a8fd6}.pips i.B{background:#4a3f45}.pips i.R{background:#d9573b}.pips i.G{background:#3d9a5a}.pips i.C{background:#b8b0a6}
+.sec{display:flex;align-items:baseline;gap:8px;margin:14px 2px 6px;font-family:var(--display);font-size:17px;color:var(--gold)}
+.sec small{font:800 12.5px var(--body);color:var(--muted)}
+#deckCards .sec:first-child{margin-top:2px}
+.qty{display:flex;align-items:center;gap:12px;padding:6px 2px}
+.qty button{width:40px;height:40px;border-radius:50%;background:var(--chip);font-size:20px;font-weight:800}
+.qty b{min-width:30px;text-align:center;font-size:18px}
+.sres{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.cprev{display:flex;gap:12px;align-items:center;padding:0 16px 10px}
+.cprev img,.cprev .ph{width:74px;aspect-ratio:63/88;border-radius:6px;object-fit:cover;background:#111;flex-shrink:0}

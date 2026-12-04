@@ -46,16 +46,18 @@
 <!-- ============ DECKS LIST ============ -->
 <section class="screen" id="scrDecks">
   <header class="top"><button class="ib" data-back>‹</button><div class="t"><span class="kicker">I tuoi mazzi</span><h1>Mazzi</h1></div></header>
-  <div class="scroll"><div id="deckList" class="decks"></div>
+  <div class="dtools"><span class="lbl2">Ordina</span><div class="seg" id="deckSort"><button data-s="recent">Recenti</button><button data-s="name">Nome</button><button data-s="color">Colori</button></div></div>
+  <div class="dtools"><span class="lbl2">Colori</span><div class="mfilter" id="deckColors"><button data-c="W" class="mdot W"></button><button data-c="U" class="mdot U"></button><button data-c="B" class="mdot B"></button><button data-c="R" class="mdot R"></button><button data-c="G" class="mdot G"></button><button data-c="C" class="mdot C"></button></div><button class="clr" id="deckColorsClr">tutti</button></div>
+  <div class="scroll"><div class="dcount" id="deckCount"></div><div id="deckList" class="decks"></div>
     <button class="add" id="btnImport"><i>+</i>Importa un mazzo</button>
   </div>
 </section>
 
 <!-- ============ DECK DETAIL ============ -->
 <section class="screen" id="scrDeck">
-  <header class="top"><button class="ib" data-back>‹</button><div class="t"><span class="kicker">Mazzo</span><h1 id="deckTitle">—</h1></div><button class="ib" id="deckMenu">⋯</button></header>
+  <header class="top"><button class="ib" data-back>‹</button><div class="t"><span class="kicker" id="deckKicker">Mazzo</span><h1 id="deckTitle">—</h1></div><button class="ib" id="deckMenu">⋯</button></header>
   <div class="chips" id="deckFilter">
-    <button class="chip on" data-f="all">Tutte</button><button class="chip" data-f="creature">Creature</button><button class="chip" data-f="land">Terre</button><button class="chip" data-f="other">Altro</button><button class="chip" data-f="noset">Senza edizione</button>
+    <button class="chip on" data-f="all">Tutte</button><button class="chip" data-f="noset">Senza edizione</button><button class="chip" data-f="add">+ Aggiungi carta</button>
   </div>
   <div class="scroll"><div id="deckCards" class="list"></div></div>
 </section>

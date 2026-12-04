@@ -25,10 +25,8 @@ public final class CardInfo {
             String asked = e.getAsString();
             JsonObject j = new JsonObject();
             List<PaperCard> all = null;
-            try { all = cards.getAllCards(asked); } catch (Exception ignored) { }
-            if ((all == null || all.isEmpty()) && asked.contains(" // ")) {
-                try { all = cards.getAllCards(asked.split(" // ")[0]); } catch (Exception ignored) { }
-            }
+            all = SimRunner.exactPrints(asked);
+            if (all.isEmpty() && asked.contains(" // ")) all = SimRunner.exactPrints(asked.split(" // ")[0]);
             if (all == null || all.isEmpty()) {
                 j.addProperty("ok", false);
                 out.add(asked, j);
