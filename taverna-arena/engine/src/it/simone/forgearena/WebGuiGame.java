@@ -86,7 +86,35 @@ public class WebGuiGame extends AbstractGuiGame {
         send(o);
     }
 
+    /** Prompts that take card taps but do not mark their cards for the GUI (London mulligan, convoke/improvise). */
+    private forge.gamemodes.match.input.Input curInput;
+    private forge.player.PlayerControllerHuman curPc;
+    private void readInput() {
+        curInput = null; curPc = null;
+        try {
+            IGameController gc = getGameController();
+            if (gc instanceof forge.player.PlayerControllerHuman pc) { curPc = pc; curInput = pc.getInputProxy().getInput(); }
+        } catch (Throwable ignored) { }
+    }
+    private boolean[] extraMarks(CardView c) {
+        boolean sel = false, hi = false;
+        try {
+            if (curInput instanceof forge.gamemodes.match.input.InputLondonMulligan lm) {
+                sel = c.getZone() == ZoneType.Hand && c.getController() != null && me != null && c.getController().getId() == me.getId();
+                for (forge.game.card.Card k : lm.getSelectedCards()) if (k.getId() == c.getId()) hi = true;
+            } else if (curInput instanceof forge.gamemodes.match.input.InputSelectCardsForConvokeOrImprovise cv) {
+                forge.game.card.Card real = curPc.getCard(c);
+                if (real != null) {
+                    if (cv.getActivateAction(real) != null) sel = true;
+                    for (forge.game.card.Card k : cv.getConvokeMap().keySet()) if (k.getId() == c.getId()) { hi = true; sel = true; }
+                }
+            }
+        } catch (Throwable ignored) { }
+        return new boolean[]{sel, hi};
+    }
+
     private JsonObject snapshot() {
+        readInput();
         GameView g = getGameView();
         JsonObject s = new JsonObject();
         s.addProperty("t", "state");
@@ -213,10 +241,11 @@ public class WebGuiGame extends AbstractGuiGame {
             if (c.isAttacking()) j.addProperty("att", true);
             if (c.isBlocking()) j.addProperty("blk", true);
         }
-        j.addProperty("sel", isSelectable(c));
+        boolean[] x = extraMarks(c);
+        j.addProperty("sel", isSelectable(c) || x[0]);
         j.addProperty("act", isActionable(c));
         j.addProperty("auto", getActionableStrength(c) > 1);
-        j.addProperty("hi", isHighlighted(c));
+        j.addProperty("hi", isHighlighted(c) || x[1]);
         return j;
     }
 
@@ -527,6 +556,7 @@ public class WebGuiGame extends AbstractGuiGame {
 
     @Override public void showPromptMessage(PlayerView player, String message, CardView card) {
         prompt = message == null ? "" : message;
+        if (prompt.contains("%s")) prompt = prompt.replace("%s", me != null ? me.getName() : "Tu");
         promptCard = card == null ? -1 : card.getId();
         markDirty();
     }

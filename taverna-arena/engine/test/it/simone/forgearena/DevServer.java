@@ -32,6 +32,13 @@ public class DevServer {
                     new Thread(null, () -> ArenaMatch.start(d1, d2, "Tu", prof, outbox::add), "starter", 64L << 20).start();
                 } else if (fn.equals("action")) {
                     ArenaMatch.action(o.get("json").getAsString());
+                } else if (fn.equals("state")) {
+                    forge.game.GameState st = new forge.game.GameState();
+                    st.parse(java.util.Arrays.asList(o.get("text").getAsString().split("\n")));
+                    forge.game.Game g = ArenaMatch.getMatch().getGame();
+                    st.applyToGame(g);
+                    ArenaMatch.getGui().refreshField();
+                    res = "{\"ok\":true}";
                 } else if (fn.equals("cardInfo")) {
                     res = CardInfo.lookup(o.get("names").getAsString());
                 }

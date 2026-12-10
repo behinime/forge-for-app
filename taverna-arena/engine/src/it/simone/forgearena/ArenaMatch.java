@@ -16,6 +16,7 @@ public final class ArenaMatch {
     private static volatile WebGuiGame gui;
 
     public static WebGuiGame getGui() { return gui; }
+    public static HostedMatch getMatch() { return current; }
 
     /** aiProfile: "Cautious" (easy), "Default" (normal), "Hard" (hard)... */
     public static synchronized void start(String myDeck, String aiDeck, String myName, String aiProfile, WebGuiGame.Transport transport) {

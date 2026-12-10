@@ -455,6 +455,7 @@ function bindCard(el, c, group) {
     e.stopPropagation(); if (long) return;
     const target = group ? (group.find(x => x.sel) || group.find(x => x.act) || c) : c;
     if (target.sel || target.act) act({a: 'card', id: target.id});
+    else if (myIds.has(target.id) && !pendingAsk && !c.hidden) act({a: 'card', id: target.id});
     else openZoom(c);
   });
   el.addEventListener('contextmenu', e => e.preventDefault());
@@ -509,14 +510,24 @@ const PH = [['Mant.', ['UNTAP', 'UPKEEP']], ['Pesca', ['DRAW']], ['Princ. 1', ['
 const MANA_CSS = {W: '#f5edd0', U: '#7fb6e6', B: '#a593b8', R: '#f08a6a', G: '#8ccf7a', C: '#cfc7bd'};
 const MANA_BYTE = {W: 1, U: 2, B: 4, R: 8, G: 16, C: 0};
 
+let myIds = new Set(), openZone = null, autoZoneFor = '';
 function renderGame() {
   if (!G || !G.players) return;
   const me = G.players.find(p => p.id === myId) || G.players[0];
   const opp = G.players.find(p => p !== me) || G.players[1];
+  myIds = new Set(['hand', 'battlefield', 'graveyard', 'exile', 'command'].flatMap(z => (me[z] || []).map(c => c.id)));
   renderBar($('#oppBar'), opp, false);
   renderBar($('#myBar'), me, true);
   renderField($('#oppField'), opp, false);
   renderField($('#myField'), me, true);
+  if (openZone) refreshZoneSheet();
+  else if (!pendingAsk && !$('#sheet').classList.contains('on')) {
+    const visibleSel = [me, opp].some(p => p.sel || [...(p.hand || []), ...p.battlefield, ...p.command].some(c => c.sel)) || (G.stack || []).some(x => x.sel);
+    const key = (G.prompt || '') + '|' + (G.turn || '');
+    if (!visibleSel && autoZoneFor !== key) {
+      for (const p of [me, opp]) for (const z of ['graveyard', 'exile']) if (!openZone && (p[z] || []).some(c => c.sel)) { autoZoneFor = key; zoneSheet(p, z, p === me); }
+    }
+  }
   // phases
   const myTurn = G.active === me.id;
   $('#phases').innerHTML = PH.map(([l, ps]) => `<span class="pill ${ps.includes(G.phase) ? 'on' : ''}">${l}</span>`).join('') + `<span class="tn">T${G.turn} · ${myTurn ? 'tuo' : 'IA'}</span>`;
@@ -547,6 +558,10 @@ function renderGame() {
   let msg = G.prompt || '';
   const isPrio = /^Priorit/.test(msg);
   if (isPrio) msg = G.stack.length ? 'Tocca a te: puoi rispondere con una magia istantanea o lasciar risolvere.' : (myTurn ? 'Tocca una carta col bordo verde per giocarla, o passa.' : "Turno dell'IA: puoi giocare istantanei o passare.");
+  const cv = msg.match(/Choose (artifact or creature|creature|artifact) to tap for (\w+)\.\s*Remaining mana cost is ([^.\n]*)/);
+  if (cv) msg = `${cv[2] === 'Convoke' ? 'Convocare' : cv[2] === 'Improvise' ? 'Improvvisare' : cv[2]}: tocca ${cv[1] === 'creature' ? 'le creature' : cv[1] === 'artifact' ? 'gli artefatti' : 'artefatti o creature'} col bordo dorato da tappare, poi OK. Costo che resta: ${cv[3]}`;
+  const lm = msg.match(/Poni (\d+) carte in fondo/);
+  if (lm) msg = +lm[1] ? `Mulligan: tocca ${lm[1] === '1' ? 'la carta' : lm[1] + ' carte'} da mettere in fondo al grimorio, poi OK.` : 'Fatto: premi OK per confermare (tocca di nuovo una carta per cambiarla).';
   $('#pmsg').textContent = cleanText(msg);
   const b = G.buttons || {};
   let l1 = b.l1, l2 = b.l2;
@@ -569,20 +584,29 @@ function renderBar(el, p, mine) {
   const cd = Object.values(p.cmdDamage || {}).reduce((a, b) => Math.max(a, b), 0);
   el.innerHTML = `<div class="pav ${cmdr && cmdr.art ? '' : mine ? 'art-r' : 'art-g'}" style="${cmdr && cmdr.art ? `background-image:url('${cmdr.art}')` : ''}"></div>
    <div class="pi"><div class="pn">${p.prio ? '<span class="prio"></span>' : ''}${esc(mine ? 'Tu' : 'IA')} · ${esc(cmdr ? cmdr.n.split(',')[0] : p.name)}</div>
-   <div class="pz">${mine ? '' : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span><button class="z btnz" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz" data-z="exile">✦ ${p.exile.length}</button>` : ''}${cd ? `<span class="z" title="danni da comandante">⚔ ${cd}/21</span>` : ''}<span class="mana">${mana}</span></div></div>
+   <div class="pz">${mine ? '' : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span><button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${cd ? `<span class="z" title="danni da comandante">⚔ ${cd}/21</span>` : ''}<span class="mana">${mana}</span></div></div>
    <div class="cmdz"></div><div class="life">${p.life}</div>`;
   // command zone (commander castable from there)
   const cz = el.querySelector('.cmdz');
   p.command.forEach(c => cz.appendChild(cardEl(c, 30)));
-  el.querySelectorAll('[data-z]').forEach(b => b.onclick = () => zoneSheet(p, b.dataset.z, mine));
+  el.querySelectorAll('[data-z]').forEach(b => b.onclick = e => { e.stopPropagation(); zoneSheet(p, b.dataset.z, mine); });
   el.querySelectorAll('.mana button').forEach(b => b.onclick = e => { e.stopPropagation(); act({a: 'mana', color: MANA_BYTE[b.dataset.c]}); });
   el.onclick = () => { if (p.sel) act({a: 'player', id: p.id}); };
 }
+const zmark = cs => cs.some(c => c.sel) ? ' zsel' : cs.some(c => c.act) ? ' zact' : '';
 function zoneSheet(p, z, mine) {
   const cards = p[z] || [];
-  openSheet(`<div class="sh-head"><h2>${z === 'graveyard' ? 'Cimitero' : 'Esilio'} ${mine ? 'tuo' : "dell'IA"}</h2><p>${cards.length} carte</p></div><div class="sh-body"><div class="ocards" id="zc"></div></div><div class="sh-foot"><button class="btn b-ghost" data-close>Chiudi</button></div>`, {tall: cards.length > 6});
-  cards.slice().reverse().forEach(c => $('#zc').appendChild(cardEl(c, 92)));
-  $$('#zc .cd').forEach(e => e.addEventListener('click', () => closeSheet()));
+  openZone = {pid: p.id, z, mine};
+  const hint = cards.some(c => c.sel) ? 'Tocca una carta col bordo dorato per sceglierla.' : cards.some(c => c.act) ? 'Tocca una carta col bordo verde per giocarla.' : (mine ? 'Tocca una carta per provare a giocarla, tieni premuto per leggerla.' : 'Tieni premuto una carta per leggerla.');
+  openSheet(`<div class="sh-head"><h2>${z === 'graveyard' ? 'Cimitero' : 'Esilio'} ${mine ? 'tuo' : "dell'IA"}</h2><p>${cards.length} carte · ${hint}</p></div><div class="sh-body"><div class="ocards" id="zc"></div></div><div class="sh-foot"><button class="btn b-ghost" id="zclose">Chiudi</button></div>`, {tall: cards.length > 6});
+  $('#zclose').onclick = () => { openZone = null; closeSheet(); };
+  const sorted = cards.slice().reverse().sort((x, y) => (y.sel - x.sel) || (y.act - x.act));
+  sorted.forEach(c => $('#zc').appendChild(cardEl(c, 92)));
+  $$('#zc .cd').forEach((e, i) => e.addEventListener('click', () => { const c = sorted[i]; if (c.sel || c.act || (mine && !pendingAsk)) { openZone = null; closeSheet(); } }));
+}
+function refreshZoneSheet() {
+  if (!openZone || !$('#sheet').classList.contains('on') || !$('#zc')) { openZone = null; return; }
+  const p = G.players.find(x => x.id === openZone.pid); if (p) zoneSheet(p, openZone.z, openZone.mine);
 }
 function groupKey(c) {
   return [c.name, c.tapped, c.sick, c.token, c.pow, c.tou, c.att, c.blk, c.dmg, JSON.stringify(c.counters), c.attachedTo, c.hi].join('|');
