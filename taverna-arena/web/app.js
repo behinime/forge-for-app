@@ -427,6 +427,8 @@ function cardImg(c) {
   if (imgByName[k] !== undefined) return imgByName[k];
   return c.token ? '' : namedImg(c.name);
 }
+const CNT = {LORE: 'saga', LOYALTY: 'fed.', DEFENSE: 'dif.', CHARGE: 'car.', TIME: 'tempo', STUN: 'stord.', SHIELD: 'scudo', OIL: 'olio', AGE: 'età', FADE: 'svan.', ENERGY: 'energia', POISON: 'veleno', EXPERIENCE: 'esper.'};
+let nameById = {};
 function cardEl(c, w, opt = {}) {
   const el = document.createElement('div');
   el.className = 'cd ' + colorClass(c) + (c.sel ? ' sel' : c.act ? ' act' : '') + (c.hi ? ' hi' : '') + (c.att ? ' att' : '') + (c.blk ? ' blk' : '');
@@ -439,7 +441,9 @@ function cardEl(c, w, opt = {}) {
   if (c.loy) el.insertAdjacentHTML('beforeend', `<div class="pt">${esc(c.loy)}</div>`);
   const bd = [];
   if (opt.n > 1) bd.push(`<span class="bd n">×${opt.n}</span>`);
-  if (c.counters) for (const [k, v] of Object.entries(c.counters)) bd.push(`<span class="bd">${k === 'P1P1' || k === '+1/+1' ? '+' + v : v + ' ' + esc(k.toLowerCase().slice(0, 4))}</span>`);
+  if (c.counters) for (const [k, v] of Object.entries(c.counters)) { if (c.pw && /^loyal/i.test(k)) continue; bd.push(`<span class="bd">${k === 'P1P1' || k === '+1/+1' ? '+' + v : k === 'M1M1' || k === '-1/-1' ? '−' + v : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase().slice(0, 5))}</span>`); }
+  if (c.attTo) bd.push(`<span class="bd att">⚔ ${esc(c.attToName || '')}</span>`);
+  if (c.blocks && c.blocks.length) bd.push(`<span class="bd blk">🛡 ${esc(c.blocks.map(id => nameById[id] || '').join(', '))}</span>`);
   if (c.dmg) bd.push(`<span class="bd dmg">−${c.dmg}</span>`);
   if (bd.length) el.insertAdjacentHTML('beforeend', `<div class="badges">${bd.join('')}</div>`);
   if (c.sick && c.creature && opt.field) el.insertAdjacentHTML('beforeend', '<div class="sick">💤</div>');
@@ -516,6 +520,7 @@ function renderGame() {
   if (!G || !G.players) return;
   const me = G.players.find(p => p.id === myId) || G.players[0];
   const opp = G.players.find(p => p !== me) || G.players[1];
+  nameById = {}; G.players.forEach(pl => ['battlefield', 'command'].forEach(z => (pl[z] || []).forEach(c => { nameById[c.id] = c.tname || c.name; })));
   myIds = new Set(['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'].flatMap(z => (me[z] || []).map(c => c.id)));
   renderBar($('#oppBar'), opp, false);
   renderBar($('#myBar'), me, true);
@@ -558,9 +563,11 @@ function renderGame() {
   // prompt
   let msg = G.prompt || '';
   const isPrio = /^Priorit/.test(msg);
-  if (isPrio) msg = G.stack.length ? 'Tocca a te: puoi rispondere con una magia istantanea o lasciar risolvere.' : (myTurn ? 'Tocca una carta col bordo verde per giocarla, o passa.' : "Turno dell'IA: puoi giocare istantanei o passare.");
+  if (isPrio) msg = G.stack.length ? 'Tocca a te: puoi rispondere con una magia istantanea o lasciar risolvere.' : /^COMBAT/.test(G.phase || '') ? 'Combattimento: puoi giocare istantanei (trucchi) o passare ai danni.' : (myTurn ? 'Tocca una carta col bordo verde per giocarla, o passa.' : "Turno dell'IA: puoi giocare istantanei o passare.");
   const cv = msg.match(/Choose (artifact or creature|creature|artifact) to tap for (\w+)\.\s*Remaining mana cost is ([^.\n]*)/);
   if (cv) msg = `${cv[2] === 'Convoke' ? 'Convocare' : cv[2] === 'Improvise' ? 'Improvvisare' : cv[2]}: tocca ${cv[1] === 'creature' ? 'le creature' : cv[1] === 'artifact' ? 'gli artefatti' : 'artefatti o creature'} col bordo dorato da tappare, poi OK. Costo che resta: ${cv[3]}`;
+  const bm = msg.match(/Seleziona le creature da bloccare\s*(.+?) o seleziona un altro attaccante/);
+  if (bm) { const en = bm[1].trim(); let it = en; G.players.forEach(pl => (pl.battlefield || []).forEach(c => { if (c.name === en && c.tname) it = c.tname; })); msg = `Blocchi contro ${it}: tocca le tue creature per bloccarlo, oppure tocca un altro attaccante. Poi OK.`; }
   const lm = msg.match(/Poni (\d+) carte in fondo/);
   if (lm) msg = +lm[1] ? `Mulligan: tocca ${lm[1] === '1' ? 'la carta' : lm[1] + ' carte'} da mettere in fondo al grimorio, poi OK.` : 'Fatto: premi OK per confermare (tocca di nuovo una carta per cambiarla).';
   $('#pmsg').textContent = cleanText(msg);
@@ -580,12 +587,13 @@ function cleanText(t) {
 }
 function renderBar(el, p, mine) {
   el.classList.toggle('sel', !!p.sel);
+  el.classList.toggle('hi', !!p.hi);
   const cmdr = mine ? gameMeta && gameMeta.myCmdr : gameMeta && gameMeta.aiCmdr;
   const mana = Object.entries(p.mana || {}).map(([k, v]) => `<button data-c="${k}" style="background:${MANA_CSS[k]}">${v}${k}</button>`).join('');
   const cd = Object.values(p.cmdDamage || {}).reduce((a, b) => Math.max(a, b), 0);
   el.innerHTML = `<div class="pav ${cmdr && cmdr.art ? '' : mine ? 'art-r' : 'art-g'}" style="${cmdr && cmdr.art ? `background-image:url('${cmdr.art}')` : ''}"></div>
    <div class="pi"><div class="pn">${p.prio ? '<span class="prio"></span>' : ''}${esc(mine ? 'Tu' : 'IA')} · ${esc(cmdr ? cmdr.n.split(',')[0] : p.name)}</div>
-   <div class="pz">${mine ? '' : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span>${(p.library || []).length ? `<button class="z btnz${zmark(p.library)}" data-z="library">👁 ${p.library.length}</button>` : ''}<button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${cd ? `<span class="z" title="danni da comandante">⚔ ${cd}/21</span>` : ''}<span class="mana">${mana}</span></div></div>
+   <div class="pz">${mine ? '' : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span>${(p.library || []).length ? `<button class="z btnz${zmark(p.library)}" data-z="library">👁 ${p.library.length}</button>` : ''}<button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${Object.entries(p.counters || {}).map(([k, v]) => `<span class="z">${/poison/i.test(k) ? '☠ ' + v + '/10' : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase())}</span>`).join('')}<span class="mana">${mana}</span></div></div>
    <div class="cmdz"></div><div class="life">${p.life}</div>`;
   // command zone (commander castable from there)
   const cz = el.querySelector('.cmdz');
@@ -610,7 +618,7 @@ function refreshZoneSheet() {
   const p = G.players.find(x => x.id === openZone.pid); if (p) zoneSheet(p, openZone.z, openZone.mine);
 }
 function groupKey(c) {
-  return [c.name, c.tapped, c.sick, c.token, c.pow, c.tou, c.att, c.blk, c.dmg, JSON.stringify(c.counters), c.attachedTo, c.hi].join('|');
+  return [c.name, c.tapped, c.sick, c.token, c.pow, c.tou, c.att, c.blk, c.attTo, JSON.stringify(c.blocks || []), (c.att && c.sel) || (c.blk) ? c.id : '', c.dmg, JSON.stringify(c.counters), c.attachedTo, c.hi].join('|');
 }
 function renderField(el, p, mine) {
   el.innerHTML = '';
@@ -646,6 +654,12 @@ function answer(v) {
   pendingAsk = null; closeSheet();
   Bridge.action({a: 'answer', q: q.q, v});
 }
+function saLabel(o) {
+  let t = cleanText(o.label || '');
+  const n = o.card ? (o.card.tname || o.card.name || '') : '';
+  if (n && t.startsWith(n + ' - ')) t = t.slice(n.length + 3);
+  return t || n;
+}
 function renderAsk(q) {
   const title = cleanText(q.title || q.message || 'Scegli');
   if (q.kind === 'buttons') {
@@ -673,7 +687,11 @@ function renderAsk(q) {
       const sum = vals.reduce((a, b) => a + b, 0);
       $('#dist').innerHTML = q.targets.map((t, i) => `<div class="step"><span class="nm">${esc(t.card ? (t.card.tname || t.card.name) : t.label)}</span><button data-i="${i}" data-d="-1">−</button><b>${vals[i]}</b><button data-i="${i}" data-d="1">+</button></div>`).join('');
       $('#dleft').textContent = sum === q.amount ? 'Tutto assegnato' : `Mancano ${q.amount - sum}`;
-      $('#dok').disabled = sum !== q.amount;
+      let bad = '';
+      if (q.atLeastOne && vals.some(v => v < 1)) bad = 'Ogni bersaglio deve ricevere almeno 1';
+      if (q.ordered) q.targets.forEach((t, i) => { if (t.lethal != null && vals[i] < t.lethal && vals.slice(i + 1).some(v => v > 0)) bad = `Prima assegna danno letale (${t.lethal}) a ${t.card ? (t.card.tname || t.card.name) : 'questo bloccante'}`; });
+      if (bad) $('#dleft').textContent = bad;
+      $('#dok').disabled = sum !== q.amount || !!bad;
       $$('#dist button').forEach(b => b.onclick = () => { const i = +b.dataset.i, d = +b.dataset.d; const s = vals.reduce((a, x) => a + x, 0); if (d > 0 && s >= q.amount) return; vals[i] = Math.max(0, vals[i] + d); draw(); });
     };
     openSheet(`<div class="sh-head"><h2>${esc(title)}</h2><p id="dleft"></p></div><div class="sh-body"><div class="opts" id="dist"></div></div><div class="sh-foot"><button class="btn b-main" id="dok">Conferma</button></div>`, {locked: true});
@@ -683,15 +701,16 @@ function renderAsk(q) {
   // choose / order
   const isOrder = q.kind === 'order';
   const opts = q.options || [];
-  const allCards = opts.length && opts.every(o => o.card);
+  const allCards = opts.length && opts.every(o => o.card && !o.sa);
   const picked = [];
   const info = !isOrder && q.max < 0;
   const min = isOrder ? opts.length : Math.max(0, q.min), max = isOrder ? opts.length : Math.max(0, q.max);
-  const single = !isOrder && min === 1 && max === 1;
+  const single = !isOrder && max === 1 && min <= 1;
+  const numeric = opts.length && opts.every(o => /^\s*\d+\s*$/.test(o.label || ''));
   const sub = info ? '' : isOrder ? (q.top ? cleanText(q.top) : 'Tocca le carte nell\'ordine che vuoi: la prima toccata va in cima.') : max === 0 ? '' : min === max ? (max === 1 ? 'Scegline una' : `Scegline ${max}`) : `Da ${min} a ${max}`;
   openSheet(`<div class="sh-head"><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>
     ${q.reveal && q.reveal.length ? '<div class="sh-body" style="flex:none;max-height:30%"><div class="ocards" id="rev"></div></div>' : ''}
-    <div class="sh-body">${allCards ? '<div class="ocards" id="oc"></div>' : `<div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="n">${i + 1}</span><span style="flex:1">${esc(cleanText(o.card ? (o.label && !/^\w[\w ,'-]* \(\d+\)$/.test(o.label) ? o.label : (o.card.tname || o.card.name)) : o.player !== undefined ? (o.player === myId ? 'Tu' : 'IA') : o.label))}</span></button>`).join('')}</div>`}</div>
+    <div class="sh-body">${allCards ? '<div class="ocards" id="oc"></div>' : `<div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}">${numeric ? '' : o.sa && o.card && o.card.img ? '' : `<span class="n">${i + 1}</span>`}<span style="flex:1">${esc(cleanText(o.card ? (o.sa ? saLabel(o) : o.label && !/^\w[\w ,'-]* \(\d+\)$/.test(o.label) ? o.label : (o.card.tname || o.card.name)) : o.player !== undefined ? (o.player === myId ? 'Tu' : 'IA') : o.label))}</span></button>`).join('')}</div>`}</div>
     <div class="sh-foot">${!isOrder && min === 0 ? `<button class="btn b-ghost" id="anone">${max === 0 ? 'OK' : 'Nessuno'}</button>` : ''}${max > 0 && !single ? `<button class="btn b-main" id="aok">${isOrder ? 'Conferma ordine' : 'Conferma'}</button>` : ''}${isOrder ? '<button class="btn b-ghost" id="akeep">Va bene così</button>' : ''}</div>`, {locked: true, tall: allCards && opts.length > 4});
   if (q.reveal) q.reveal.forEach(c => $('#rev').appendChild(cardEl(c, 70)));
   const refresh = () => {

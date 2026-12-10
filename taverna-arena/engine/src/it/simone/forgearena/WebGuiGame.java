@@ -57,8 +57,8 @@ public class WebGuiGame extends AbstractGuiGame {
     private volatile int promptCard = -1;
     private volatile String[] buttons = {"", "", "0", "0"};
     /** Phases where the engine should stop and give the human priority with an empty stack. */
-    private final Set<String> stopsMine = new HashSet<>(Arrays.asList("MAIN1", "MAIN2"));
-    private final Set<String> stopsOpp = new HashSet<>(Arrays.asList("COMBAT_DECLARE_ATTACKERS", "END_OF_TURN"));
+    private final Set<String> stopsMine = new HashSet<>(Arrays.asList("MAIN1", "COMBAT_DECLARE_BLOCKERS", "MAIN2"));
+    private final Set<String> stopsOpp = new HashSet<>(Arrays.asList("COMBAT_DECLARE_ATTACKERS", "COMBAT_DECLARE_BLOCKERS", "END_OF_TURN"));
     private volatile boolean over = false;
 
     public WebGuiGame(Transport out) { this.out = out; }
@@ -102,6 +102,16 @@ public class WebGuiGame extends AbstractGuiGame {
             if (curInput instanceof forge.gamemodes.match.input.InputLondonMulligan lm) {
                 sel = c.getZone() == ZoneType.Hand && c.getController() != null && me != null && c.getController().getId() == me.getId();
                 for (forge.game.card.Card k : lm.getSelectedCards()) if (k.getId() == c.getId()) hi = true;
+            } else if (curInput instanceof forge.gamemodes.match.input.InputAttack || curInput instanceof forge.gamemodes.match.input.InputBlock) {
+                forge.game.combat.Combat cb = curPc.getGame().getCombat();
+                if (isActionable(c)) sel = true;
+                if (cb != null) {
+                    if (curInput instanceof forge.gamemodes.match.input.InputAttack) {
+                        for (forge.game.GameEntity d : cb.getDefenders()) if (d instanceof forge.game.card.Card dc && dc.getId() == c.getId()) sel = true;
+                    } else {
+                        for (forge.game.card.Card a : cb.getAttackers()) if (a.getId() == c.getId()) sel = true;
+                    }
+                }
             } else if (curInput instanceof forge.gamemodes.match.input.InputSelectCardsForConvokeOrImprovise cv) {
                 forge.game.card.Card real = curPc.getCard(c);
                 if (real != null) {
@@ -142,7 +152,12 @@ public class WebGuiGame extends AbstractGuiGame {
             j.addProperty("life", p.getLife());
             j.addProperty("prio", p.getHasPriority());
             j.addProperty("lost", p.getHasLost());
-            j.addProperty("sel", isSelectable(p));
+            boolean psel = isSelectable(p);
+            try {
+                if (curInput instanceof forge.gamemodes.match.input.InputAttack && me != null && p.getId() != me.getId()) psel = true;
+                if (curInput instanceof forge.gamemodes.match.input.InputPayMana && me != null && p.getId() == me.getId() && prompt.toLowerCase().contains("phyrex")) psel = true;
+            } catch (Throwable ignored) { }
+            j.addProperty("sel", psel);
             j.addProperty("hi", isHighlighted(p));
             j.addProperty("lib", p.getZoneSize(ZoneType.Library));
             j.addProperty("handN", p.getZoneSize(ZoneType.Hand));
@@ -256,8 +271,26 @@ public class WebGuiGame extends AbstractGuiGame {
             if (c.isBlocking()) j.addProperty("blk", true);
         }
         boolean[] x = extraMarks(c);
+        boolean combatInput = curInput instanceof forge.gamemodes.match.input.InputAttack || curInput instanceof forge.gamemodes.match.input.InputBlock;
         j.addProperty("sel", isSelectable(c) || x[0]);
-        j.addProperty("act", isActionable(c));
+        j.addProperty("act", isActionable(c) && !combatInput);
+        try {
+            forge.game.combat.Combat cb = curPc == null ? null : curPc.getGame().getCombat();
+            forge.game.card.Card real = cb == null ? null : curPc.getCard(c);
+            if (real != null) {
+                if (cb.isBlocking(real)) {
+                    j.addProperty("blk", true);
+                    JsonArray bl = new JsonArray();
+                    for (forge.game.card.Card a : cb.getAttackersBlockedBy(real)) bl.add(a.getId());
+                    j.add("blocks", bl);
+                }
+                if (cb.isAttacking(real)) {
+                    j.addProperty("att", true);
+                    forge.game.GameEntity d = cb.getDefenderByAttacker(real);
+                    if (d instanceof forge.game.card.Card dc) { j.addProperty("attTo", dc.getId()); j.addProperty("attToName", dc.getView().getCurrentState().getTranslatedName()); }
+                }
+            }
+        } catch (Throwable ignored) { }
         j.addProperty("auto", getActionableStrength(c) > 1);
         j.addProperty("hi", isHighlighted(c) || x[1]);
         return j;
@@ -347,6 +380,7 @@ public class WebGuiGame extends AbstractGuiGame {
         else if (item instanceof SpellAbilityView) {
             SpellAbilityView sa = (SpellAbilityView) item;
             if (sa.getHostCard() != null) j.add("card", card(sa.getHostCard(), null, true));
+            j.addProperty("sa", true);
         }
         j.addProperty("label", label != null ? label : String.valueOf(item));
         return j;
@@ -389,6 +423,15 @@ public class WebGuiGame extends AbstractGuiGame {
         JsonObject o = new JsonObject();
         o.addProperty("top", top == null ? "" : top);
         List<T> all = new ArrayList<>(source);
+        if (all.size() > 1 && remMin <= 0 && remMax <= 0) {
+            Set<String> labels = new HashSet<>();
+            for (T it : all) labels.add(String.valueOf(it).replaceAll("\\s*\\[.*$", "").replaceAll("\\(\\d+\\)", "").trim());
+            if (labels.size() == 1) {
+                List<T> r0 = new ArrayList<>(all);
+                if (dest != null && !dest.isEmpty()) { List<T> d = new ArrayList<>(dest); d.addAll(r0); r0 = d; }
+                return new OrderResult<>(r0, false);
+            }
+        }
         // remMin/remMax bound how many items stay behind (-1 = no bound): Forge's many() uses them for "choose any number"
         int n = all.size();
         int selMin = remMax < 0 ? 0 : Math.max(0, n - remMax);
@@ -448,7 +491,7 @@ public class WebGuiGame extends AbstractGuiGame {
         int left = damage;
         for (int i = 0; i < blockers.size(); i++) {
             CardView b = blockers.get(i);
-            int lethal = Math.max(0, b.getLethalDamage());
+            int lethal = attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, b.getLethalDamage());
             int give = (i == blockers.size() - 1 && defender == null) ? left : Math.min(left, lethal);
             def.put(b, give); left -= give;
         }
@@ -463,14 +506,23 @@ public class WebGuiGame extends AbstractGuiGame {
             JsonObject j = t == null ? option(defender, defender == null ? "" : defender.toString()) : option(t, null);
             if (t == null) j.addProperty("label", defender instanceof PlayerView ? ((PlayerView) defender).getName() : String.valueOf(defender));
             j.addProperty("value", def.get(t));
+            if (t != null) j.addProperty("lethal", attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, ((CardView) t).getLethalDamage()));
             arr.add(j);
         }
         o.add("targets", arr);
+        o.addProperty("ordered", true);
         JsonElement ans = ask("distribute", "Assegna i danni da combattimento", o);
         List<Integer> v = ints(ans);
         if (v.size() != targets.size()) return def;
         int sum = 0; for (int x : v) sum += x;
         if (sum != damage) return def;
+        // rule 510.1c: a later target gets damage only if every earlier blocker got lethal damage
+        for (int i = 0; i < targets.size(); i++) {
+            if (targets.get(i) == null) continue;
+            int lethal = attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, ((CardView) targets.get(i)).getLethalDamage());
+            int later = 0; for (int k = i + 1; k < targets.size(); k++) later += v.get(k);
+            if (later > 0 && v.get(i) < lethal) return def;
+        }
         Map<CardView, Integer> r = new LinkedHashMap<>();
         for (int i = 0; i < targets.size(); i++) r.put((CardView) targets.get(i), v.get(i));
         return r;
@@ -493,6 +545,7 @@ public class WebGuiGame extends AbstractGuiGame {
         if (v.size() != keys.size()) return def;
         int sum = 0; for (int x : v) sum += x;
         if (sum != amount) return def;
+        if (atLeastOne) for (int x : v) if (x < 1) return def;
         Map<Object, Integer> r = new LinkedHashMap<>();
         for (int i = 0; i < keys.size(); i++) r.put(keys.get(i), v.get(i));
         return r;

@@ -1,6 +1,6 @@
 // Phase 1 regression scenarios. Usage: node p1.js PORT
 const { chromium } = require('playwright');
-const PORT = process.argv[2] || 8804;
+const PORT = process.argv[2] || 8765;
 const base = s => `ActivePlayer=human
 ActivePhase=upkeep
 HumanLife=20
