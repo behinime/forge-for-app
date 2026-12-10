@@ -20,6 +20,7 @@ public final class ArenaMatch {
 
     /** aiProfile: "Cautious" (easy), "Default" (normal), "Hard" (hard)... */
     public static synchronized void start(String myDeck, String aiDeck, String myName, String aiProfile, WebGuiGame.Transport transport) {
+        if (gui != null) { try { gui.releasePending(); } catch (Throwable ignored) { } }
         if (current != null) { try { current.endCurrentGame(); } catch (Throwable ignored) { } }
         GameType type = GameType.DuelCommander;
         GameRules rules = new GameRules(type);

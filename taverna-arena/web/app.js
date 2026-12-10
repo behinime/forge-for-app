@@ -443,7 +443,7 @@ function cardEl(c, w, opt = {}) {
   if (c.dmg) bd.push(`<span class="bd dmg">−${c.dmg}</span>`);
   if (bd.length) el.insertAdjacentHTML('beforeend', `<div class="badges">${bd.join('')}</div>`);
   if (c.sick && c.creature && opt.field) el.insertAdjacentHTML('beforeend', '<div class="sick">💤</div>');
-  bindCard(el, c, opt.group);
+  if (!opt.noBind) bindCard(el, c, opt.group);
   if (c.tapped && opt.field) { const w2 = document.createElement('div'); w2.className = 'tapw'; w2.style.width = (w * 88 / 63) + 'px'; w2.style.height = w + 'px'; w2.appendChild(el); return w2; }
   return el;
 }
@@ -462,7 +462,7 @@ function bindCard(el, c, group) {
 }
 function openZoom(c) {
   const z = $('#zoom'); z.innerHTML = '';
-  const big = cardEl(Object.assign({}, c, {sel: false, act: false, att: false, blk: false, hi: false}), Math.min(innerWidth * .78, 340));
+  const big = cardEl(Object.assign({}, c, {sel: false, act: false, att: false, blk: false, hi: false}), Math.min(innerWidth * .78, 340), {noBind: true});
   big.classList.add('big'); z.appendChild(big);
   if (!c.hidden) z.insertAdjacentHTML('beforeend', `<div class="txt"><b>${esc(c.tname || c.name)}</b>${c.tname && c.tname !== c.name ? ` <small style="color:var(--muted)">(${esc(c.name)})</small>` : ''}<br><small style="color:var(--muted)">${esc(c.type || '')} ${esc(c.cost || '')}</small><br>${esc(c.text || '')}</div>`);
   z.classList.add('on');
@@ -489,8 +489,9 @@ function startGame() {
 }
 function confirmLeave() {
   openSheet(`<div class="sh-head"><h2>Lasci la partita?</h2><p>Se esci adesso la partita conta come persa.</p></div>
-  <div class="sh-foot"><button class="btn b-ghost" data-close>Resta</button><button class="btn b-mull" id="leaveYes">Abbandona</button></div>`);
-  $('#leaveYes').onclick = () => { closeSheet(); Bridge.action({a: 'concede'}); setTimeout(() => { if (cur === 'scrGame') { show('scrHome', false); hist.length = 0; renderHome(); } }, 600); };
+  <div class="sh-foot"><button class="btn b-ghost" id="leaveNo">Resta</button><button class="btn b-mull" id="leaveYes">Abbandona</button></div>`);
+  $('#leaveNo').onclick = () => { closeSheet(); if (pendingAsk) renderAsk(pendingAsk); };
+  $('#leaveYes').onclick = () => { closeSheet(); pendingAsk = null; Bridge.action({a: 'concede'}); setTimeout(() => { if (cur === 'scrGame') { show('scrHome', false); hist.length = 0; renderHome(); } }, 600); };
 }
 
 function handle(m) {
@@ -508,14 +509,14 @@ function handle(m) {
 
 const PH = [['Mant.', ['UNTAP', 'UPKEEP']], ['Pesca', ['DRAW']], ['Princ. 1', ['MAIN1']], ['⚔ Combatt.', ['COMBAT_BEGIN', 'COMBAT_DECLARE_ATTACKERS', 'COMBAT_DECLARE_BLOCKERS', 'COMBAT_FIRST_STRIKE_DAMAGE', 'COMBAT_DAMAGE', 'COMBAT_END']], ['Princ. 2', ['MAIN2']], ['Fine', ['END_OF_TURN', 'CLEANUP']]];
 const MANA_CSS = {W: '#f5edd0', U: '#7fb6e6', B: '#a593b8', R: '#f08a6a', G: '#8ccf7a', C: '#cfc7bd'};
-const MANA_BYTE = {W: 1, U: 2, B: 4, R: 8, G: 16, C: 0};
+const MANA_BYTE = {W: 1, U: 2, B: 4, R: 8, G: 16, C: 32};
 
 let myIds = new Set(), openZone = null, autoZoneFor = '';
 function renderGame() {
   if (!G || !G.players) return;
   const me = G.players.find(p => p.id === myId) || G.players[0];
   const opp = G.players.find(p => p !== me) || G.players[1];
-  myIds = new Set(['hand', 'battlefield', 'graveyard', 'exile', 'command'].flatMap(z => (me[z] || []).map(c => c.id)));
+  myIds = new Set(['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'].flatMap(z => (me[z] || []).map(c => c.id)));
   renderBar($('#oppBar'), opp, false);
   renderBar($('#myBar'), me, true);
   renderField($('#oppField'), opp, false);
@@ -525,7 +526,7 @@ function renderGame() {
     const visibleSel = [me, opp].some(p => p.sel || [...(p.hand || []), ...p.battlefield, ...p.command].some(c => c.sel)) || (G.stack || []).some(x => x.sel);
     const key = (G.prompt || '') + '|' + (G.turn || '');
     if (!visibleSel && autoZoneFor !== key) {
-      for (const p of [me, opp]) for (const z of ['graveyard', 'exile']) if (!openZone && (p[z] || []).some(c => c.sel)) { autoZoneFor = key; zoneSheet(p, z, p === me); }
+      for (const p of [me, opp]) for (const z of ['graveyard', 'exile', 'library']) if (!openZone && (p[z] || []).some(c => c.sel)) { autoZoneFor = key; zoneSheet(p, z, p === me); }
     }
   }
   // phases
@@ -584,7 +585,7 @@ function renderBar(el, p, mine) {
   const cd = Object.values(p.cmdDamage || {}).reduce((a, b) => Math.max(a, b), 0);
   el.innerHTML = `<div class="pav ${cmdr && cmdr.art ? '' : mine ? 'art-r' : 'art-g'}" style="${cmdr && cmdr.art ? `background-image:url('${cmdr.art}')` : ''}"></div>
    <div class="pi"><div class="pn">${p.prio ? '<span class="prio"></span>' : ''}${esc(mine ? 'Tu' : 'IA')} · ${esc(cmdr ? cmdr.n.split(',')[0] : p.name)}</div>
-   <div class="pz">${mine ? '' : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span><button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${cd ? `<span class="z" title="danni da comandante">⚔ ${cd}/21</span>` : ''}<span class="mana">${mana}</span></div></div>
+   <div class="pz">${mine ? '' : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span>${(p.library || []).length ? `<button class="z btnz${zmark(p.library)}" data-z="library">👁 ${p.library.length}</button>` : ''}<button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${cd ? `<span class="z" title="danni da comandante">⚔ ${cd}/21</span>` : ''}<span class="mana">${mana}</span></div></div>
    <div class="cmdz"></div><div class="life">${p.life}</div>`;
   // command zone (commander castable from there)
   const cz = el.querySelector('.cmdz');
@@ -598,9 +599,9 @@ function zoneSheet(p, z, mine) {
   const cards = p[z] || [];
   openZone = {pid: p.id, z, mine};
   const hint = cards.some(c => c.sel) ? 'Tocca una carta col bordo dorato per sceglierla.' : cards.some(c => c.act) ? 'Tocca una carta col bordo verde per giocarla.' : (mine ? 'Tocca una carta per provare a giocarla, tieni premuto per leggerla.' : 'Tieni premuto una carta per leggerla.');
-  openSheet(`<div class="sh-head"><h2>${z === 'graveyard' ? 'Cimitero' : 'Esilio'} ${mine ? 'tuo' : "dell'IA"}</h2><p>${cards.length} carte · ${hint}</p></div><div class="sh-body"><div class="ocards" id="zc"></div></div><div class="sh-foot"><button class="btn b-ghost" id="zclose">Chiudi</button></div>`, {tall: cards.length > 6});
+  openSheet(`<div class="sh-head"><h2>${z === 'graveyard' ? 'Cimitero' : z === 'library' ? 'Cima del grimorio' : 'Esilio'} ${mine ? 'tuo' : "dell'IA"}</h2><p>${cards.length} carte · ${hint}</p></div><div class="sh-body"><div class="ocards" id="zc"></div></div><div class="sh-foot"><button class="btn b-ghost" id="zclose">Chiudi</button></div>`, {tall: cards.length > 6});
   $('#zclose').onclick = () => { openZone = null; closeSheet(); };
-  const sorted = cards.slice().reverse().sort((x, y) => (y.sel - x.sel) || (y.act - x.act));
+  const sorted = (z === 'library' ? cards.slice() : cards.slice().reverse()).sort((x, y) => (y.sel - x.sel) || (y.act - x.act));
   sorted.forEach(c => $('#zc').appendChild(cardEl(c, 92)));
   $$('#zc .cd').forEach((e, i) => e.addEventListener('click', () => { const c = sorted[i]; if (c.sel || c.act || (mine && !pendingAsk)) { openZone = null; closeSheet(); } }));
 }

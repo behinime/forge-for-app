@@ -34,6 +34,8 @@ public final class SimRunner {
         FModel.initialize(null, null);
         forge.localinstance.properties.ForgePreferences fp = FModel.getPreferences();
         fp.setPref(forge.localinstance.properties.ForgePreferences.FPref.UI_RECORD_REPLAYS, false);
+        // our page has no library panel: let Forge ask library/revealed-hand/scry choices through choice lists
+        fp.setPref(forge.localinstance.properties.ForgePreferences.FPref.UI_SELECT_FROM_CARD_DISPLAYS, false);
         fp.setPref(forge.localinstance.properties.ForgePreferences.FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS, true);
         fp.setPref(forge.localinstance.properties.ForgePreferences.FPref.UI_SHOW_AUTOTAP_PREVIEW, true);
         fp.save();

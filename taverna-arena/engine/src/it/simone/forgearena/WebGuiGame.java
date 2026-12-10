@@ -149,10 +149,24 @@ public class WebGuiGame extends AbstractGuiGame {
             j.addProperty("lands", p.getNumLandThisTurn());
             JsonObject mana = new JsonObject();
             String[] k = {"W", "U", "B", "R", "G", "C"};
-            byte[] cols = MagicColor.WUBRGC;
+            byte[] cols = {MagicColor.WHITE, MagicColor.BLUE, MagicColor.BLACK, MagicColor.RED, MagicColor.GREEN, (byte) forge.card.mana.ManaAtom.COLORLESS};
             for (int i = 0; i < 6; i++) { int n = p.getMana(cols[i]); if (n > 0) mana.addProperty(k[i], n); }
             j.add("mana", mana);
             j.add("counters", counters(p.getCounters()));
+            // library cards the player may see or play (Future Sight, Bolas's Citadel, Experimental Frenzy...)
+            JsonArray lib = new JsonArray();
+            try {
+                Iterable<CardView> lc = p.getCards(ZoneType.Library);
+                if (lc != null) {
+                    int i = 0;
+                    for (CardView c : lc) {
+                        boolean show = isActionable(c) || isSelectable(c) || (i == 0 && mayView(c) && me != null && p.getId() == me.getId());
+                        if (show) lib.add(card(c, null, true));
+                        if (++i > 200) break;
+                    }
+                }
+            } catch (Throwable ignored) { }
+            j.add("library", lib);
             JsonObject cd = new JsonObject();
             for (PlayerView opp : g.getPlayers()) {
                 if (opp == p || opp.getCommanders() == null) continue;
@@ -294,7 +308,7 @@ public class WebGuiGame extends AbstractGuiGame {
                 case "cancel": gc.selectButtonCancel(); break;
                 case "mana": gc.useMana((byte) a.get("color").getAsInt()); break;
                 case "undo": gc.undoLastAction(); break;
-                case "concede": gc.concede(); break;
+                case "concede": gc.concede(); releasePending(); break;
                 case "alpha": gc.alphaStrike(); break;
                 case "stops": {
                     stopsMine.clear(); stopsOpp.clear();
@@ -375,8 +389,19 @@ public class WebGuiGame extends AbstractGuiGame {
         JsonObject o = new JsonObject();
         o.addProperty("top", top == null ? "" : top);
         List<T> all = new ArrayList<>(source);
-        List<T> r = pick("order", title, all.size(), all.size(), all, null, o);
-        if (r == null || r.size() != all.size()) r = all;
+        // remMin/remMax bound how many items stay behind (-1 = no bound): Forge's many() uses them for "choose any number"
+        int n = all.size();
+        int selMin = remMax < 0 ? 0 : Math.max(0, n - remMax);
+        int selMax = remMin < 0 ? n : Math.max(0, n - remMin);
+        if (remMin == 0 && remMax == 0) { selMin = n; selMax = n; }
+        List<T> r;
+        if (selMin == n && selMax == n) {
+            r = pick("order", title, n, n, all, null, o);
+            if (r == null || r.size() != n) r = all;
+        } else {
+            r = pick("choose", title, selMin, selMax, all, null, o);
+            if (r == null) r = new ArrayList<>(all.subList(0, Math.min(selMin, n)));
+        }
         if (dest != null && !dest.isEmpty()) { List<T> d = new ArrayList<>(dest); d.addAll(r); r = d; }
         return new OrderResult<>(r, false);
     }
@@ -399,10 +424,20 @@ public class WebGuiGame extends AbstractGuiGame {
     }
 
     @Override public List<CardView> manipulateCardList(String title, Iterable<CardView> cards, Iterable<CardView> manipulable, ZoneType secondPile) {
+        // only the cards being looked at are shown: order the ones kept on top; the rest of the list stays as it is
         List<CardView> all = new ArrayList<>();
         for (CardView c : cards) all.add(c);
-        List<CardView> r = pick("order", title, all.size(), all.size(), all, null, null);
-        return r == null || r.size() != all.size() ? all : r;
+        List<CardView> man = new ArrayList<>();
+        for (CardView c : manipulable) man.add(c);
+        if (man.isEmpty()) return all;
+        List<CardView> keep = pick("choose", title + " (scegli quelle da tenere in cima)", 0, man.size(), man, null, null);
+        if (keep == null) return all;
+        List<CardView> top = keep.size() > 1 ? pick("order", "Ordina le carte in cima", keep.size(), keep.size(), keep, null, null) : keep;
+        if (top == null || top.size() != keep.size()) top = keep;
+        List<CardView> rest = new ArrayList<>(all); rest.removeAll(man);
+        List<CardView> bottom = new ArrayList<>(man); bottom.removeAll(keep);
+        List<CardView> r = new ArrayList<>(top); r.addAll(rest); r.addAll(bottom);
+        return r;
     }
 
     @Override public List<PaperCard> sideboard(CardPool sideboard, CardPool main, String message) { return new ArrayList<>(); }
@@ -531,8 +566,15 @@ public class WebGuiGame extends AbstractGuiGame {
     @Override public void message(String message, String title) { notice("message", message, title); }
     @Override public void showErrorDialog(String message, String title) { notice("message", message, title); }
 
+    /** Answers every open question with "nothing", so a game thread waiting on the page can move on. */
+    public void releasePending() {
+        for (CompletableFuture<JsonElement> f : new ArrayList<>(pending.values())) f.complete(JsonNull.INSTANCE);
+        pending.clear();
+    }
+
     @Override public void finishGame() {
         over = true;
+        releasePending();
         pushState();
         GameView g = getGameView();
         JsonObject o = new JsonObject();
