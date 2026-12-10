@@ -364,13 +364,16 @@ function parseList(text) {
     if (/SIDEBOARD|MAYBEBOARD|CONSIDERING|METADATA/.test(sec)) continue;
     const m = line.match(/^(\d+)\s*x?\s+(.+)$/i); if (!m) continue;
     let rest = m[2]; const cmdrTag = /\*CMDR\*/i.test(rest);
-    rest = rest.replace(/\s+\*[A-Z]+\*/gi, '').replace(/\s+#.*$/, '').trim();
+    rest = rest.replace(/\s*\^[^^]*\^/g, '').replace(/\s+\*[A-Z]+\*/gi, '').replace(/\s+#.*$/, '').trim();
+    let cats = ''; const cm = rest.match(/\s+\[([^\]]*)\]\s*$/);
+    if (cm) { cats = cm[1]; rest = rest.slice(0, cm.index).replace(/\s+\*[A-Z]+\*/gi, '').trim(); }
+    if (/maybeboard|sideboard|considering/i.test(cats)) continue;
     let set = '', num = '';
     let mm = rest.match(/^(.*?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([\w★\-]+))?\s*$/);
     if (mm) { rest = mm[1]; set = mm[2].toUpperCase(); num = mm[3] || ''; }
-    else if ((mm = rest.match(/^([^|]+)\|([A-Za-z0-9]{2,6})(?:\|\[?([\w\-]+)\]?)?/))) { rest = mm[1]; set = mm[2].toUpperCase(); num = mm[3] || ''; }
+    else if ((mm = rest.match(/^([^|]+)\|([A-Za-z0-9]{2,6})(?:\|\[([\w\-★]+)\])?/))) { rest = mm[1]; set = mm[2].toUpperCase(); num = mm[3] || ''; }
     rest = rest.replace(/\s+\[[^\]]*\]\s*$/, '').trim();
-    const cmdr = cmdrTag || /COMMANDER|COMANDANTE/.test(sec);
+    const cmdr = cmdrTag || /COMMANDER|COMANDANTE/.test(sec) || /^commander/i.test(cats.split(/[,{]/)[0].trim());
     const ex = out.find(c => c.n.toLowerCase() === rest.toLowerCase() && !cmdr && !c.cmdr);
     if (ex) ex.q += +m[1]; else out.push({n: rest, q: +m[1], cmdr, set, num});
   }
@@ -417,18 +420,19 @@ let imgByName = {};
 function colorClass(c) {
   if (c.hidden) return 'back';
   if (c.land) return 'cL';
-  const m = (c.cost || '').match(/[WUBRG]/g) || [];
+  const m = (c.color && c.color !== 'C' ? c.color : (c.cost || '')).match(/[WUBRG]/g) || [];
   const u = [...new Set(m)];
   return u.length > 1 ? 'cM' : u.length === 1 ? 'c' + u[0] : 'cC';
 }
 function cardImg(c) {
   if (c.hidden || !c.name) return '';
+  if (c.backFace) return namedImg(c.name) + '&face=back';
   const k = c.name.toLowerCase();
   if (imgByName[k] !== undefined) return imgByName[k];
   return c.token ? '' : namedImg(c.name);
 }
 const CNT = {LORE: 'saga', LOYALTY: 'fed.', DEFENSE: 'dif.', CHARGE: 'car.', TIME: 'tempo', STUN: 'stord.', SHIELD: 'scudo', OIL: 'olio', AGE: 'età', FADE: 'svan.', ENERGY: 'energia', POISON: 'veleno', EXPERIENCE: 'esper.'};
-let nameById = {};
+let nameById = {}, attachMap = {};
 function cardEl(c, w, opt = {}) {
   const el = document.createElement('div');
   el.className = 'cd ' + colorClass(c) + (c.sel ? ' sel' : c.act ? ' act' : '') + (c.hi ? ' hi' : '') + (c.att ? ' att' : '') + (c.blk ? ' blk' : '');
@@ -441,6 +445,9 @@ function cardEl(c, w, opt = {}) {
   if (c.loy) el.insertAdjacentHTML('beforeend', `<div class="pt">${esc(c.loy)}</div>`);
   const bd = [];
   if (opt.n > 1) bd.push(`<span class="bd n">×${opt.n}</span>`);
+  if (c.facedown) bd.push('<span class="bd fd">coperta</span>');
+  if (c.token && opt.field) bd.push('<span class="bd tk">pedina</span>');
+  if (opt.field && attachMap[c.id]) bd.push(`<span class="bd at">📎 ${esc(attachMap[c.id].join(', '))}</span>`);
   if (c.counters) for (const [k, v] of Object.entries(c.counters)) { if (c.pw && /^loyal/i.test(k)) continue; bd.push(`<span class="bd">${k === 'P1P1' || k === '+1/+1' ? '+' + v : k === 'M1M1' || k === '-1/-1' ? '−' + v : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase().slice(0, 5))}</span>`); }
   if (c.attTo) bd.push(`<span class="bd att">⚔ ${esc(c.attToName || '')}</span>`);
   if (c.blocks && c.blocks.length) bd.push(`<span class="bd blk">🛡 ${esc(c.blocks.map(id => nameById[id] || '').join(', '))}</span>`);
@@ -468,9 +475,22 @@ function openZoom(c) {
   const z = $('#zoom'); z.innerHTML = '';
   const big = cardEl(Object.assign({}, c, {sel: false, act: false, att: false, blk: false, hi: false}), Math.min(innerWidth * .78, 340), {noBind: true});
   big.classList.add('big'); z.appendChild(big);
-  if (!c.hidden) z.insertAdjacentHTML('beforeend', `<div class="txt"><b>${esc(c.tname || c.name)}</b>${c.tname && c.tname !== c.name ? ` <small style="color:var(--muted)">(${esc(c.name)})</small>` : ''}<br><small style="color:var(--muted)">${esc(c.type || '')} ${esc(c.cost || '')}</small><br>${esc(c.text || '')}</div>`);
+  if (!c.hidden) z.insertAdjacentHTML('beforeend', `<div class="txt"><b>${esc(c.tname || c.name)}</b>${c.tname && c.tname !== c.name ? ` <small style="color:var(--muted)">(${esc(c.name)})</small>` : ''}<br><small style="color:var(--muted)">${esc(c.type || '')} ${esc(c.cost || '')}</small><br>${esc(c.text || '')}${zoomExtra(c)}</div>`);
   z.classList.add('on');
 }
+function zoomExtra(c) {
+  const x = [];
+  if (c.facedown) x.push('<i>Carta a faccia in giù: solo tu la vedi.</i>');
+  if (c.named) x.push('Carta nominata: <b>' + esc(c.named) + '</b>');
+  if (c.chosenType) x.push('Tipo scelto: <b>' + esc(c.chosenType) + '</b>');
+  if (c.chosenColors) x.push('Colore scelto: <b>' + esc(itColors(c.chosenColors)) + '</b>');
+  if (attachMap[c.id]) x.push('Con: <b>' + esc(attachMap[c.id].join(', ')) + '</b>');
+  if (c.attachedTo !== undefined && nameById[c.attachedTo]) x.push('Assegnata a: <b>' + esc(nameById[c.attachedTo]) + '</b>');
+  if (c.alt) x.push(`<span style="color:var(--muted)">Altra faccia:</span> <b>${esc(c.alt.tname || c.alt.name)}</b><br><small style="color:var(--muted)">${esc(c.alt.type || '')}</small><br>${esc(c.alt.text || '')}`);
+  return x.length ? '<br><br>' + x.join('<br>') : '';
+}
+const IT_COLORS = {white: 'bianco', blue: 'blu', black: 'nero', red: 'rosso', green: 'verde', colorless: 'incolore'};
+const itColors = s => String(s).replace(/\b(white|blue|black|red|green|colorless)\b/gi, m => IT_COLORS[m.toLowerCase()]);
 function closeZoom() { $('#zoom').classList.remove('on'); }
 $('#zoom').onclick = closeZoom;
 
@@ -520,7 +540,8 @@ function renderGame() {
   if (!G || !G.players) return;
   const me = G.players.find(p => p.id === myId) || G.players[0];
   const opp = G.players.find(p => p !== me) || G.players[1];
-  nameById = {}; G.players.forEach(pl => ['battlefield', 'command'].forEach(z => (pl[z] || []).forEach(c => { nameById[c.id] = c.tname || c.name; })));
+  nameById = {}; attachMap = {}; G.players.forEach(pl => ['battlefield', 'command'].forEach(z => (pl[z] || []).forEach(c => { nameById[c.id] = c.tname || c.name; })));
+  G.players.forEach(pl => (pl.battlefield || []).forEach(c => { if (c.attachedTo !== undefined) (attachMap[c.attachedTo] = attachMap[c.attachedTo] || []).push(c.tname || c.name); }));
   myIds = new Set(['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'].flatMap(z => (me[z] || []).map(c => c.id)));
   renderBar($('#oppBar'), opp, false);
   renderBar($('#myBar'), me, true);
@@ -582,8 +603,23 @@ function setBtn(el, label, en, fn) {
   el.classList.toggle('hide', !label && !en);
   el.disabled = !en; el.onclick = fn;
 }
+const TXT = [
+  [/\bdi Tu's\b/g, 'tuo'], [/\bdi IA's\b/g, "dell'IA"], [/\bTu's\b/g, 'tuo'], [/\bIA's\b/g, "dell'IA"], [/\bdi dell'IA\b/g, "dell'IA"], [/\bdi tu's\b/gi, 'tuo'],
+  [/(\w[\w ,'-]*) deals (\d+|X) damage to (any target|target creature|each opponent|each creature|target player|target opponent|you|it)/g, (m, a, n, t) => `${a} infligge ${n} danni a ${({'any target': 'un bersaglio', 'target creature': 'una creatura bersaglio', 'each opponent': 'ogni avversario', 'each creature': 'ogni creatura', 'target player': 'un giocatore bersaglio', 'target opponent': 'un avversario bersaglio', you: 'te', it: 'essa'})[t]}`],
+  [/\bdeals (\d+|X) damage\b/g, 'infligge $1 danni'],
+  [/\bdanni to (\S+)/g, 'danni a $1'], [/\bto IA\b/g, "all'IA"],
+  [/\bdraws (a|one) card\b/g, 'pesca una carta'], [/\bdraws (\w+) cards\b/g, 'pesca $1 carte'], [/\bDraw a card\b/g, 'Pesca una carta'],
+  [/\badds \{(\w)\}/g, 'aggiunge $1'],
+  [/\b(WHITE|BLUE|BLACK|RED|GREEN|COLORLESS)\b/g, m => IT_COLORS[m.toLowerCase()]],
+  [/^(.+?): If a commander is in a graveyard or in exile and that card was put into that zone since the last time state-based actions were checked, its owner may put it into the command zone\./, 'Vuoi rimettere $1 nella zona di comando? (Sì: torna nella zona di comando, No: resta dov\'è)'],
+  [/If a commander would be put into its owner's hand or library from anywhere, its owner may put it into the command zone instead\./, 'Il comandante sta per finire in mano o nel grimorio: puoi rimetterlo invece nella zona di comando.'],
+  [/\bSelect any target\b/g, 'Scegli il bersaglio: tocca una creatura, un planeswalker o un giocatore'],
+  [/\b(?:Select|Choose) targets? (creature|card|player|permanent|spell|artifact|land|enchantment|planeswalker|opponent|creature or planeswalker|artifact or enchantment|nonland permanent|instant or sorcery)s?\b/g, (m, w) => 'Scegli il bersaglio: ' + ({creature: 'una creatura', card: 'una carta', player: 'un giocatore', permanent: 'un permanente', spell: 'una magia sulla pila', artifact: 'un artefatto', land: 'una terra', enchantment: 'un incantesimo', planeswalker: 'un planeswalker', opponent: 'un avversario', 'creature or planeswalker': 'una creatura o un planeswalker', 'artifact or enchantment': 'un artefatto o un incantesimo', 'nonland permanent': 'un permanente non terra', 'instant or sorcery': 'un istantaneo o una stregoneria'})[w]],
+  [/\bdi Tu\b/g, 'tuo'], [/\bdi IA\b/g, "dell'IA"],
+];
 function cleanText(t) {
-  return String(t || '').replace(/\{T\}/g, '⟳').replace(/Add \{(\w)\}\.?/g, 'Aggiungi $1').replace(/\s*\[[^\]]*\]\s*$/, '').replace(/\(\d+\)/g, '').trim();
+  t = String(t || ''); for (const [a, b] of TXT) t = t.replace(a, b);
+  return t.replace(/\{T\}/g, '⟳').replace(/Add \{(\w)\}\.?/g, 'Aggiungi $1').replace(/\s*\[[^\]]*\]\s*$/, '').replace(/\(\d+\)/g, '').trim();
 }
 function renderBar(el, p, mine) {
   el.classList.toggle('sel', !!p.sel);
@@ -605,17 +641,21 @@ function renderBar(el, p, mine) {
 const zmark = cs => cs.some(c => c.sel) ? ' zsel' : cs.some(c => c.act) ? ' zact' : '';
 function zoneSheet(p, z, mine) {
   const cards = p[z] || [];
-  openZone = {pid: p.id, z, mine};
-  const hint = cards.some(c => c.sel) ? 'Tocca una carta col bordo dorato per sceglierla.' : cards.some(c => c.act) ? 'Tocca una carta col bordo verde per giocarla.' : (mine ? 'Tocca una carta per provare a giocarla, tieni premuto per leggerla.' : 'Tieni premuto una carta per leggerla.');
-  openSheet(`<div class="sh-head"><h2>${z === 'graveyard' ? 'Cimitero' : z === 'library' ? 'Cima del grimorio' : 'Esilio'} ${mine ? 'tuo' : "dell'IA"}</h2><p>${cards.length} carte · ${hint}</p></div><div class="sh-body"><div class="ocards" id="zc"></div></div><div class="sh-foot"><button class="btn b-ghost" id="zclose">Chiudi</button></div>`, {tall: cards.length > 6});
+  openZone = {pid: p.id, z, mine, hadSel: cards.some(c => c.sel)};
+  const multi = cards.some(c => c.sel) && (G.selMax || 1) > 1;
+  const hint = multi ? 'Tocca le carte col bordo dorato da scegliere (quelle scelte si illuminano), poi premi il pulsante giallo.' : cards.some(c => c.sel) ? 'Tocca una carta col bordo dorato per sceglierla.' : cards.some(c => c.act) ? 'Tocca una carta col bordo verde per giocarla.' : (mine ? 'Tocca una carta per provare a giocarla, tieni premuto per leggerla.' : 'Tieni premuto una carta per leggerla.');
+  openSheet(`<div class="sh-head"><h2>${z === 'graveyard' ? 'Cimitero' : z === 'library' ? 'Cima del grimorio' : 'Esilio'} ${mine ? 'tuo' : "dell'IA"}</h2><p>${cards.length} carte · ${hint}</p></div><div class="sh-body"><div class="ocards" id="zc"></div></div><div class="sh-foot"><button class="btn b-ghost" id="zclose">Chiudi</button>${multi ? `<button class="btn b-main" id="zok" ${G.buttons && G.buttons.e1 ? '' : 'disabled'}>${esc((G.buttons && G.buttons.l1) || 'OK')}</button>` : ''}</div>`, {tall: cards.length > 6});
   $('#zclose').onclick = () => { openZone = null; closeSheet(); };
+  if ($('#zok')) $('#zok').onclick = () => { openZone = null; closeSheet(); act({a: 'ok'}); };
   const sorted = (z === 'library' ? cards.slice() : cards.slice().reverse()).sort((x, y) => (y.sel - x.sel) || (y.act - x.act));
   sorted.forEach(c => $('#zc').appendChild(cardEl(c, 92)));
-  $$('#zc .cd').forEach((e, i) => e.addEventListener('click', () => { const c = sorted[i]; if (c.sel || c.act || (mine && !pendingAsk)) { openZone = null; closeSheet(); } }));
+  $$('#zc .cd').forEach((e, i) => e.addEventListener('click', () => { const c = sorted[i]; if (c.sel && (G.selMax || 1) > 1) return; if (c.sel || c.act || (mine && !pendingAsk)) { openZone = null; closeSheet(); } }));
 }
 function refreshZoneSheet() {
   if (!openZone || !$('#sheet').classList.contains('on') || !$('#zc')) { openZone = null; return; }
-  const p = G.players.find(x => x.id === openZone.pid); if (p) zoneSheet(p, openZone.z, openZone.mine);
+  const p = G.players.find(x => x.id === openZone.pid);
+  if (p && openZone.hadSel && !(p[openZone.z] || []).some(c => c.sel)) { openZone = null; closeSheet(); return; }
+  if (p) zoneSheet(p, openZone.z, openZone.mine);
 }
 function groupKey(c) {
   return [c.name, c.tapped, c.sick, c.token, c.pow, c.tou, c.att, c.blk, c.attTo, JSON.stringify(c.blocks || []), (c.att && c.sel) || (c.blk) ? c.id : '', c.dmg, JSON.stringify(c.counters), c.attachedTo, c.hi].join('|');
@@ -701,17 +741,23 @@ function renderAsk(q) {
   // choose / order
   const isOrder = q.kind === 'order';
   const opts = q.options || [];
+  const pileHeads = opts.map((o, i) => o.card && /^-- Pile \d/.test(o.card.name || '') ? i : -1).filter(i => i >= 0);
+  if (!isOrder && pileHeads.length === 2) { renderPiles(q, title, opts, pileHeads); return; }
   const allCards = opts.length && opts.every(o => o.card && !o.sa);
   const picked = [];
   const info = !isOrder && q.max < 0;
   const min = isOrder ? opts.length : Math.max(0, q.min), max = isOrder ? opts.length : Math.max(0, q.max);
   const single = !isOrder && max === 1 && min <= 1;
   const numeric = opts.length && opts.every(o => /^\s*\d+\s*$/.test(o.label || ''));
+  const big = !allCards && opts.length > 30;
+  const optText = o => cleanText(o.card ? (o.sa ? saLabel(o) : o.label && !/^\w[\w ,'-]* \(\d+\)$/.test(o.label) ? o.label : (o.card.tname || o.card.name)) : o.player !== undefined ? (o.player === myId ? 'Tu' : 'IA') : o.label);
+  const optBtn = i => { const o = opts[i]; return `<button class="opt" data-i="${i}">${numeric || big ? '' : o.sa && o.card && o.card.img ? '' : `<span class="n">${i + 1}</span>`}<span style="flex:1">${esc(optText(o))}</span></button>`; };
   const sub = info ? '' : isOrder ? (q.top ? cleanText(q.top) : 'Tocca le carte nell\'ordine che vuoi: la prima toccata va in cima.') : max === 0 ? '' : min === max ? (max === 1 ? 'Scegline una' : `Scegline ${max}`) : `Da ${min} a ${max}`;
   openSheet(`<div class="sh-head"><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>
     ${q.reveal && q.reveal.length ? '<div class="sh-body" style="flex:none;max-height:30%"><div class="ocards" id="rev"></div></div>' : ''}
-    <div class="sh-body">${allCards ? '<div class="ocards" id="oc"></div>' : `<div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}">${numeric ? '' : o.sa && o.card && o.card.img ? '' : `<span class="n">${i + 1}</span>`}<span style="flex:1">${esc(cleanText(o.card ? (o.sa ? saLabel(o) : o.label && !/^\w[\w ,'-]* \(\d+\)$/.test(o.label) ? o.label : (o.card.tname || o.card.name)) : o.player !== undefined ? (o.player === myId ? 'Tu' : 'IA') : o.label))}</span></button>`).join('')}</div>`}</div>
-    <div class="sh-foot">${!isOrder && min === 0 ? `<button class="btn b-ghost" id="anone">${max === 0 ? 'OK' : 'Nessuno'}</button>` : ''}${max > 0 && !single ? `<button class="btn b-main" id="aok">${isOrder ? 'Conferma ordine' : 'Conferma'}</button>` : ''}${isOrder ? '<button class="btn b-ghost" id="akeep">Va bene così</button>' : ''}</div>`, {locked: true, tall: allCards && opts.length > 4});
+    ${big ? '<div style="padding:0 16px 6px"><input class="field" id="aq" placeholder="Cerca per nome (in inglese)…" autocomplete="off"></div>' : ''}
+    <div class="sh-body">${allCards ? '<div class="ocards" id="oc"></div>' : `<div class="opts" id="olist">${big ? '' : opts.map((_, i) => optBtn(i)).join('')}</div>`}</div>
+    <div class="sh-foot">${!isOrder && min === 0 ? `<button class="btn b-ghost" id="anone">${max === 0 ? 'OK' : 'Nessuno'}</button>` : ''}${max > 0 && !single ? `<button class="btn b-main" id="aok">${isOrder ? 'Conferma ordine' : 'Conferma'}</button>` : ''}${isOrder ? '<button class="btn b-ghost" id="akeep">Va bene così</button>' : ''}</div>`, {locked: true, tall: (allCards && opts.length > 4) || big});
   if (q.reveal) q.reveal.forEach(c => $('#rev').appendChild(cardEl(c, 70)));
   const refresh = () => {
     $$('#sheetBody [data-i]').forEach(e => { const i = +e.dataset.i, k = picked.indexOf(i); e.classList.toggle('on', k >= 0); const o = e.querySelector('.ord'); if (o) o.remove(); if (isOrder && k >= 0) e.insertAdjacentHTML('afterbegin', `<span class="ord">${k + 1}</span>`); });
@@ -730,6 +776,19 @@ function renderAsk(q) {
     w.addEventListener('click', e => { e.stopPropagation(); toggle(i); }, true);
     $('#oc').appendChild(w);
   });
+  else if (big) {
+    const lower = opts.map(o => optText(o).toLowerCase());
+    const draw = () => {
+      const f = ($('#aq').value || '').trim().toLowerCase();
+      const hits = [];
+      for (let i = 0; i < opts.length && hits.length < 60; i++) if (!f || lower[i].includes(f) || picked.includes(i)) hits.push(i);
+      if (f) hits.sort((a, b) => (lower[b].startsWith(f) - lower[a].startsWith(f)));
+      $('#olist').innerHTML = hits.map(optBtn).join('') + (hits.length >= 60 ? '<div class="note">Scrivi qualche lettera per trovare la carta.</div>' : !hits.length ? '<div class="note">Nessun risultato.</div>' : '');
+      $$('#olist .opt').forEach(b => b.onclick = () => toggle(+b.dataset.i));
+      refresh();
+    };
+    $('#aq').oninput = draw; draw();
+  }
   else $$('#sheetBody .opt').forEach(b => b.onclick = () => toggle(+b.dataset.i));
   if ($('#anone')) $('#anone').onclick = () => answer([]);
   if ($('#aok')) $('#aok').onclick = () => {
@@ -738,6 +797,15 @@ function renderAsk(q) {
   };
   if ($('#akeep')) $('#akeep').onclick = () => answer(opts.map((_, i) => i));
   refresh();
+}
+
+function renderPiles(q, title, opts, heads) {
+  const piles = heads.map((h, k) => ({h, cards: opts.slice(h + 1, k + 1 < heads.length ? heads[k + 1] : opts.length).map(o => o.card)}));
+  const cnt = h => +((opts[h].card.name.match(/\((\d+) cards?\)/) || [])[1] || 0);
+  openSheet(`<div class="sh-head"><h2>Scegli una pila</h2><p>Tocca una carta o il nome della pila per prenderla.</p></div>
+    <div class="sh-body">${piles.map((p, k) => `<div class="pile" data-h="${p.h}"><button class="opt" data-h="${p.h}"><span class="n">${k + 1}</span><span style="flex:1">Pila ${k + 1} · ${cnt(p.h)} ${cnt(p.h) === 1 ? 'carta' : 'carte'}${p.cards.length ? '' : ' (coperte)'}</span></button><div class="ocards" id="pile${k}"></div></div>`).join('')}</div>`, {locked: true, tall: true});
+  piles.forEach((p, k) => p.cards.forEach(c => { const e = cardEl(Object.assign({}, c, {sel: false, act: false}), 74, {noBind: true}); $('#pile' + k).appendChild(e); }));
+  $$('#sheetBody .pile').forEach(e => e.onclick = () => answer([+e.dataset.h]));
 }
 
 function gameOver(m) {

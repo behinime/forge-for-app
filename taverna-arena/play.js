@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
       console.log('ASK', t.slice(0, 80));
       if (await p.$('#sheetBody .sh-foot [data-i]')) { await p.click('#sheetBody .sh-foot [data-i]'); continue; }
       const opt = await p.$('#sheetBody .cwrap, #sheetBody .opt');
-      if (opt) await opt.click();
+      if (opt) await opt.click({timeout: 5000}).catch(async e => { await p.screenshot({path: "/tmp/claude-0/shots/fail.png"}); console.log("CLICKFAIL", (await p.innerHTML("#sheetBody")).slice(0, 1500)); throw e; });
       const ok = await p.$('#aok:not([disabled]), #dok:not([disabled]), #akeep, #anone');
       if (ok) await ok.click();
       continue;

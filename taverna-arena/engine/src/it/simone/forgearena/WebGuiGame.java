@@ -63,6 +63,12 @@ public class WebGuiGame extends AbstractGuiGame {
 
     public WebGuiGame(Transport out) { this.out = out; }
 
+    /** Behave like Forge's mobile port: mana abilities are picked automatically while paying,
+     *  confirmations come with their card. */
+    @Override public boolean isLibgdxPort() { return true; }
+    /** Spells and abilities on the stack are targeted by tapping them on the stack. */
+    @Override public boolean canPickStackTargets() { return true; }
+
     // ------------------------------------------------------------------ outgoing
     private void send(JsonObject o) { out.send(o.toString()); }
 
@@ -96,6 +102,7 @@ public class WebGuiGame extends AbstractGuiGame {
             if (gc instanceof forge.player.PlayerControllerHuman pc) { curPc = pc; curInput = pc.getInputProxy().getInput(); }
         } catch (Throwable ignored) { }
     }
+    private static java.lang.reflect.Field TARGETS_F;
     private boolean[] extraMarks(CardView c) {
         boolean sel = false, hi = false;
         try {
@@ -112,6 +119,9 @@ public class WebGuiGame extends AbstractGuiGame {
                         for (forge.game.card.Card a : cb.getAttackers()) if (a.getId() == c.getId()) sel = true;
                     }
                 }
+            } else if (curInput instanceof forge.gamemodes.match.input.InputSelectTargets ist) {
+                if (TARGETS_F == null) { TARGETS_F = forge.gamemodes.match.input.InputSelectTargets.class.getDeclaredField("targets"); TARGETS_F.setAccessible(true); }
+                for (Object o : (java.util.Collection<?>) TARGETS_F.get(ist)) if (o instanceof forge.game.card.Card k && k.getId() == c.getId()) hi = true;
             } else if (curInput instanceof forge.gamemodes.match.input.InputSelectCardsForConvokeOrImprovise cv) {
                 forge.game.card.Card real = curPc.getCard(c);
                 if (real != null) {
@@ -136,6 +146,7 @@ public class WebGuiGame extends AbstractGuiGame {
         s.addProperty("over", g.isGameOver());
         if (g.isGameOver()) s.addProperty("winner", String.valueOf(g.getWinningPlayerName()));
         s.addProperty("prompt", prompt);
+        s.addProperty("selMax", getSelectionMax());
         s.addProperty("promptCard", promptCard);
         JsonObject b = new JsonObject();
         b.addProperty("l1", buttons[0]); b.addProperty("l2", buttons[1]);
@@ -238,12 +249,14 @@ public class WebGuiGame extends AbstractGuiGame {
         boolean see = visible && !c.isFaceDown() || (c.isFaceDown() && mayView(c));
         if (visible && c.isFaceDown() && !mayView(c)) see = false;
         j.addProperty("hidden", !see);
+        boolean faceDownSeen = false;
         if (see) {
             CardView.CardStateView st = c.getCurrentState();
+            if (c.isFaceDown() && c.getAlternateState() != null && mayView(c)) { st = c.getAlternateState(); faceDownSeen = true; }
             j.addProperty("name", st.getName());
             j.addProperty("tname", st.getTranslatedName());
             j.addProperty("set", st.getSetCode());
-            j.addProperty("cost", st.getManaCost() == null ? "" : st.getManaCost().toString());
+            j.addProperty("cost", st.getManaCost() == null || st.getManaCost().isNoCost() ? "" : st.getManaCost().toString());
             j.addProperty("type", st.getType() == null ? "" : st.getType().toString());
             j.addProperty("text", c.getText());
             if (st.isCreature()) { j.addProperty("pow", st.getPower()); j.addProperty("tou", st.getToughness()); }
@@ -255,6 +268,22 @@ public class WebGuiGame extends AbstractGuiGame {
             j.addProperty("pw", st.isPlaneswalker());
             j.addProperty("color", st.getColors() == null ? "" : st.getColors().toString());
             if (c.isDoubleFacedCard()) j.addProperty("dfc", true);
+            if (faceDownSeen) j.addProperty("facedown", true);
+            try {
+                forge.card.CardStateName sn = c.getCurrentState().getState();
+                if (!faceDownSeen && (sn == forge.card.CardStateName.Backside || sn == forge.card.CardStateName.Meld)) j.addProperty("backFace", true);
+                CardView.CardStateView alt = c.getAlternateState();
+                if (!faceDownSeen && alt != null && !c.isFaceDown() && alt.getName() != null && !alt.getName().isEmpty() && !alt.getName().equals(st.getName())) {
+                    JsonObject a = new JsonObject();
+                    a.addProperty("name", alt.getName()); a.addProperty("tname", alt.getTranslatedName());
+                    a.addProperty("type", alt.getType() == null ? "" : alt.getType().toString());
+                    a.addProperty("text", alt.getOracleText() == null ? "" : alt.getOracleText());
+                    j.add("alt", a);
+                }
+                if (c.getNamedCard() != null && !c.getNamedCard().isEmpty()) j.addProperty("named", String.join(", ", c.getNamedCard()));
+                if (c.getChosenType() != null && !c.getChosenType().isEmpty()) j.addProperty("chosenType", c.getChosenType());
+                if (c.getChosenColors() != null && !c.getChosenColors().isEmpty()) j.addProperty("chosenColors", String.join(", ", c.getChosenColors()));
+            } catch (Throwable ignored) { }
         }
         j.addProperty("tapped", c.isTapped());
         j.addProperty("sick", c.isSick());
@@ -272,8 +301,11 @@ public class WebGuiGame extends AbstractGuiGame {
         }
         boolean[] x = extraMarks(c);
         boolean combatInput = curInput instanceof forge.gamemodes.match.input.InputAttack || curInput instanceof forge.gamemodes.match.input.InputBlock;
-        j.addProperty("sel", isSelectable(c) || x[0]);
-        j.addProperty("act", isActionable(c) && !combatInput);
+        boolean staleSel = (curInput instanceof forge.gamemodes.match.input.InputPayMana || curInput instanceof forge.gamemodes.match.input.InputPassPriority)
+                && c.getZone() != null && c.getZone() != ZoneType.Battlefield && c.getZone() != ZoneType.Hand;
+        j.addProperty("sel", (isSelectable(c) && !staleSel) || x[0]);
+        boolean paying = curInput instanceof forge.gamemodes.match.input.InputPayMana;
+        j.addProperty("act", isActionable(c) && !combatInput && !(paying && c.isTapped()));
         try {
             forge.game.combat.Combat cb = curPc == null ? null : curPc.getGame().getCombat();
             forge.game.card.Card real = cb == null ? null : curPc.getCard(c);
