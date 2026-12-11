@@ -21,6 +21,7 @@ public final class CardInfo {
         CardDb cards = db.getCommonCards();
         SimpleDateFormat ymd = new SimpleDateFormat("yyyy-MM-dd");
         JsonObject out = new JsonObject();
+        Map<String, CardRules> partnerish = new LinkedHashMap<>();
         for (JsonElement e : names) {
             String asked = e.getAsString();
             JsonObject j = new JsonObject();
@@ -44,6 +45,8 @@ public final class CardInfo {
             j.addProperty("land", r.getType().isLand());
             j.addProperty("creature", r.getType().isCreature());
             j.addProperty("commander", r.canBeCommander());
+            j.addProperty("partner", r.canBePartnerCommander());
+            if (r.canBePartnerCommander()) partnerish.put(asked, r);
             String ot = r.getOracleText() == null ? "" : r.getOracleText();
             j.addProperty("anyN", ot.contains("A deck can have any number") ? 99 : ot.contains("A deck can have up to seven") ? 7 : ot.contains("A deck can have up to nine") ? 9 : 1);
             j.addProperty("ci", r.getColorIdentity().toString());
@@ -70,6 +73,15 @@ public final class CardInfo {
             }
             j.add("prints", prints);
             out.add(asked, j);
+        }
+        // legal commander pairs among the asked names (partner, partner with, backgrounds, friends forever...)
+        for (Map.Entry<String, CardRules> a : partnerish.entrySet()) {
+            JsonArray pairs = new JsonArray();
+            for (Map.Entry<String, CardRules> b : partnerish.entrySet()) {
+                if (a.getKey().equals(b.getKey())) continue;
+                try { if (a.getValue().canBePartnerCommanders(b.getValue())) pairs.add(b.getValue().getName()); } catch (Exception ex) { }
+            }
+            out.getAsJsonObject(a.getKey()).add("pairs", pairs);
         }
         return out.toString();
     }

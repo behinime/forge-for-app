@@ -71,7 +71,8 @@ public class WebGuiGame extends AbstractGuiGame {
     @Override public boolean canPickStackTargets() { return true; }
 
     // ------------------------------------------------------------------ outgoing
-    private void send(JsonObject o) { out.send(o.toString()); }
+    private volatile boolean muted = false;
+    private void send(JsonObject o) { if (!muted) out.send(o.toString()); }
 
     private void markDirty() {
         if (dirty) return;
@@ -103,7 +104,7 @@ public class WebGuiGame extends AbstractGuiGame {
             if (gc instanceof forge.player.PlayerControllerHuman pc) { curPc = pc; curInput = pc.getInputProxy().getInput(); }
         } catch (Throwable ignored) { }
     }
-    private static java.lang.reflect.Field TARGETS_F;
+    private static java.lang.reflect.Field TARGETS_F, EFFECT_F;
     private boolean[] extraMarks(CardView c) {
         boolean sel = false, hi = false;
         try {
@@ -149,11 +150,17 @@ public class WebGuiGame extends AbstractGuiGame {
         s.addProperty("prompt", prompt);
         s.addProperty("selMax", getSelectionMax());
         s.addProperty("promptCard", promptCard);
-        try { if (curPc != null && curPc.getGame().getDayTime() != null) s.addProperty("day", curPc.getGame().getDayTime() ? "day" : "night"); } catch (Throwable ignored) { }
+        try { if (curPc != null && curPc.getGame().getDayTime() != null) s.addProperty("day", curPc.getGame().isDay() ? "day" : "night"); } catch (Throwable ignored) { }
         JsonObject b = new JsonObject();
         b.addProperty("l1", buttons[0]); b.addProperty("l2", buttons[1]);
         b.addProperty("e1", "1".equals(buttons[2])); b.addProperty("e2", "1".equals(buttons[3]));
         b.addProperty("undo", undoAvail);
+        try {
+            if (curInput instanceof forge.gamemodes.match.input.InputPayMana ipm) {
+                if (EFFECT_F == null) { EFFECT_F = forge.gamemodes.match.input.InputPayMana.class.getDeclaredField("effect"); EFFECT_F.setAccessible(true); }
+                if (EFFECT_F.getBoolean(ipm)) b.addProperty("optPay", true);
+            }
+        } catch (Throwable ignored) { }
         s.add("buttons", b);
         CombatView combat = g.getCombat();
         JsonArray ps = new JsonArray();
@@ -258,16 +265,27 @@ public class WebGuiGame extends AbstractGuiGame {
             boolean mineCtl = me != null && c.getController() != null && c.getController().getId() == me.getId();
             boolean onBf = c.getZone() == ZoneType.Battlefield;
             CardView.CardStateView fdState = null;
-            if (c.isFaceDown() && c.getAlternateState() != null && mayView(c) && (mineCtl || !onBf)) { fdState = st; st = c.getAlternateState(); faceDownSeen = true; }
+            if (c.isFaceDown() && c.getAlternateState() != null && mayView(c) && (mineCtl || c.getZone() == ZoneType.Exile)) { fdState = st; st = c.getAlternateState(); faceDownSeen = true; }
             else if (c.isFaceDown()) { j.addProperty("facedown", true); j.addProperty("fdHidden", true); }
             CardView.CardStateView ss = fdState != null ? fdState : st;
             j.addProperty("name", st.getName());
             j.addProperty("tname", j.has("fdHidden") ? "Carta coperta" : st.getTranslatedName());
-            j.addProperty("set", st.getSetCode());
+            if (!j.has("fdHidden")) j.addProperty("set", st.getSetCode());
             j.addProperty("cost", st.getManaCost() == null || st.getManaCost().isNoCost() ? "" : st.getManaCost().toString());
             j.addProperty("type", ss.getType() == null ? "" : ss.getType().toString());
             String txt = String.valueOf(c.getText()).replaceAll("(?s)\\s*Non ability features:.*$", "").trim();
             if (txt.isEmpty() && st.getOracleText() != null && !j.has("fdHidden")) txt = st.getOracleText();
+            try {
+                String tr = forge.util.CardTranslation.getTranslatedOracle(st.getName());
+                String en = st.getOracleText();
+                if (tr != null && !tr.isEmpty() && !j.has("fdHidden")) {
+                    if (en != null && !en.isEmpty() && txt.contains(en.trim())) txt = txt.replace(en.trim(), tr.replace("\\n", "\n"));
+                    else if (txt.isEmpty()) txt = tr.replace("\\n", "\n");
+                }
+                String tt = forge.util.CardTranslation.getTranslatedType(st.getName(), "");
+                if (tt != null && !tt.isEmpty() && !j.has("fdHidden")) j.addProperty("ttype", tt);
+            } catch (Throwable ignored) { }
+            txt = txt.replace("Tu's Commander", "Comandante tuo").replace("IA's Commander", "Comandante dell'IA");
             j.addProperty("text", txt);
             if (ss.isCreature()) { j.addProperty("pow", ss.getPower()); j.addProperty("tou", ss.getToughness()); }
             if (ss.isPlaneswalker()) j.addProperty("loy", ss.getLoyalty());
@@ -299,6 +317,7 @@ public class WebGuiGame extends AbstractGuiGame {
         if (c.isPhasedOut()) j.addProperty("phased", true);
         j.addProperty("sick", c.isSick());
         j.addProperty("token", c.isToken());
+        if (c.isImmutable() || c.getZone() == ZoneType.Command && !c.isCommander() && !c.isEmblem() && c.getCurrentState() != null && c.getCurrentState().getType().isEmpty()) j.addProperty("effect", true);
         j.addProperty("cmdr", c.isCommander());
         j.addProperty("dmg", c.getDamage());
         j.add("counters", counters(c.getCounters()));
@@ -539,7 +558,10 @@ public class WebGuiGame extends AbstractGuiGame {
         Map<CardView, Integer> def = new LinkedHashMap<>();
         int left = damage;
         boolean trample = attacker.getCurrentState().hasTrample();
-        if (!trample && !blockers.isEmpty()) defender = null;
+        String ot = String.valueOf(attacker.getCurrentState().getOracleText()) + " " + String.valueOf(attacker.getText());
+        boolean asUnblocked = ot.contains("as though it weren't blocked") || ot.contains("divided as you choose among");
+        if (!trample && !asUnblocked && !blockers.isEmpty()) defender = null;
+        if (asUnblocked) trample = false;
         for (int i = 0; i < blockers.size(); i++) {
             CardView b = blockers.get(i);
             int lethal = attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, b.getLethalDamage());
@@ -555,7 +577,7 @@ public class WebGuiGame extends AbstractGuiGame {
         JsonArray arr = new JsonArray();
         for (Object t : targets) {
             JsonObject j = t == null ? option(defender, defender == null ? "" : defender.toString()) : option(t, null);
-            if (t == null) j.addProperty("label", defender instanceof PlayerView ? ((PlayerView) defender).getName() : String.valueOf(defender));
+            if (t == null) { j.addProperty("label", defender instanceof PlayerView ? ((PlayerView) defender).getName() : String.valueOf(defender)); j.addProperty("defender", true); }
             j.addProperty("value", def.get(t));
             if (t != null) j.addProperty("lethal", attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, ((CardView) t).getLethalDamage()));
             arr.add(j);
@@ -625,27 +647,63 @@ public class WebGuiGame extends AbstractGuiGame {
     }
 
     /** Labels for the ability menu: identical descriptions (e.g. Force of Will's alternative cost) get their cost added. */
+    private static final Map<String, String> ALT_IT = new HashMap<>();
+    static {
+        String[][] m = {{"Evoke", "Evocare"}, {"Dash", "Scatto"}, {"Flashback", "Flashback"}, {"Foretold", "Presagio"}, {"Plotted", "Complotto"}, {"Overload", "Sovraccarico"},
+            {"Madness", "Follia"}, {"Escape", "Fuga"}, {"Bestow", "Conferire"}, {"Blitz", "Blitz"}, {"Emerge", "Emergere"}, {"Prowl", "Aggirarsi"}, {"Spectacle", "Spettacolo"},
+            {"Surge", "Impeto"}, {"Awaken", "Risvegliare"}, {"Disturb", "Disturbare"}, {"Mutate", "Mutare"}, {"Impending", "Imminente"}, {"Warp", "Distorsione"}, {"Harmonize", "Armonizzare"}};
+        for (String[] x : m) ALT_IT.put(x[0], x[1]);
+    }
+
+    /** Labels for the ability menu: alternative and keyword costs (evoke, flashback, morph, Force of Will...) always show what they cost. */
     private Map<SpellAbilityView, String> abilityLabels(CardView host, List<SpellAbilityView> full, List<SpellAbilityView> shown) {
         Map<SpellAbilityView, String> out = new HashMap<>();
         Map<String, Integer> count = new HashMap<>();
         for (SpellAbilityView v : shown) count.merge(String.valueOf(v.getDescription()).trim(), 1, Integer::sum);
-        boolean dup = false; for (int n : count.values()) if (n > 1) dup = true;
-        if (!dup || curPc == null || host == null) return out;
+        if (curPc == null || host == null || shown.size() < 2) return out;
         try {
             forge.game.card.Card real = curPc.getCard(host);
             if (real == null) return out;
             List<forge.game.spellability.SpellAbility> sas = real.getAllPossibleAbilities(curPc.getPlayer(), false);
             Map<Integer, forge.game.spellability.SpellAbility> byId = new HashMap<>();
             for (forge.game.spellability.SpellAbility sa : sas) byId.put(sa.getId(), sa);
+            Map<SpellAbilityView, forge.game.spellability.SpellAbility> match = new HashMap<>();
             int i = 0;
             for (SpellAbilityView v : full) {
                 forge.game.spellability.SpellAbility sa = byId.get(v.getId());
                 if (sa == null && sas.size() == full.size()) sa = sas.get(i);
                 i++;
-                if (sa == null || count.getOrDefault(String.valueOf(v.getDescription()).trim(), 0) < 2) continue;
+                if (sa != null) match.put(v, sa);
+            }
+            // the plain cast cost, to spot spells that are cast another way
+            String plain = null; Object plainState = null;
+            for (SpellAbilityView v : shown) {
+                forge.game.spellability.SpellAbility sa = match.get(v);
+                if (sa != null && sa.isSpell() && sa.getAlternativeCost() == null && !sa.isCastFaceDown() && !sa.isFlashback() && sa.getRestrictions() != null) {
+                    String c = sa.getPayCosts() == null ? "" : sa.getPayCosts().toSimpleString();
+                    if (real.getManaCost() != null && c.equals(real.getManaCost().getSimpleString())) { plain = c; plainState = sa.getCardState(); break; }
+                }
+            }
+            boolean anySpecial = false;
+            for (SpellAbilityView v : shown) {
+                forge.game.spellability.SpellAbility sa = match.get(v);
+                if (sa == null) continue;
                 String cost = sa.getPayCosts() == null ? "" : sa.getPayCosts().toSimpleString();
-                boolean alt = sa.getAlternativeCost() != null;
-                out.put(v, v.getDescription().trim() + " · Costo: " + cost);
+                String label = null;
+                if (sa.isCastFaceDown()) label = "Lancia a faccia in giù (creatura 2/2)";
+                else if (sa.getAlternativeCost() != null) { String k = sa.getAlternativeCost().name(); label = "Lancia con " + ALT_IT.getOrDefault(k, k); }
+                else if (sa.isFlashback()) label = "Lancia con Flashback";
+                else if (sa.isSpell() && plain != null && !cost.equals(plain) && sa.getCardState() == plainState) label = "Lancia con il costo alternativo";
+                if (label != null) { anySpecial = true; out.put(v, label + (cost.isEmpty() ? "" : " · Costo: " + cost)); }
+                else if (sa.isSpell() && plain != null && cost.equals(plain) && sa.getCardState() == plainState) out.put(v, "Lancia normalmente" + (cost.isEmpty() ? "" : " · Costo: " + cost));
+                else if (count.getOrDefault(String.valueOf(v.getDescription()).trim(), 0) > 1) out.put(v, v.getDescription().trim() + " · Costo: " + cost);
+            }
+            if (anySpecial) for (SpellAbilityView v : shown) {
+                forge.game.spellability.SpellAbility sa = match.get(v);
+                if (sa != null && sa.isSpell() && !out.containsKey(v) && sa.getCardState() == plainState) {
+                    String cost = sa.getPayCosts() == null ? "" : sa.getPayCosts().toSimpleString();
+                    out.put(v, "Lancia normalmente" + (cost.isEmpty() ? "" : " · Costo: " + cost));
+                }
             }
         } catch (Throwable ignored) { }
         return out;
@@ -718,6 +776,16 @@ public class WebGuiGame extends AbstractGuiGame {
     @Override public void flashIncorrectAction() { notice("flash", "", ""); }
     @Override public void message(String message, String title) { notice("message", message, title); }
     @Override public void showErrorDialog(String message, String title) { notice("message", message, title); }
+
+    /** Concedes the running game, if any, so its thread ends before a new match starts. */
+    public void concedeIfRunning() {
+        try {
+            GameView g = getGameView();
+            IGameController gc = getGameController();
+            muted = true;
+            if (!over && g != null && !g.isGameOver() && gc != null) gc.concede();
+        } catch (Throwable ignored) { }
+    }
 
     /** Answers every open question with "nothing", so a game thread waiting on the page can move on. */
     public void releasePending() {
