@@ -165,7 +165,7 @@ public class WebGuiGame extends AbstractGuiGame {
         s.addProperty("prompt", prompt);
         s.addProperty("selMax", getSelectionMax());
         s.addProperty("promptCard", promptCard);
-        try { CardView pcv = promptCard >= 0 ? cardsById.get(promptCard) : null; if (pcv != null && pcv.getCurrentState() != null) { s.addProperty("pcName", pcv.getCurrentState().getName()); s.addProperty("pcTname", pcv.getCurrentState().getTranslatedName()); String pcTr = forge.util.CardTranslation.getTranslatedOracle(pcv.getCurrentState().getName()); String pcEn = pcv.getCurrentState().getOracleText(); if (pcTr != null && !pcTr.isEmpty() && pcEn != null && !pcEn.isEmpty()) { s.addProperty("pcOrac", pcTr.replace("\\n", "\n")); s.addProperty("pcOracEn", pcEn); } } } catch (Throwable ignored) { }
+        try { CardView pcv = promptCard >= 0 ? cardsById.get(promptCard) : null; if (pcv != null && pcv.getCurrentState() != null) { s.addProperty("pcName", pcv.getCurrentState().getName()); s.addProperty("pcTname", pcv.getCurrentState().getTranslatedName()); String pcEn = pcv.getCurrentState().getOracleText(); String pcTr = unglue(forge.util.CardTranslation.getTranslatedOracle(pcv.getCurrentState().getName()), pcEn); if (pcTr != null && !pcTr.isEmpty() && pcEn != null && !pcEn.isEmpty()) { s.addProperty("pcOrac", pcTr.replace("\\n", "\n")); s.addProperty("pcOracEn", pcEn); } } } catch (Throwable ignored) { }
         try { if (curPc != null && curPc.getGame().getDayTime() != null) s.addProperty("day", curPc.getGame().isDay() ? "day" : "night"); } catch (Throwable ignored) { }
         JsonObject b = new JsonObject();
         b.addProperty("l1", buttons[0]); b.addProperty("l2", buttons[1]);
@@ -297,7 +297,7 @@ public class WebGuiGame extends AbstractGuiGame {
             String txt = String.valueOf(c.getText()).replaceAll("(?s)\\s*Non ability features:.*$", "").replaceAll("(?m)^\\s*Remembered:.*(\\r?\\n)?", "").trim();
             if (txt.isEmpty() && st.getOracleText() != null && !j.has("fdHidden")) txt = st.getOracleText();
             try {
-                String tr = forge.util.CardTranslation.getTranslatedOracle(st.getName());
+                String tr = unglue(forge.util.CardTranslation.getTranslatedOracle(st.getName()), st.getOracleText());
                 String en = st.getOracleText();
                 if (tr != null && !tr.isEmpty() && !j.has("fdHidden")) {
                     if (en != null && !en.isEmpty() && txt.contains(en.trim())) txt = txt.replace(en.trim(), tr.replace("\\n", "\n"));
@@ -990,4 +990,14 @@ public class WebGuiGame extends AbstractGuiGame {
 
     public boolean isOver() { return over; }
     public PlayerView getMe() { return me; }
+
+    /** some Italian oracles have their paragraphs glued ("RapiditàOgniqualvolta…"): split them when that gives the English line count */
+    static String unglue(String tr, String en) {
+        if (tr == null || tr.isEmpty() || en == null || en.isEmpty()) return tr;
+        String[] t = tr.split("\\\\n"), e = en.trim().split("(?:\\\\n|\\r?\\n)+");
+        if (t.length >= e.length) return tr;
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        for (String x : t) parts.addAll(java.util.Arrays.asList(x.split("(?<=[a-zà-ù])(?=[A-ZÈÀ])|(?<=[.)])(?=[A-ZÈÀ{])")));
+        return parts.size() == e.length ? String.join("\\n", parts) : tr;
+    }
 }

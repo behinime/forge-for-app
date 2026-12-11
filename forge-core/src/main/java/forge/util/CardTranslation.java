@@ -326,6 +326,17 @@ public class CardTranslation {
             }
         }
 
+        // some Italian oracles have their paragraphs glued together ("RapiditàOgniqualvolta…"): split them back
+        if (splitTranslatedText.length < splitOracleText.length) {
+            List<String> parts = new ArrayList<>();
+            for (String t : splitTranslatedText) {
+                parts.addAll(Arrays.asList(t.split("(?<=[a-zà-ù])(?=[A-ZÈÀ])|(?<=[.)])(?=[A-ZÈÀ{])")));
+            }
+            if (parts.size() == splitOracleText.length) {
+                splitTranslatedText = parts.toArray(new String[0]);
+            }
+        }
+
         int offset = leadingLineOffset(splitOracleText, splitTranslatedText);
 
         for (int i = 0; i < splitOracleText.length; i++) {
@@ -518,6 +529,44 @@ public class CardTranslation {
         int minDistance = tcompare.length();
         // an oracle line that contains the whole text (or is contained in it) wins over a merely similar line
         String tc = tcompare.trim();
+        // a description made of two or more whole oracle lines ("deals 3 damage… / Morbid — … instead"):
+        // join their translations rather than keep only one of them
+        {
+            String tn = tc.replaceAll("\\s+", " ");
+            StringBuilder joined = new StringBuilder();
+            int hits = 0;
+            boolean ok = true;
+            for (int i = 0; i < mapping.size(); i++) {
+                String toracle = mapping.get(i).getLeft();
+                if (toracle == null) continue;
+                String on = toracle.trim().replaceAll("\\s+", " ");
+                if (on.length() > 12 && on.length() < tn.length() && tn.contains(on)) {
+                    if (mapping.get(i).getRight() == null) { ok = false; break; }
+                    if (joined.length() > 0) joined.append(" ");
+                    joined.append(mapping.get(i).getRight().trim());
+                    hits++;
+                }
+            }
+            if (ok && hits >= 2) return joined.toString();
+        }
+        // a description that holds one whole oracle line plus text of its own (targets filled in, a
+        // sub-ability's text): translate that line in place and keep the rest, rather than let the
+        // nearest single line stand for all of it
+        {
+            String part = descText;
+            boolean changed = false;
+            for (int i = 0; i < mapping.size(); i++) {
+                String toracle = mapping.get(i).getLeft();
+                String tr = mapping.get(i).getRight();
+                if (toracle == null || tr == null) continue;
+                String on = toracle.trim().replaceAll("\\.$", "");
+                if (on.length() > 24 && on.length() * 5 < tc.length() * 4 && part.contains(on)) {
+                    part = part.replace(on, tr.trim().replaceAll("\\.$", ""));
+                    changed = true;
+                }
+            }
+            if (changed) return part;
+        }
         for (int i = 0; i < mapping.size() && tc.length() > 12; i++) {
             String toracle = mapping.get(i).getLeft();
             if (toracle != null && (toracle.contains(tc) || (toracle.length() > 12 && toracle.length() * 5 >= tc.length() * 4 && tc.contains(toracle)))) {

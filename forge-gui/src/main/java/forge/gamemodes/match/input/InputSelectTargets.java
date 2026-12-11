@@ -31,7 +31,7 @@ import java.util.function.Predicate;
 public final class InputSelectTargets extends InputSyncronizedBase {
     private final List<Card> choices;
     // some cards can be targeted several times (eg: distribute damage as you choose)
-    private final Set<GameEntity> targets = Sets.newHashSet();
+    private final Set<GameEntity> targets = Sets.newLinkedHashSet();
     private final TargetRestrictions tgt;
     private final SpellAbility sa;
     private final Integer numTargets;
@@ -138,7 +138,7 @@ public final class InputSelectTargets extends InputSyncronizedBase {
 
         final int maxTargets = Objects.requireNonNullElse(numTargets, sa.getMaxTargets());
         final int targeted = sa.getTargets().size();
-        if (maxTargets > 1) {
+        if (maxTargets > 1 && maxTargets > targeted) {
             sb.append(TextUtil.concatNoSpace("\n(", String.valueOf(maxTargets - targeted), " more can be targeted)"));
         }
 
@@ -398,7 +398,8 @@ public final class InputSelectTargets extends InputSyncronizedBase {
     /** with one target allowed and one already chosen (a copy's preselected target), a new tap replaces it */
     private void replaceSingleTarget(final GameEntity ge) {
         final int max = numTargets != null ? numTargets : sa.getMaxTargets();
-        if (max == 1 && targets.size() == 1 && !targets.contains(ge) && divisionValues == null) {
+        // at the maximum (a copy starting with its original targets), a new tap swaps out the earliest chosen one
+        if (max >= 1 && targets.size() >= max && !targets.contains(ge) && divisionValues == null) {
             removeTarget(targets.iterator().next());
         }
     }

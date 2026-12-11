@@ -256,7 +256,7 @@ function deckMenu(d, from) {
   const refresh = () => { if (cur === 'scrDeck') renderDeck(); else renderDecks(); };
   $('#mRename').onclick = () => renameSheet(d, refresh);
   $('#mDup').onclick = () => {
-    const c = JSON.parse(JSON.stringify(d)); c.id = 'd' + Date.now(); c.name = d.name + ' (copia)'; c.sample = false; c.created = Date.now(); c.used = 0; c.edited = 0;
+    const c = JSON.parse(JSON.stringify(d)); c.id = 'd' + Date.now(); { const base = d.name.replace(/ \(copia(?: \d+)?\)$/, ''), names = new Set(decks.map(x => x.name)); let nm = base + ' (copia)', k = 2; while (names.has(nm)) nm = base + ' (copia ' + (k++) + ')'; c.name = nm; } c.sample = false; c.created = Date.now(); c.used = 0; c.edited = 0;
     decks.push(c); saveDecks(); closeSheet(); refresh(); toast('Creato "' + c.name + '"');
   };
   if ($('#mAdd')) $('#mAdd').onclick = () => cardSearchSheet(d, null);
@@ -400,7 +400,7 @@ $('#btnImport').onclick = () => { $('#impName').value = ''; $('#impText').value 
 const normName = n => String(n).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00c6/g, 'Ae').replace(/\u00e6/g, 'ae').replace(/\s+/g, ' ').trim();
 function parseList(text) {
   const out = []; let sec = '', blankAfterCards = false, newBlock = false, tail = [];
-  const lines = String(text).replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\u00AD\uFEFF]/g, '').split(/\r?\n/).map(l => l.trim().replace(/\*\*/g, '').replace(/^[-*•·]\s+/, '').replace(/^\d+[.)]\s+(?=\d+\s*x?\s)/i, '').replace(/^(\d+)[.)]\s+(?=[A-Za-z])/, (m, n) => /^\d+[.)]\s/.test(m) ? '1 ' : m).replace(/^#{2,}\s*/, '').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*(\(\d+\))\s*:\s*$/i, '$1 $2').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)(?:\s+-\s+|\s*[—–]\s*)(?=\S)/i, '$1: ').replace(/^(\d+)\s*×\s*/, '$1 ').replace(/^([A-Za-zÀ-ÿ"'].*?)\s+[x×](\d+)$/i, '$2 $1').replace(/^x(\d+)\s+/i, '$1 ').replace(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\))\s*:$/, '$1'));
+  const lines = String(text).replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\u00AD\uFEFF]/g, '').split(/\r?\n/).map(l => l.trim().replace(/\*\*/g, '').replace(/^[-*•·]\s+/, '').replace(/^\d+[.)]\s+(?=\d+\s*x?\s)/i, '').replace(/^(\d+)[.)]\s+(?=[A-Za-z])/, (m, n) => /^\d+[.)]\s/.test(m) ? '1 ' : m).replace(/^#{2,}\s*/, '').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*(\(\d+\))\s*:\s*$/i, '$1 $2').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)(?:\s+-\s+|\s*[—–]\s*)(?=\S)/i, '$1: ').replace(/^(\d+)\s*×\s*/, '$1 ').replace(/^(?!(?:commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*:)([A-Za-zÀ-ÿ"'].*?)\s+[x×]\s*(\d+)$/i, '$2 $1').replace(/^x(\d+)\s+/i, '$1 ').replace(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\))\s*:$/, '$1'));
   // a plain list of names (no quantities): one copy each
   const hasQty = lines.some(l => /^\s*\d+\s*x?\s*\S/i.test(l));
   let restoreSec = null;
@@ -408,7 +408,7 @@ function parseList(text) {
     let inl = false;
     if (restoreSec !== null) { sec = restoreSec; restoreSec = null; }
     line = line.trim();
-    { const ih = line.match(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*:\s*(\S.*)$/i); if (ih) { restoreSec = sec; sec = ih[1].toUpperCase(); line = ih[2]; if (!/^\d/.test(line)) line = '1 ' + line; inl = true; } }
+    { const ih = line.match(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*:\s*(\S.*)$/i); if (ih) { restoreSec = sec; sec = ih[1].toUpperCase(); line = ih[2].replace(/^(?!\d)(.+?)\s+[x×]\s*(\d+)$/i, '$2 $1'); if (!/^\d/.test(line)) line = '1 ' + line; inl = true; } }
     if (hasQty && /COMMANDER|COMANDANT|COMPANION|COMPAGNO/.test(sec) && !/^\d/.test(line) && !/^(\[|\/\/|#)/.test(line) && line && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|compagno|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?(\s*\(\d+\))?$/i.test(line) && !/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\)$/.test(line)) line = '1 ' + line;
     if (!line) { if (out.length) { blankAfterCards = true; newBlock = true; } if (/COMMANDER|COMANDANT|COMPANION|COMPAGNO/.test(sec) && out.length) sec = ''; continue; }
     if (hasQty && !inl && line && !/^\d/.test(line) && !/^(\[|\/\/|#|SB:)/i.test(line) && !/[=]/.test(line) && !/MAYBEBOARD|CONSIDERING|METADATA|TOKENS?$/.test(sec) && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|compagno|deck|mazzo|main|mainboard|tokens?|pedine|about|name)\s*:?(\s*\(\d+\))?$/i.test(line) && !/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\)$/.test(line) && /^[A-Za-zÀ-ÿ"'(]/.test(line)) line = '1 ' + line;
@@ -429,16 +429,17 @@ function parseList(text) {
     let cats = ''; const cm = rest.match(/\s+\[([^\]]*)\]\s*$/);
     if (cm) { cats = cm[1]; rest = rest.slice(0, cm.index).replace(/\s+\*[A-Z]+\*/gi, '').trim(); }
     if (/maybeboard|sideboard|considering|\{noDeck\}|^tokens?\b/i.test(cats)) continue;
+    // "Commander: A + B" (each part may carry its own quantity and set): parse the parts as commander lines
+    if ((cmdrTag || /COMMANDER|COMANDANTE/.test(sec)) && /\s\+\s/.test(rest) && !/^\+/.test(rest)) { for (const part of rest.split(/\s+\+\s+/)) if (part.trim()) for (const e of parseList('Commander\n' + (/^\d/.test(part.trim()) ? '' : '1 ') + part.trim())) out.push(Object.assign(e, {cmdr: true})); continue; }
     let set = '', num = '';
     { const dp = rest.match(/^\[([A-Za-z0-9]{2,6})(?:#([\w★\-]+))?\]\s+(.+)$/); if (dp) { set = dp[1].toUpperCase(); num = dp[2] || ''; rest = dp[3]; } }
     // a set written by its full name, "(Commander Legends)": not a code Forge knows, drop it
-    { const sn = rest.match(/^(.+?)\s+\(([A-Z][A-Za-z0-9:'’&,. -]{3,}\s[A-Za-z0-9:'’&,. -]+)\)$/); if (sn && !/^B\.F\.M\./.test(rest)) rest = sn[1]; }
+    { const sn = rest.match(/^(.+?)\s+\(([A-Z](?=[^)]*[a-z])[A-Za-z0-9:'’&,. -]{3,})\)(?:\s+[\w★\-]+)?$/); if (sn && !/^B\.F\.M\./.test(rest)) rest = sn[1]; }
     let mm = rest.match(/^(.*?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([\w★\-]+))?\s*$/);
     if (mm) { rest = mm[1]; set = mm[2].toUpperCase(); num = mm[3] || ''; }
     else if ((mm = rest.match(/^([^|]+)\|([A-Za-z0-9]{2,6})(?:\|\[([\w\-★]+)\])?/))) { rest = mm[1]; set = mm[2].toUpperCase(); num = mm[3] || ''; }
     rest = normName(rest.replace(/\s+\[[^\]]*\]\s*$/, '')).replace(/\s+\/\s+(?!\/)/, ' // ').replace(/^([^/]*[A-Za-z])\/([A-Za-z][^/]*)$/, '$1 // $2');
     const cmdr = cmdrTag || /COMMANDER|COMANDANTE/.test(sec) || /^commander/i.test(cats.split(/[,{]/)[0].trim());
-    if (cmdr && / \+ /.test(rest) && !set) { for (const part of rest.split(/\s+\+\s+/)) if (part.trim()) out.push({n: part.trim(), q: 1, cmdr: true, set: '', num: ''}); continue; }
     const entry = {n: rest, q: +m[1], cmdr, set, num};
     if (comp || /companion/i.test(cats)) entry.comp = true;
     else if (side && !cmdr) entry.side = true;
@@ -459,7 +460,7 @@ $('#btnDoImport').onclick = async () => {
   $('#impMsg').textContent = 'Controllo le carte…';
   try {
     const info = await Bridge.cardInfo(cards.map(c => c.n));
-    cards.forEach(c => { const i = info[c.n]; if (!i || !i.ok) c.bad = true; else { c.n = i.name; c.canCmdr = i.commander && (!i.background || i.creature); c.bg = !!i.background && !i.creature; c.compKw = !!i.companion; c.anyN = i.anyN; c.pairs = i.pairs || []; if (i.tname && i.tname !== i.name) c.tn = i.tname; if (i.type) c.ftype = i.type; } });
+    cards.forEach(c => { const i = info[c.n]; if (!i || !i.ok) c.bad = true; else { c.n = i.name; c.canCmdr = i.commander && (!i.background || i.creature); c.bg = !!i.background && !i.creature; c.compKw = !!i.companion; c.anyN = i.anyN; c.pairs = i.pairs || []; if (i.tname && i.tname !== i.name) c.tn = i.tname; if (i.type) c.ftype = i.type; if (i.ci != null && c.ci == null) c.ci = String(i.ci).replace(/C/g, ''); } });
     // keep only legal commanders; two of them only if they are a legal pair (partner, background...)
     cards.forEach(c => { if (c.bad && c.cmdr) c.wasCmdr = true; });
     const marked = cards.filter(c => c.cmdr && (c.canCmdr || c.bg));
@@ -562,11 +563,16 @@ const EN_W = /\b(the|you|your|target|creatures?|until|of|and|with|that|this|card
 const enIsh = t => (String(t).match(EN_W) || []).length >= 2;
 function paraIt(t, card) {
   if (!card || !card.orac || !card.oracEn || !enIsh(t)) return null;
+  // "X deals 4 damage to Y. Raid — If …, instead …": translate the first sentence on its own and map only the ability-word line
+  { const sp = String(t).match(/^([\s\S]+?\.)\s+([A-Z][\w' ]{2,30} — [\s\S]+)$/); if (sp) { const p2 = paraIt(sp[2], card), c1 = cleanText(sp[1]); if (p2 && !enIsh(c1)) return c1 + ' ' + p2; } }
   const en = card.oracEn.split(/\n+/).map(x => x.trim()).filter(Boolean), it = card.orac.split(/\n+/).map(x => x.trim()).filter(Boolean);
   if (en.length !== it.length) return null;
   const nm = [card.name, card.tname].filter(Boolean).map(x => x.toLowerCase());
   const norm = x => { x = String(x).toLowerCase().replace(/\([^)]*\)/g, ' '); for (const n of nm) x = x.split(n).join(' '); return new Set(x.replace(/[^a-z0-9{}\/+\-' ]/g, ' ').split(/\s+/).map(w => w.replace(/'s$/, '')).filter(w => w.length > 2)); };
   const tw = norm(t); if (tw.size < 3) return null;
+  // text made of two or more whole paragraphs (a spell and its "Raid — … instead" line): give them all
+  { const full = []; const covered = new Set(); en.forEach((p, i) => { const ps = norm(p); if (ps.size < 4) return; let hit = 0; for (const w of ps) if (tw.has(w)) hit++; if (hit / ps.size >= 0.8) { full.push(i); for (const w of ps) if (tw.has(w)) covered.add(w); } });
+    if (full.length >= 2 && full.every((x, k) => !k || x === full[k - 1] + 1) && covered.size / tw.size >= 0.75) return full.map(i => it[i].replace(/\s*\([^)]*\)\s*$/, '').trim()).join(' '); }
   let best = -1, bs = 0, second = 0;
   const tT = /\btarget\b/i.test(t), tE = /\b(each|all)\b/i.test(t);
   en.forEach((p, i) => { const ps = norm(p); if (!ps.size) return; if (en.length > 1 && tT !== /\btarget\b/i.test(p) && tE !== /\b(each|all)\b/i.test(p)) return; let hit = 0; for (const w of tw) if (ps.has(w)) hit++; let sc = 2 * hit / (tw.size + ps.size); if (en.length === 1 && tw.size >= 5) sc = Math.max(sc, hit / tw.size * 0.8); if (sc > bs) { second = bs; bs = sc; best = i; } else if (sc > second) second = sc; });
@@ -622,7 +628,7 @@ function closeZoom() { $('#zoom').classList.remove('on'); }
 $('#zoom').onclick = closeZoom;
 
 /* ------------------------------------------------------------------ game */
-let modeSeq = {}; let G = null, myId = -1, pendingAsk = null, gameMeta = null, leaving = false, stopsSent = false;
+let lastLeave = 0; let modeSeq = {}; let G = null, myId = -1, pendingAsk = null, gameMeta = null, leaving = false, stopsSent = false;
 function act(o) { if (pendingAsk && o.a !== 'answer') return; Bridge.action(o); }
 function startGame() {
   const m = deckById(settings.mine), a = deckById(settings.ai);
@@ -648,7 +654,7 @@ function confirmLeave() {
   openSheet(`<div class="sh-head"><h2>Lasci la partita?</h2><p>Se esci adesso la partita conta come persa.</p></div>
   <div class="sh-foot"><button class="btn b-ghost" id="leaveNo">Resta</button><button class="btn b-mull" id="leaveYes">Abbandona</button></div>`);
   $('#leaveNo').onclick = () => { closeSheet(); if (pendingAsk) renderAsk(pendingAsk); };
-  $('#leaveYes').onclick = () => { closeSheet(); pendingAsk = null; leaving = true; recordLeave(); Bridge.action({a: 'concede'}); setTimeout(() => { if (cur === 'scrGame') { show('scrHome', false); hist.length = 0; renderHome(); } }, 600); };
+  $('#leaveYes').onclick = () => { closeSheet(); pendingAsk = null; leaving = true; lastLeave = Date.now(); recordLeave(); Bridge.action({a: 'concede'}); setTimeout(() => { if (cur === 'scrGame') { show('scrHome', false); hist.length = 0; renderHome(); } }, 600); };
 }
 
 function handle(m) {
@@ -661,7 +667,8 @@ function handle(m) {
     case 'flash': toast('Non si può fare adesso'); break;
     case 'message': if (m.message) toast(m.message, 4000); break;
     case 'error': console.error(m.msg); toast('Errore del motore: ' + String(m.msg).split('\n')[0], 6000); break;
-    case 'gameover': gameOver(m); break;
+    // the conceded game's gameover can arrive after a new game has started: it belongs to the old one
+    case 'gameover': if (Date.now() - lastLeave < 6000 && (!G || !G.turn)) break; gameOver(m); break;
   }
 }
 
@@ -1168,6 +1175,40 @@ TXT.unshift(...E06_PRE); TXT.push(...E06_POST);
 /* round 5 extra rules */
 const T0 = {creature: ['creatura', 'f'], artifact: ['artefatto', 'm'], land: ['terra', 'f'], enchantment: ['incantesimo', 'm'], permanent: ['permanente', 'm'], token: ['pedina', 'f'], 'artifact, enchantment or token': ['artefatto, un incantesimo o una pedina', 'm'], 'artifact or creature': ['artefatto o una creatura', 'm'], creatura: ['creatura', 'f'], terra: ['terra', 'f'], artefatto: ['artefatto', 'm'], Gate: ['Cancello', 'm'], gate: ['Cancello', 'm']};
 const R5_PRE = [
+  // round 11
+  [/\bCumulative upkeep for ([^\n]+)/g, 'Mantenimento cumulativo di $1'],
+  [/\s*\[Carta: [^\]]*\]/g, ''], [/^([^\n]{2,60}?) - \1 - /gm, '$1 - '], [/^([^\n-]{2,60}?) - \1$/gm, '$1'], [/^([^\n]{2,60}?) -[ \t]*$/gm, '$1'],
+  [/(^|- |\n)\* /g, '$1'],
+  [/\bTransform ([^.\n]+)\./g, 'Trasforma $1.'], [/\bScegli carte a mano di tu's\b/g, 'Scegli le carte dalla tua mano'], [/\bScegli carte a mano tuo\b/g, 'Scegli le carte dalla tua mano'],
+  [/\bIf this spell was bargained, instead it ([^.\n]+?) and you scry 1\./g, 'Se questa magia è stata patteggiata, invece $1 e profetizzi 1.'], [/\binfligge (\d+) danni a that permanent\b/g, 'infligge $1 danni a quel permanente'], [/\bdeals (\d+) damage to that permanent\b/g, 'infligge $1 danni a quel permanente'],
+  [/\bSacrifice (two|three|four|five) (land|creature|artifact|Mountain|Forest|Island|Swamp|Plain)s\b/g, (m, n, t) => 'Sacrifica ' + ({two: 'due', three: 'tre', four: 'quattro', five: 'cinque'})[n] + ' ' + ({land: 'terre', creature: 'creature', artifact: 'artefatti', Mountain: 'Montagne', Forest: 'Foreste', Island: 'Isole', Swamp: 'Paludi', Plain: 'Pianure'})[t]],
+  [/\bDiscard (two|three) cards\b/g, (m, n) => 'Scarta ' + (n === 'two' ? 'due' : 'tre') + ' carte'], [/\bDiscard a card\b/g, 'Scarta una carta'],
+  [/(→ [^\n]*?) and /g, '$1 e '], [/\b(Rimetti|Fa tornare|Esilia|Distruggi|Scegli) ([^.\n]+?) and /g, '$1 $2 e '], [/\bda (\w+) and (\w+)/g, 'da $1 e $2'], [/\) and /g, ') e '], [/\bha scelto: ([^\n]+?) and /g, 'ha scelto: $1 e '],
+  [/ dal cimitero from the graveyard\b/g, ' dal cimitero'], [/ from the graveyard\b/g, ' dal cimitero'],
+  [/\bhow many creatures to tap\b/g, 'quante creature TAPpare'], [/\s*\(Tapped=(\d+)\)/g, ' (creature TAPpate: $1)'],
+  [/\bWhenever ([^,\n]+?) attacks or dies, <take no action>/g, 'Ogniqualvolta $1 attacca o muore, scegli uno o più modi.'], [/<take no action>/g, 'nessuna azione'], [/\bWhenever ([^,\n]+?) attacks or dies, (?=[A-ZÈ])/g, ''],
+  [/\bSelect an? \w+ to enlist \((\d+) left\)/g, (m, n) => 'Scegli una creatura da arruolare (' + (n === '1' ? 'ne manca 1' : 'ne mancano ' + n) + ')'], [/\bWhen you do, add its power to this creature's until end of turn\./g, 'Quando lo fai, aggiungi la sua forza a quella di questa creatura fino alla fine del turno.'], [/^([^\n:]{2,60}): \1: /gm, '$1: '],
+  [/\bSaddling: /g, 'Sellatura: '], [/\b([^\n.]+?) becomes an artifact creature until end of turn\./g, '$1 diventa una creatura artefatto fino alla fine del turno.'],
+  [/\bcarta unblocked attacker\b/g, 'creatura attaccante non bloccata'], [/\bunblocked attacker\b/g, 'creatura attaccante non bloccata'],
+  [/\bChoose a creature you control to attach an Equipment to\b/g, 'Scegli una creatura che controlli a cui assegnare un Equipaggiamento'],
+  [/\bRenown (\d+)(?: \([^)]*\))?/g, (m, n) => `Fama ${n} (quando infligge danno da combattimento a un giocatore, se non è famosa, metti ${n === '1' ? 'un segnalino' : n + ' segnalini'} +1/+1 su di essa e diventa famosa.)`],
+  [/\bWhenever this creature attacks, it infligge X d[^\n]*?\bwhere X is the number of cards in their hand\./g, "Ogniqualvolta questa creatura attacca, infligge X danni al giocatore in difesa, dove X è il numero di carte nella sua mano."],
+  [/\bYou may have ([^\n]+?) enter as a copy of /g, 'Puoi far entrare $1 come copia di '], [/\byou control, except it enters with an additional \+1\/\+1 counter on it if it's a creature, it enters with an additional loyalty counter on it if it's a planeswalker, and it isn't legendary\./g, "che controlli, tranne che entra con un segnalino +1/+1 aggiuntivo se è una creatura, con un segnalino fedeltà aggiuntivo se è un planeswalker, e non è leggendario."],
+  [/\b([A-Z]\w+(?: [A-Z]\w+)?) Token\b/g, (m, x) => { const w = x.split(' '); return w.length === 2 && !CTYPE[w[0]] ? w[0] + ' ' + tokName(w[1] + ' Token') : tokName(m); }],
+  [/\bsacrifica a creature or enchantment\b/g, 'sacrifica una creatura o un incantesimo'], [/\buna carta creatura or enchantment\b/g, 'una creatura o un incantesimo'],
+  [/\bTap or untap ([^.\n]+)\./g, 'TAPpa o STAPpa $1.'], [/\bTAPpa or untap\b/g, 'TAPpa o STAPpa'], [/\bInvestigate two times\./g, 'Indaga due volte.'], [/\bInvestigate\./g, 'Indaga.'],
+  [/\bChoose a creature you control\b/g, 'Scegli una creatura che controlli'],
+  [/\bThe next time a source of your choice would deal damage to you this turn, prevent that damage\./g, 'La prossima volta che una fonte a tua scelta sta per infliggerti danno in questo turno, previeni quel danno.'],
+  [/\bScegli (one|two|three|four|five) colori/g, (m, n) => 'Scegli ' + ({one: 'un', two: 'due', three: 'tre', four: 'quattro', five: 'cinque'})[n] + ' colori'], [/\s*\(cliccare, quindi CTRL\/CMD \+ clic\)/g, ''],
+  [/\bTu chooses a creature type\./g, 'Scegli un tipo di creatura.'], [/\bIA chooses a creature type\./g, "L'IA sceglie un tipo di creatura."],
+  [/\bIf ([^\n]+?) was kicked, it infligge (\d+) danni a another target creature\./g, "Se è stato pagato il potenziamento, infligge $2 danni a un'altra creatura bersaglio."], [/\bIf ([^\n]+?) was kicked, ([^\n]+?) instead\./g, 'Se è stato pagato il potenziamento, invece $2.'],
+  [/^Transformed cards in /gm, 'Carte trasformate in '],
+  [/\bSelect how much damage to deal (?:to )?/g, 'Quanti danni infliggere a '], [/\bSelect how many counters to distribute to /g, 'Quanti segnalini mettere su '], [/\ba all'IA\b/g, "all'IA"],
+  [/\bpuoi esilia /g, 'puoi esiliare '], [/\b1 danni\b/g, '1 danno'],
+  [/\bsul campo di battaglia tapped\b/g, 'sul campo di battaglia TAPpato'], [/\bsul campo di battaglia under your control\b/g, 'sul campo di battaglia sotto il tuo controllo'], [/ under your control\b/g, ' sotto il tuo controllo'], [/\b(\w[^\n.]*?) gains haste\./g, '$1 acquisisce rapidità.'],
+  [/\bbersaglio you don't control\b/g, 'bersaglio che non controlli'], [/ you don't control\b/g, ' che non controlli'],
+  [/\bExile one of those creatures and put two \+1\/\+1 counters on the other\./g, "Esilia una di quelle creature e metti due segnalini +1/+1 sull'altra."], [/\bChoose one to exile\b/g, 'Scegline una da esiliare'],
+  [/\bDestroy target Wall\./g, 'Distruggi un Muro bersaglio.'], [/\bSelect target Wall\b/g, 'Scegli un Muro bersaglio'], [/\bSelect target spell with a single target\b/g, 'Scegli una magia bersaglio con un solo bersaglio'], [/\bSelect target instant or sorcery spell you control\b/g, 'Scegli una magia istantaneo o stregoneria bersaglio che controlli'],
   [/\bYou lose (\d+) life\./g, (m, n) => `Perdi ${n} ${n === '1' ? 'punto vita' : 'punti vita'}.`], [/\bYou gain (\d+) life\./g, (m, n) => `Guadagni ${n} ${n === '1' ? 'punto vita' : 'punti vita'}.`],
   [/\bSeleziona una carta (another |other )?(white |blue |black |red |green |colorless )?([A-Za-z][\w-]*(?:, [a-z]+)*(?: or [a-z]+)?)( that shares a color with ([^]+?))?( that saddled it this turn)? da (sacrificare|scarificare|TAPpare|tapapre|tappare)/gi, (m, an, col, ty, sh, shn, sad, act) => { if (col) col = col.toLowerCase(); if (T0[ty.toLowerCase()]) ty = ty.toLowerCase(); act = /^tap/i.test(act) ? 'TAPpare' : act; const T = T0; void {creature: ['creatura', 'f'], artifact: ['artefatto', 'm'], land: ['terra', 'f'], enchantment: ['incantesimo', 'm'], permanent: ['permanente', 'm'], token: ['pedina', 'f'], 'artifact, enchantment or token': ['artefatto, un incantesimo o una pedina', 'm'], 'artifact or creature': ['artefatto o una creatura', 'm']}; const C = {white: ['bianco', 'bianca'], blue: ['blu', 'blu'], black: ['nero', 'nera'], red: ['rosso', 'rossa'], green: ['verde', 'verde'], colorless: ['incolore', 'incolore']}; T.creatura = ['creatura', 'f']; T.terra = ['terra', 'f']; T.artefatto = ['artefatto', 'm']; const sub = !T[ty]; const t = T[ty] || [(typeof CTYPE !== 'undefined' && CTYPE[ty]) || ty, 'm']; const f = t[1] === 'f'; const art = sub ? (an ? 'un\'altra carta ' : 'una carta ') : an ? (f ? "un'altra " : 'un altro ') : (f ? 'una ' : 'un '); const c = col ? ' ' + C[col.trim()][f ? 1 : 0] : ''; return `Seleziona ${art}${t[0]}${c}${sh ? ' che condivide un colore con ' + shn : ''}${sad ? " che l'ha sellata in questo turno" : ''} da ${act === 'TAPpare' ? 'TAPpare' : 'sacrificare'}`; }],
   [/\bSeleziona una carta una creatura\b/g, 'Seleziona una creatura'],
@@ -1271,6 +1312,8 @@ const R5_PRE = [
   [/\bIl valore dell'effetto di (.+?) per (?:IA|Tu) è (?:IA|Tu) sceglie la Pila (\d+):/g, "Per $1 l'IA ha scelto la pila $2:"],
 ];
 const R5_POST = [
+  [/([a-zà-ù]) (Profetizzi \d|Peschi una carta\.)/g, '$1. $2'],
+  [/\b1 punti vita\b/g, '1 punto vita'], [/(^|[^\d])1 danni\b/g, '$11 danno'],
   [/\bTarget creature prende\b/g, 'Una creatura bersaglio prende'], [/([a-zà-ù)])\.([A-Z])/g, '$1. $2'], [/\b(Sacrifica|Esilia) a creature you control\b/g, '$1 una creatura che controlli'],
   [/\bSeleziona (fino a )?(\d+) (\w+)\/i per sacrifica\.?/g, (m, u, n, t) => { const w = /^creature?$/i.test(t) ? ['creatura', 'creature'] : /^(artifact|artefatt)/i.test(t) ? ['artefatto', 'artefatti'] : /^(land|terr)/i.test(t) ? ['terra', 'terre'] : ['permanente', 'permanenti']; return `Scegli ${u ? 'fino a ' : ''}${n === '1' ? (u ? '1 ' : 'un') + (u ? w[0] : (w[0] === 'terra' || w[0] === 'creatura' ? 'a ' : ' ') + w[0]) : n + ' ' + w[1]} da sacrificare.`; }],
   [/\bSeleziona altre (\d+) land da scartare/g, (m, n) => `Scegli ${n === '1' ? 'una terra' : n + ' terre'} da scartare`],
@@ -1296,14 +1339,14 @@ function renderBar(el, p, mine) {
   const pz0 = el.querySelector('.pz'), sl = pz0 ? pz0.scrollLeft : 0;
   el.innerHTML = `<div class="pav ${cmdr && cmdr.art ? '' : mine ? 'art-r' : 'art-g'}" style="${cmdr && cmdr.art ? `background-image:url('${cmdr.art}')` : ''}"></div>
    <div class="pi"><div class="pn">${p.prio ? '<span class="prio"></span>' : ''}${esc(mine ? 'Tu' : 'IA')} · ${esc(cmdrNames(mine) || p.name)}</div>
-   <div class="pz">${mana ? `<span class="mana">${mana}</span>` : ''}${mine ? '' : (p.hand || []).some(c => !c.hidden) ? `<button class="z btnz" data-z="hand">✋ ${p.handN}</button>` : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span>${(p.library || []).length ? `<button class="z btnz${zmark(p.library)}" data-z="library">👁 ${p.library.length}</button>` : ''}<button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${Object.entries(p.counters || {}).map(([k, v]) => `<span class="z" title="${esc(CNT[k.toUpperCase()] || k.toLowerCase())}">${/poison/i.test(k) ? '☠ ' + v + '/10' : PCI[k.toUpperCase()] ? PCI[k.toUpperCase()] + v : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase())}</span>`).join('')}</div></div>
+   <div class="pz">${mana ? `<span class="mana">${mana}</span>` : ''}${(p.command || []).some(c => /^The Monarch/.test(c.name || '')) ? '<span class="z">👑 Monarca</span>' : ''}${(p.command || []).some(c => /^The Initiative/.test(c.name || '')) ? '<span class="z">🗺 Iniziativa</span>' : ''}${(p.command || []).some(c => /^City's Blessing/.test(c.name || '')) ? '<span class="z">🏙 Benedizione</span>' : ''}${mine ? '' : (p.hand || []).some(c => !c.hidden) ? `<button class="z btnz" data-z="hand">✋ ${p.handN}</button>` : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span>${(p.library || []).length ? `<button class="z btnz${zmark(p.library)}" data-z="library">👁 ${p.library.length}</button>` : ''}<button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${Object.entries(p.counters || {}).map(([k, v]) => `<span class="z" title="${esc(CNT[k.toUpperCase()] || k.toLowerCase())}">${/poison/i.test(k) ? '☠ ' + v + '/10' : PCI[k.toUpperCase()] ? PCI[k.toUpperCase()] + v : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase())}</span>`).join('')}</div></div>
    <div class="cmdz"></div><div class="life">${p.life}</div>`;
-  if (sl) { const pz1 = el.querySelector('.pz'); if (pz1) pz1.scrollLeft = sl; }
   // command zone (commander castable from there)
   const cz = el.querySelector('.cmdz');
   p.command.filter(c => !c.effect && !/'s (Adventure|Effect)$|\bEffect$/.test(c.name || '')).forEach(c => cz.appendChild(cardEl(c, 30)));
+  if (sl && !(mana && /Paga|Pay/.test((G && G.prompt) || ''))) { const pz1 = el.querySelector('.pz'); if (pz1) pz1.scrollLeft = sl; }
   el.querySelectorAll('[data-z]').forEach(b => b.onclick = e => { e.stopPropagation(); if (p.sel && !(p[b.dataset.z] || []).some(c => c.sel)) { act({a: 'player', id: p.id}); return; } zoneSheet(p, b.dataset.z, mine); });
-  el.querySelectorAll('.mana button').forEach(b => b.onclick = e => { e.stopPropagation(); act({a: 'mana', color: MANA_BYTE[b.dataset.c]}); });
+  el.querySelectorAll('.mana button').forEach(b => b.onclick = e => { e.stopPropagation(); if (p.sel && !/Paga|Pay/.test((G && G.prompt) || '')) { act({a: 'player', id: p.id}); return; } act({a: 'mana', color: MANA_BYTE[b.dataset.c]}); });
   el.onclick = () => { if (p.sel) act({a: 'player', id: p.id}); };
 }
 const zmark = cs => cs.some(c => c.sel) ? ' zsel' : cs.some(c => c.act) ? ' zact' : '';
@@ -1363,7 +1406,7 @@ function answer(v) {
   Bridge.action({a: 'answer', q: q.q, v});
   if (G) renderGame();
 }
-const CTYPE = {"Zombie":"Zombie","Griffin":"Grifone","Eye":"Occhio","Demon":"Demone","Treefolk":"Silvantropo","Horror":"Orrore","Lammasu":"Lammasu","Spirit":"Spirito","Specter":"Spettro","Drake":"Draghetto","Assembly-Worker":"Addetto-al-Montaggio","Wall":"Muro","Construct":"Costrutto","Spider":"Ragno","Dragon":"Drago","Ooze":"Melma","Gnome":"Gnomo","Insect":"Insetto","Angel":"Angelo","Illusion":"Illusione","Crocodile":"Coccodrillo","Cat":"Felino","Drone":"Drone","Turtle":"Tartaruga","Avatar":"Avatar","Ouphe":"Ouphe","Serpent":"Serpe","Thopter":"Tottero","Shapeshifter":"Polimorfo","Elemental":"Elementale","Leviathan":"Leviatano","Bird":"Uccello","Whale":"Balena","Lizard":"Lucertola","Dog":"Canide","Beast":"Bestia","Elephant":"Elefante","Dinosaur":"Dinosauro","Fungus":"Fungus","Phoenix":"Fenice","Horse":"Cavallo","Kirin":"Kirin","Monkey":"Scimmia","Sphinx":"Sfinge","Golem":"Golem","Human":"Umano","Myr":"Myr","Siren":"Sirena","Vampire":"Vampiro","Brushwagg":"Burlarbusto","Bear":"Orso","God":"Dio","Nymph":"Ninfa","Elf":"Elfo","Snake":"Serpente","Wolf":"Lupo","Minotaur":"Minotauro","Volver":"Volvero","Demigod":"Semidio","Fish":"Pesce","Crab":"Granchio","Ape":"Scimpanzé","Incarnation":"Incarnazione","Faerie":"Spiritello","Necron":"Necron","Scarecrow":"Spaventapasseri","Harpy":"Arpia","Hydra":"Idra","Toy":"Giocattolo","Giant":"Gigante","Pegasus":"Pegaso","Wizard":"Mago","Soldier":"Soldato","Slith":"Slith","Boar":"Cinghiale","Gorgon":"Gorgone","Archon":"Arconte","Kraken":"Kraken","Wurm":"Wurm","Armadillo":"Armadillo","Mouse":"Topo","Eldrazi":"Eldrazi","Nightmare":"Incubo","Robot":"Robot","Atog":"Atog","Cleric":"Chierico","Aurochs":"Uri","Artificer":"Artefice","Elk":"Alce","Dwarf":"Nano","Scorpion":"Scorpione","Beholder":"Beholder","Leech":"Sanguisuga","Gremlin":"Gremlin","Troll":"Troll","Juggernaut":"Juggernaut","Ox":"Bue","Bat":"Pipistrello","Sliver":"Tramutante","Gargoyle":"Gargoyle","Capybara":"Capibara","Goblin":"Goblin","Centaur":"Centauro","Ogre":"Ogre","Mutant":"Mutante","Hippogriff":"Ippogrifo","Pest":"Peste","Phyrexian":"Phyrexiano","Imp":"Imp","Weird":"Bizzarria","Hellion":"Infernale","Kavu":"Kavu","Wolverine":"Ghiottone","Cyclops":"Ciclope","Dryad":"Driade","Badger":"Tasso","Wraith":"Necrospettro","Homunculus":"Omuncolo","Satyr":"Satiro","Unicorn":"Unicorno","Devil":"Diavolo","Bringer":"Portatore","Sable":"Zibellino","Walrus":"Tricheco","Tyranid":"Tiranide","Orc":"Orco","Rat":"Ratto","Orgg":"Orgg","Octopus":"Piovra","Lhurgoyf":"Lhurgoyf","Goat":"Capra","Efreet":"Efreet","Slug":"Lumaca","Rhino":"Rinoceronte","Shade":"Ombra","Manticore":"Manticora","Skeleton":"Scheletro","Jellyfish":"Medusa","Fox":"Volpe","Chimera":"Chimera","Raccoon":"Procione","Cockatrice":"Coccatrice","Merfolk":"Tritone","Yeti":"Yeti","Vedalken":"Vedalken","Trilobite":"Trilobite","Nautilus":"Nautilo","Coyote":"Coyote","Basilisk":"Basilisco","Shark":"Squalo","Thrull":"Thrull","Hippo":"Ippopotamo","Dreadnought":"Sterminatore","Hag":"Strega","Knight":"Cavaliere","Djinn":"Genio","Mole":"Talpa","Nephilim":"Nephilim","Otter":"Lontra","Antelope":"Antilope","Fractal":"Frattale","Background":"Background","Salamander":"Salamandra","Kithkin":"Kithkin","Frog":"Rana","Sheep":"Pecora","Plant":"Pianta","Oyster":"Ostrica","Gnoll":"Gnoll","Shrine":"Santuario","Scout":"Esploratore","Hyena":"Iena","Jackal":"Segugio","Kobold":"Coboldo","Masticore":"Masticora","Metathran":"Nave","Warrior":"Guerriero","Egg":"Uovo","Mongoose":"Mangusta","Rabbit":"Coniglio","Squirrel":"Scoiattolo","Worm":"Verme","Camel":"Cammello","C'tan":"C'tan","Surrakar":"Surrakar","Saproling":"Saprolingio","Mercenary":"Mercenario","Squid":"Calamaro","Spellshaper":"Mutamagia","Spike":"Pungiglione","Monger":"Commerciante","Shaman":"Sciamano","Synth":"Sintetico","Sponge":"Spugna","Lamia":"Lamia","Varmint":"Pangoratto","Berserker":"Berserker","Rogue":"Farabutto","Druid":"Druido","Monk":"Monaco","Warlock":"Warlock","Assassin":"Assassino","Equipment":"Equipaggiamento","Survivor":"Sopravvissuto","Pirate":"Pirata","Pilot":"Pilota","Archer":"Arciere","Ally":"Alleato","Werewolf":"Mannaro","Detective":"Detective","Advisor":"Consigliere","Kor":"Kor","Samurai":"Samurai","Mount":"Cavalcatura","Aetherborn":"Eteride","Barbarian":"Barbaro","Peasant":"Popolano","Rebel":"Ribelle","Elder":"Antico","Noble":"Nobile","Ranger":"Ranger","Sloth":"Bradipo","Doctor":"Dottore","Halfling":"Halfling","Astartes":"Astartes","Nomad":"Nomade","Citizen":"Cittadino","Ninja":"Ninja","Processor":"Metabolizzatore","Minion":"Servitore","Weasel":"Donnola","Coward":"Vigliacco","Bard":"Bardo","Wombat":"Vombato","Dauthi":"Dauthi","Tiefling":"Tiefling","Homarid":"Homarid","Scientist":"Scienziato","Praetor":"Pretore","Glimmer":"Barlume","Moonfolk":"Lunantropo","Food":"Cibo","Pangolin":"Pangolino","Treasure":"Tesoro","Inquisitor":"Inquisitore","Gith":"Gith","Primarch":"Primarca","Azra":"Azra","Noggle":"Noggle","Clue":"Indizio","Carrier":"Latore","Clown":"Clown","Mite":"Acaro","Snail":"Chiocciola","Soltari":"Soltari","Rigger":"Assemblatore","Custodes":"Custodes","Possum":"Opossum","Skunk":"Puzzola","Beaver":"Castoro","Seal":"Foca","Hamster":"Criceto","Mystic":"Mistico","Porcupine":"Istrice","Plains":"Pianura","Island":"Isola","Swamp":"Palude","Mountain":"Montagna","Forest":"Foresta"};
+const CTYPE = {"Hero":"Eroe","Orb":"Sfera","Alien":"Alieno","Android":"Androide","Army":"Esercito","Attendee":"Partecipante","Robot":"Robot","Detective":"Detective","Time Lord":"Signore del Tempo","Zombie":"Zombie","Griffin":"Grifone","Eye":"Occhio","Demon":"Demone","Treefolk":"Silvantropo","Horror":"Orrore","Lammasu":"Lammasu","Spirit":"Spirito","Specter":"Spettro","Drake":"Draghetto","Assembly-Worker":"Addetto-al-Montaggio","Wall":"Muro","Construct":"Costrutto","Spider":"Ragno","Dragon":"Drago","Ooze":"Melma","Gnome":"Gnomo","Insect":"Insetto","Angel":"Angelo","Illusion":"Illusione","Crocodile":"Coccodrillo","Cat":"Felino","Drone":"Drone","Turtle":"Tartaruga","Avatar":"Avatar","Ouphe":"Ouphe","Serpent":"Serpe","Thopter":"Tottero","Shapeshifter":"Polimorfo","Elemental":"Elementale","Leviathan":"Leviatano","Bird":"Uccello","Whale":"Balena","Lizard":"Lucertola","Dog":"Canide","Beast":"Bestia","Elephant":"Elefante","Dinosaur":"Dinosauro","Fungus":"Fungus","Phoenix":"Fenice","Horse":"Cavallo","Kirin":"Kirin","Monkey":"Scimmia","Sphinx":"Sfinge","Golem":"Golem","Human":"Umano","Myr":"Myr","Siren":"Sirena","Vampire":"Vampiro","Brushwagg":"Burlarbusto","Bear":"Orso","God":"Dio","Nymph":"Ninfa","Elf":"Elfo","Snake":"Serpente","Wolf":"Lupo","Minotaur":"Minotauro","Volver":"Volvero","Demigod":"Semidio","Fish":"Pesce","Crab":"Granchio","Ape":"Scimpanzé","Incarnation":"Incarnazione","Faerie":"Spiritello","Necron":"Necron","Scarecrow":"Spaventapasseri","Harpy":"Arpia","Hydra":"Idra","Toy":"Giocattolo","Giant":"Gigante","Pegasus":"Pegaso","Wizard":"Mago","Soldier":"Soldato","Slith":"Slith","Boar":"Cinghiale","Gorgon":"Gorgone","Archon":"Arconte","Kraken":"Kraken","Wurm":"Wurm","Armadillo":"Armadillo","Mouse":"Topo","Eldrazi":"Eldrazi","Nightmare":"Incubo","Robot":"Robot","Atog":"Atog","Cleric":"Chierico","Aurochs":"Uri","Artificer":"Artefice","Elk":"Alce","Dwarf":"Nano","Scorpion":"Scorpione","Beholder":"Beholder","Leech":"Sanguisuga","Gremlin":"Gremlin","Troll":"Troll","Juggernaut":"Juggernaut","Ox":"Bue","Bat":"Pipistrello","Sliver":"Tramutante","Gargoyle":"Gargoyle","Capybara":"Capibara","Goblin":"Goblin","Centaur":"Centauro","Ogre":"Ogre","Mutant":"Mutante","Hippogriff":"Ippogrifo","Pest":"Peste","Phyrexian":"Phyrexiano","Imp":"Imp","Weird":"Bizzarria","Hellion":"Infernale","Kavu":"Kavu","Wolverine":"Ghiottone","Cyclops":"Ciclope","Dryad":"Driade","Badger":"Tasso","Wraith":"Necrospettro","Homunculus":"Omuncolo","Satyr":"Satiro","Unicorn":"Unicorno","Devil":"Diavolo","Bringer":"Portatore","Sable":"Zibellino","Walrus":"Tricheco","Tyranid":"Tiranide","Orc":"Orco","Rat":"Ratto","Orgg":"Orgg","Octopus":"Piovra","Lhurgoyf":"Lhurgoyf","Goat":"Capra","Efreet":"Efreet","Slug":"Lumaca","Rhino":"Rinoceronte","Shade":"Ombra","Manticore":"Manticora","Skeleton":"Scheletro","Jellyfish":"Medusa","Fox":"Volpe","Chimera":"Chimera","Raccoon":"Procione","Cockatrice":"Coccatrice","Merfolk":"Tritone","Yeti":"Yeti","Vedalken":"Vedalken","Trilobite":"Trilobite","Nautilus":"Nautilo","Coyote":"Coyote","Basilisk":"Basilisco","Shark":"Squalo","Thrull":"Thrull","Hippo":"Ippopotamo","Dreadnought":"Sterminatore","Hag":"Strega","Knight":"Cavaliere","Djinn":"Genio","Mole":"Talpa","Nephilim":"Nephilim","Otter":"Lontra","Antelope":"Antilope","Fractal":"Frattale","Background":"Background","Salamander":"Salamandra","Kithkin":"Kithkin","Frog":"Rana","Sheep":"Pecora","Plant":"Pianta","Oyster":"Ostrica","Gnoll":"Gnoll","Shrine":"Santuario","Scout":"Esploratore","Hyena":"Iena","Jackal":"Segugio","Kobold":"Coboldo","Masticore":"Masticora","Metathran":"Nave","Warrior":"Guerriero","Egg":"Uovo","Mongoose":"Mangusta","Rabbit":"Coniglio","Squirrel":"Scoiattolo","Worm":"Verme","Camel":"Cammello","C'tan":"C'tan","Surrakar":"Surrakar","Saproling":"Saprolingio","Mercenary":"Mercenario","Squid":"Calamaro","Spellshaper":"Mutamagia","Spike":"Pungiglione","Monger":"Commerciante","Shaman":"Sciamano","Synth":"Sintetico","Sponge":"Spugna","Lamia":"Lamia","Varmint":"Pangoratto","Berserker":"Berserker","Rogue":"Farabutto","Druid":"Druido","Monk":"Monaco","Warlock":"Warlock","Assassin":"Assassino","Equipment":"Equipaggiamento","Survivor":"Sopravvissuto","Pirate":"Pirata","Pilot":"Pilota","Archer":"Arciere","Ally":"Alleato","Werewolf":"Mannaro","Detective":"Detective","Advisor":"Consigliere","Kor":"Kor","Samurai":"Samurai","Mount":"Cavalcatura","Aetherborn":"Eteride","Barbarian":"Barbaro","Peasant":"Popolano","Rebel":"Ribelle","Elder":"Antico","Noble":"Nobile","Ranger":"Ranger","Sloth":"Bradipo","Doctor":"Dottore","Halfling":"Halfling","Astartes":"Astartes","Nomad":"Nomade","Citizen":"Cittadino","Ninja":"Ninja","Processor":"Metabolizzatore","Minion":"Servitore","Weasel":"Donnola","Coward":"Vigliacco","Bard":"Bardo","Wombat":"Vombato","Dauthi":"Dauthi","Tiefling":"Tiefling","Homarid":"Homarid","Scientist":"Scienziato","Praetor":"Pretore","Glimmer":"Barlume","Moonfolk":"Lunantropo","Food":"Cibo","Pangolin":"Pangolino","Treasure":"Tesoro","Inquisitor":"Inquisitore","Gith":"Gith","Primarch":"Primarca","Azra":"Azra","Noggle":"Noggle","Clue":"Indizio","Carrier":"Latore","Clown":"Clown","Mite":"Acaro","Snail":"Chiocciola","Soltari":"Soltari","Rigger":"Assemblatore","Custodes":"Custodes","Possum":"Opossum","Skunk":"Puzzola","Beaver":"Castoro","Seal":"Foca","Hamster":"Criceto","Mystic":"Mistico","Porcupine":"Istrice","Plains":"Pianura","Island":"Isola","Swamp":"Palude","Mountain":"Montagna","Forest":"Foresta"};
 function oldModes(txt) {
   // old Italian card texts: "Scegli due X; oppure Y; oppure Z" (Forge cannot split them, so its mode labels stay English)
   const m = String(txt || '').match(/Scegli (?:uno|due|tre|una o entrambe|uno o più|uno o entrambi|una delle opzioni seguenti|una delle seguenti opzioni)\s*(?:—|-|:)?\s*([\s\S]+)$/i);
@@ -1431,6 +1474,8 @@ function renderAsk(q) {
   // choose / order
   const isOrder = q.kind === 'order';
   const opts = q.options || [];
+  // a search that reveals the same cards it offers: show them once, as options
+  if (q.reveal && q.reveal.length && opts.some(o => o.card)) { const ids = new Set(opts.filter(o => o.card).map(o => o.card.id)); q.reveal = q.reveal.filter(c => !ids.has(c.id)); }
   const pileHeads = opts.map((o, i) => o.card && /^-- Pile \d/.test(o.card.name || '') ? i : -1).filter(i => i >= 0);
   if (!isOrder && pileHeads.length === 2) { renderPiles(q, title, opts, pileHeads); return; }
   const allCards = opts.length && opts.every(o => o.card && !o.sa);
@@ -1485,9 +1530,11 @@ function renderAsk(q) {
       const f = ($('#aq').value || '').trim().toLowerCase();
       const hits = [];
       const seenL = new Set();
-      for (let i = 0; i < opts.length && hits.length < 60; i++) if ((!f || lower[i].includes(f) || picked.includes(i)) && !seenL.has(lower[i])) { seenL.add(lower[i]); hits.push(i); }
-      if (f) hits.sort((a, b) => (lower[b].startsWith(f) - lower[a].startsWith(f)));
-      $('#olist').innerHTML = hits.map(optBtn).join('') + (hits.length >= 60 ? '<div class="note">Scrivi qualche lettera per trovare la carta.</div>' : !hits.length ? '<div class="note">Nessun risultato.</div>' : '');
+      for (let i = 0; i < opts.length && (f || hits.length < 60); i++) if ((!f || lower[i].includes(f) || picked.includes(i)) && !seenL.has(lower[i])) { seenL.add(lower[i]); hits.push(i); }
+      // exact name first, then names starting with the text, then the rest; cut only after sorting
+      if (f) hits.sort((a, b) => ((lower[b] === f) - (lower[a] === f)) || (lower[b].startsWith(f) - lower[a].startsWith(f)) || (lower[a].length - lower[b].length));
+      const more = hits.length > 60; hits.length = Math.min(hits.length, 60);
+      $('#olist').innerHTML = hits.map(optBtn).join('') + (more || (!f && hits.length >= 60) ? '<div class="note">Scrivi qualche lettera per trovare la carta.</div>' : !hits.length ? '<div class="note">Nessun risultato.</div>' : '');
       $$('#olist .opt').forEach(b => b.onclick = () => toggle(+b.dataset.i));
       refresh();
     };
