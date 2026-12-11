@@ -77,7 +77,8 @@ function sfImages(c) {
   return {img: iu.normal || '', art: iu.art_crop || '', small: iu.small || ''};
 }
 async function sfCollection(cards) {
-  // cards: deck entries; fills img/art/type info using set+number when known, name otherwise
+  // cards: deck entries; fills img/art/type info using set+number when known, name otherwise. Returns false when Scryfall could not be reached.
+  let ok = true;
   for (let i = 0; i < cards.length; i += 75) {
     const chunk = cards.slice(i, i + 75);
     const ids = chunk.map(c => c.set && c.num ? {set: c.set.toLowerCase(), collector_number: c.num} : {name: c.n.split(' // ')[0]});
@@ -89,9 +90,10 @@ async function sfCollection(cards) {
         const hit = (c.set && c.num && byName[c.set.toLowerCase() + '/' + c.num]) || byName[c.n.toLowerCase()] || byName[c.n.split(' // ')[0].toLowerCase()];
         if (hit) { Object.assign(c, sfImages(hit)); c.type = hit.type_line || (hit.card_faces && hit.card_faces[0].type_line) || ''; c.ci = (hit.color_identity || []).join(''); if (!c.set) { c.dset = hit.set.toUpperCase(); c.dnum = hit.collector_number; } }
       }
-    } catch (e) { console.warn('scryfall', e); }
+    } catch (e) { console.warn('scryfall', e); ok = false; }
     await sleep(120);
   }
+  return ok;
 }
 async function sfPrints(name) {
   let url = SF + '/cards/search?unique=prints&order=released&dir=desc&q=' + encodeURIComponent('!"' + name.split(' // ')[0] + '"');
@@ -182,12 +184,13 @@ function renderDecks() {
   if ($('#restoreSamples')) $('#restoreSamples').onclick = () => { decks = (window.SAMPLE_DECKS || []).map(x => ({...x, sample: true, cards: x.cards.map(c => ({...c}))})); settings.mine = decks[0] && decks[0].id; settings.ai = decks[1] && decks[1].id; saveDecks(); saveSettings(); renderDecks(); };
   $$('#deckList .deck').forEach(b => b.onclick = e => { if (e.target.closest('.dm')) return; openDeck(b.dataset.id); });
   $$('#deckList .dm').forEach(b => b.onclick = e => { e.stopPropagation(); deckMenu(deckById(b.dataset.m), 'list'); });
-  decks.filter(d => !d.imgsDone).forEach(d => { d.imgsDone = true; sfCollection(d.cards).then(() => { saveDecks(); if (cur === 'scrDecks') renderDecks(); if (cur === 'scrHome') renderHome(); }); });
+  const sfRetry = d => !d.sfFail || Date.now() - d.sfFail > 60000;
+  decks.filter(d => !d.imgsDone && sfRetry(d)).forEach(d => { d.imgsDone = true; sfCollection(d.cards).then(ok => { if (!ok) { d.imgsDone = false; d.sfFail = Date.now(); } else delete d.sfFail; saveDecks(); if (cur === 'scrDecks') renderDecks(); if (cur === 'scrHome') renderHome(); }); });
   // color identity for decks imported before v0.3
-  const miss = decks.filter(d => !d.ciTried && ciOf(d) == null);
+  const miss = decks.filter(d => !d.ciTried && ciOf(d) == null && sfRetry(d));
   if (miss.length) {
     const cm = miss.flatMap(d => { d.ciTried = true; return d.cards.filter(c => c.cmdr); });
-    sfCollection(cm).then(() => { saveDecks(); if (cur === 'scrDecks') renderDecks(); });
+    sfCollection(cm).then(ok => { if (!ok) miss.forEach(d => { d.ciTried = false; d.sfFail = Date.now(); }); saveDecks(); if (cur === 'scrDecks') renderDecks(); });
   }
 }
 $$('#deckSort button').forEach(b => b.onclick = () => { settings.sort = b.dataset.s; saveSettings(); renderDecks(); });
@@ -397,7 +400,7 @@ $('#btnImport').onclick = () => { $('#impName').value = ''; $('#impText').value 
 const normName = n => String(n).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00c6/g, 'Ae').replace(/\u00e6/g, 'ae').replace(/\s+/g, ' ').trim();
 function parseList(text) {
   const out = []; let sec = '', blankAfterCards = false, newBlock = false, tail = [];
-  const lines = String(text).replace(/[\u200B-\u200D\u2060\u00AD\uFEFF]/g, '').split(/\r?\n/).map(l => l.trim().replace(/\*\*/g, '').replace(/^[-*•·]\s+/, '').replace(/^\d+[.)]\s+(?=\d+\s*x?\s)/i, '').replace(/^(\d+)[.)]\s+(?=[A-Za-z])/, (m, n) => /^\d+[.)]\s/.test(m) ? '1 ' : m).replace(/^#{2,}\s*/, '').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*(\(\d+\))\s*:\s*$/i, '$1 $2').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s+[—–-]\s+(?=\S)/i, '$1: '));
+  const lines = String(text).replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\u00AD\uFEFF]/g, '').split(/\r?\n/).map(l => l.trim().replace(/\*\*/g, '').replace(/^[-*•·]\s+/, '').replace(/^\d+[.)]\s+(?=\d+\s*x?\s)/i, '').replace(/^(\d+)[.)]\s+(?=[A-Za-z])/, (m, n) => /^\d+[.)]\s/.test(m) ? '1 ' : m).replace(/^#{2,}\s*/, '').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*(\(\d+\))\s*:\s*$/i, '$1 $2').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)(?:\s+-\s+|\s*[—–]\s*)(?=\S)/i, '$1: ').replace(/^x(\d+)\s+/i, '$1 ').replace(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\))\s*:$/, '$1'));
   // a plain list of names (no quantities): one copy each
   const hasQty = lines.some(l => /^\s*\d+\s*x?\s*\S/i.test(l));
   let restoreSec = null;
@@ -408,6 +411,7 @@ function parseList(text) {
     { const ih = line.match(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*:\s*(\S.*)$/i); if (ih) { restoreSec = sec; sec = ih[1].toUpperCase(); line = ih[2]; if (!/^\d/.test(line)) line = '1 ' + line; inl = true; } }
     if (hasQty && /COMMANDER|COMANDANT|COMPANION|COMPAGNO/.test(sec) && !/^\d/.test(line) && !/^(\[|\/\/|#)/.test(line) && line && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|compagno|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?(\s*\(\d+\))?$/i.test(line) && !/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\)$/.test(line)) line = '1 ' + line;
     if (!line) { if (out.length) { blankAfterCards = true; newBlock = true; } if (/COMMANDER|COMANDANT|COMPANION|COMPAGNO/.test(sec) && out.length) sec = ''; continue; }
+    if (hasQty && !inl && line && !/^\d/.test(line) && !/^(\[|\/\/|#|SB:)/i.test(line) && !/[=]/.test(line) && !/MAYBEBOARD|CONSIDERING|METADATA|TOKENS?$/.test(sec) && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|compagno|deck|mazzo|main|mainboard|tokens?|pedine|about|name)\s*:?(\s*\(\d+\))?$/i.test(line) && !/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\)$/.test(line) && /^[A-Za-zÀ-ÿ"'(]/.test(line)) line = '1 ' + line;
     if (!hasQty && !inl && !/^(\[|\/\/|#)/.test(line) && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|compagno|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?$/i.test(line) && !/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\)$/.test(line)) line = '1 ' + line;
     let sb = false;
     if (/^SB:\s*/i.test(line)) { line = line.replace(/^SB:\s*/i, ''); sb = true; }
@@ -419,7 +423,7 @@ function parseList(text) {
     if (/MAYBEBOARD|CONSIDERING|METADATA|TOKENS?$/.test(sec)) continue;
     const m = line.match(/^(\d+)(?:\s*x\s+|x(?=[A-Za-z])|\s+)(.+)$/i); if (!m) continue;
     const side = sb || /SIDEBOARD/.test(sec), comp = /COMPANION|COMPAGNO/.test(sec);
-    let rest = m[2]; const cmdrTag = /\*CMDR\*|#\s*!Commander|\s\((commander|comandante)\)\s*$/i.test(rest); rest = rest.replace(/\s+\((commander|comandante)\)\s*$/i, '');
+    let rest = m[2]; const cmdrTag = /\*CMDR\*|#\s*!Commander|\s\((commander|comandante)\)/i.test(rest); rest = rest.replace(/\s+\((commander|comandante)\)(?=\s|$)/i, '').trim();
     rest = rest.replace(/\s*\^[^^]*\^/g, '').replace(/\s+\*[A-Z]+\*/gi, '').replace(/\s+#.*$/, '').trim();
     let cats = ''; const cm = rest.match(/\s+\[([^\]]*)\]\s*$/);
     if (cm) { cats = cm[1]; rest = rest.slice(0, cm.index).replace(/\s+\*[A-Z]+\*/gi, '').trim(); }
@@ -474,9 +478,9 @@ $('#btnDoImport').onclick = async () => {
     if (over.length) setTimeout(() => toast('In Commander ogni carta va messa una sola volta: controlla ' + over.map(c => c.n).join(', '), 6000), 7500);
   } catch (e) { console.warn(e); }
   $('#impMsg').textContent = 'Cerco le immagini…';
-  await sfCollection(cards);
+  const sfOk = await sfCollection(cards);
   cards.forEach(c => { if (c.set && c.img) { c.year = c.year || ''; } if (!c.type && c.ftype) c.type = c.ftype; delete c.ftype; });
-  const d = {id: 'd' + Date.now(), created: Date.now(), name: $('#impName').value.trim() || (cards.find(c => c.cmdr) || cards[0]).n, cards, imgsDone: true};
+  const d = {id: 'd' + Date.now(), created: Date.now(), name: $('#impName').value.trim() || (cards.find(c => c.cmdr) || cards[0]).n, cards, imgsDone: sfOk};
   decks.push(d); saveDecks();
   const bad = cards.filter(c => c.bad);
   const noCmdr = !cards.some(c => c.cmdr && !c.bad);
@@ -560,7 +564,8 @@ function paraIt(t, card) {
   const norm = x => { x = String(x).toLowerCase().replace(/\([^)]*\)/g, ' '); for (const n of nm) x = x.split(n).join(' '); return new Set(x.replace(/[^a-z0-9{}\/+\-' ]/g, ' ').split(/\s+/).map(w => w.replace(/'s$/, '')).filter(w => w.length > 2)); };
   const tw = norm(t); if (tw.size < 3) return null;
   let best = -1, bs = 0, second = 0;
-  en.forEach((p, i) => { const ps = norm(p); if (!ps.size) return; let hit = 0; for (const w of tw) if (ps.has(w)) hit++; const sc = 2 * hit / (tw.size + ps.size); if (sc > bs) { second = bs; bs = sc; best = i; } else if (sc > second) second = sc; });
+  const tT = /\btarget\b/i.test(t), tE = /\b(each|all)\b/i.test(t);
+  en.forEach((p, i) => { const ps = norm(p); if (!ps.size) return; if (en.length > 1 && tT !== /\btarget\b/i.test(p) && tE !== /\b(each|all)\b/i.test(p)) return; let hit = 0; for (const w of tw) if (ps.has(w)) hit++; let sc = 2 * hit / (tw.size + ps.size); if (en.length === 1 && tw.size >= 5) sc = Math.max(sc, hit / tw.size * 0.8); if (sc > bs) { second = bs; bs = sc; best = i; } else if (sc > second) second = sc; });
   if (best < 0 || bs < 0.45 || bs - second < 0.08) return null;
   const r = it[best].replace(/\s*\([^)]*\)\s*$/, '').trim();
   return r || null;
@@ -575,7 +580,7 @@ function stackTxt(s) {
   return t;
 }
 const TOK_FIX = {Pescare: 'Pesce'};
-const tokName = n => String(n).replace(/^(.+?) Gettone$/, (m, x) => 'Pedina ' + (TOK_FIX[x] || x));
+const tokName = n => String(n).replace(/^(\w+) (\w+) (?:Gettone|Token)$/, (m, a, b) => 'Pedina ' + (CTYPE[b] || b) + ' ' + (CTYPE[a] || a)).replace(/^(.+?) (?:Gettone|Token)$/, (m, x) => 'Pedina ' + (TOK_FIX[x] || CTYPE[x] || x));
 function bindCard(el, c, group, zone) {
   let timer = null, long = false;
   el.addEventListener('pointerdown', () => { long = false; timer = setTimeout(() => { long = true; openZoom(c); }, 420); });
@@ -1158,6 +1163,33 @@ TXT.unshift(...E06_PRE); TXT.push(...E06_POST);
 
 /* round 5 extra rules */
 const R5_PRE = [
+  [/\bYou lose (\d+) life\./g, (m, n) => `Perdi ${n} ${n === '1' ? 'punto vita' : 'punti vita'}.`], [/\bYou gain (\d+) life\./g, (m, n) => `Guadagni ${n} ${n === '1' ? 'punto vita' : 'punti vita'}.`],
+  [/\bSeleziona una carta (another |other )?(white |blue |black |red |green |colorless )?([A-Za-z][\w-]*(?:, [a-z]+)*(?: or [a-z]+)?)( that shares a color with ([^]+?))?( that saddled it this turn)? da (sacrificare|scarificare|TAPpare)/g, (m, an, col, ty, sh, shn, sad, act) => { const T = {creature: ['creatura', 'f'], artifact: ['artefatto', 'm'], land: ['terra', 'f'], enchantment: ['incantesimo', 'm'], permanent: ['permanente', 'm'], token: ['pedina', 'f'], 'artifact, enchantment or token': ['artefatto, un incantesimo o una pedina', 'm'], 'artifact or creature': ['artefatto o una creatura', 'm']}; const C = {white: ['bianco', 'bianca'], blue: ['blu', 'blu'], black: ['nero', 'nera'], red: ['rosso', 'rossa'], green: ['verde', 'verde'], colorless: ['incolore', 'incolore']}; T.creatura = ['creatura', 'f']; T.terra = ['terra', 'f']; T.artefatto = ['artefatto', 'm']; const sub = !T[ty]; const t = T[ty] || [(typeof CTYPE !== 'undefined' && CTYPE[ty]) || ty, 'm']; const f = t[1] === 'f'; const art = sub ? (an ? 'un\'altra carta ' : 'una carta ') : an ? (f ? "un'altra " : 'un altro ') : (f ? 'una ' : 'un '); const c = col ? ' ' + C[col.trim()][f ? 1 : 0] : ''; return `Seleziona ${art}${t[0]}${c}${sh ? ' che condivide un colore con ' + shn : ''}${sad ? " che l'ha sellata in questo turno" : ''} da ${act === 'TAPpare' ? 'TAPpare' : 'sacrificare'}`; }],
+  [/\bSeleziona una carta una creatura\b/g, 'Seleziona una creatura'],
+  [/\bBargain – Sacrifice an artifact, enchantment or token\b/g, 'Patteggiare – Sacrifica un artefatto, un incantesimo o una pedina'], [/\bBargain\b/g, 'Patteggiare'],
+  [/\bPromise Gift – Gift (?:something|an? [\w ]+)/g, 'Dono – prometti un dono'],
+  [/\bPay for Conspire\? Tap two untapped creature that shares a color with (.+?)s? you control\b/g, 'Pagare Cospirare? TAPpa due creature STAPpate che controlli che condividono un colore con $1'],
+  [/\bCopy (.+?) if its conspire cost was paid\b/g, 'Copia $1 se il suo costo di cospirare è stato pagato'],
+  [/\bAs an additional cost to cast this spell, sacrifice an artifact, enchantment or token\.?/g, 'Come costo addizionale per lanciare questa magia, sacrifica un artefatto, un incantesimo o una pedina.'],
+  [/\bAs an additional cost to cast this spell, return a Creature\.tapped you control to its owner's hand\.?/g, 'Come costo addizionale per lanciare questa magia, fai tornare in mano una creatura TAPpata che controlli.'],
+  [/\bAs an additional cost to cast this spell, /g, 'Come costo addizionale per lanciare questa magia, '],
+  [/\bFai ritornare 1 carta\/e Creature\.tapped in mano\b/g, 'Fai tornare in mano una creatura TAPpata'],
+  [/\b(Intrecciare|Entwine) – Sacrifice (two|three|four) lands\b/g, (m, k, n) => `Intrecciare – Sacrifica ${({two: 'due', three: 'tre', four: 'quattro'})[n]} terre`],
+  [/^amount of life to pay$/i, 'Quanti punti vita vuoi pagare?'],
+  [/^Choose power of creature to tap$/, 'Scegli la forza della creatura da TAPpare'], [/^Tap creature\?$/, 'TAPpare la creatura?'],
+  [/^Mutate - /, 'Mutare - '], [/\bCrewing:/g, 'Equipaggio:'],
+  [/\bSaddle (\d+) \(Tap any number of other creatures you control with total power \1 or more: This Mount becomes saddled until end of turn\. Saddle only as a sorcery\.\)/g, 'Sellare $1 (TAPpa un qualsiasi numero di altre creature che controlli con forza totale pari o superiore a $1: questa Cavalcatura diventa sellata fino alla fine del turno. Sellare solo come una stregoneria.)'],
+  [/\b(Unmanifest|Uncloak) ((?:\{[^}]+\})+)\s*\(Turn this face up any time for its manacost cost\.\)/g, 'Gira a faccia in su pagando $2'], [/^carta coperta - /, 'Carta coperta - '],
+  [/\bCerchi (campo di battaglia|esilio) di tu's\?/g, 'Vuoi scegliere una carta dal tuo $1?'], [/\bCerchi (campo di battaglia|esilio) tuo\?/g, 'Vuoi scegliere una carta dal tuo $1?'], [/\bda (campo di battaglia|esilio) tuo\b/g, 'dal tuo $1'],
+  [/\bTu chooses a source\./g, 'Scegli una fonte.'], [/\bIA chooses a source\./g, "L'IA sceglie una fonte."],
+  [/\bTu names a card\./g, 'Nomini una carta.'], [/\bIA names a card\./g, "L'IA nomina una carta."],
+  [/\bTu looks at dell'IA hand\./g, "Guardi la mano dell'IA."], [/\bTu looks at (?:the )?IA'?s? hand\./g, "Guardi la mano dell'IA."],
+  [/^Choose (Quant[aeio])/, '$1'],
+  [/\bcarta nonland\b/g, 'carta non terra'],
+  [/\bAs (.+?) enters, choose a creature type\.?/g, 'Mentre $1 entra, scegli un tipo di creatura.'], [/\bAs (.+?) enters, choose a colou?r\.?/g, 'Mentre $1 entra, scegli un colore.'], [/\bAs (.+?) enters, choose a card type\.?/g, 'Mentre $1 entra, scegli un tipo di carta.'],
+  [/ - Copy ([^.]+)\.?$/g, ' - Copia $1.'], [/^Tap ([^.]+)\.$/g, 'TAPpa $1.'], [/ - Tap ([^.]+)\.$/g, ' - TAPpa $1.'],
+  [/\. Destroy ([^.]+)\./g, '. Distruggi $1.'],
+  [/\bWhen they do, exile the top card of their library\./g, 'Quando lo fa, esilia la prima carta del suo grimorio.'],
   [/\bPay (\d+) life:/g, 'Paga $1 punti vita:'], [/\bTap an untapped ([A-Z]\w+) you control:/g, 'TAPpa un $1 STAPpato che controlli:'],
   [/^Choose keyword to grant$/, 'Scegli la parola chiave da conferire'], [/^Choose$/, 'Scegli'], [/^Do not discard a card\.?$/, 'Non scartare'],
   [/\b(Tu|IA) assigns:\s*/g, (m, w) => (w === 'Tu' ? 'Assegni: ' : "L'IA assegna: ")], [/\bassigns:/g, 'assegna:'],
@@ -1332,7 +1364,7 @@ function oldModes(txt) {
   return m[1].split(/;\s*oppure\s+/i).map(x => x.split(/\s*•|\n/)[0].trim().replace(/^./, c => c.toUpperCase()).replace(/([^.])$/, '$1.'));
 }
 function saLabel(o) {
-  if (o.modeIdx !== undefined && o.card) { const om = oldModes(o.card.orac || o.card.text); if (om && om[o.modeIdx]) { const pre = String(o.label || '').match(/^\+ [^—]+ — /); return (pre ? pre[0] : '') + om[o.modeIdx]; } }
+  if (o.modeIdx !== undefined && o.card) { const om = oldModes(o.card.orac); if (om && om[o.modeIdx]) { const pre = String(o.label || '').match(/^\+ [^—]+ — /); return (pre ? pre[0] : '') + om[o.modeIdx]; } }
   let t = cleanText(o.label || '');
   if (o.card && enIsh(t)) { const pi = paraIt(String(o.label || '').replace(/^[^-]{1,60} - /, ''), o.card); if (pi) t = pi; }
   const n = o.card ? (o.card.tname || o.card.name || '') : '';
@@ -1395,6 +1427,8 @@ function renderAsk(q) {
   const pileHeads = opts.map((o, i) => o.card && /^-- Pile \d/.test(o.card.name || '') ? i : -1).filter(i => i >= 0);
   if (!isOrder && pileHeads.length === 2) { renderPiles(q, title, opts, pileHeads); return; }
   const allCards = opts.length && opts.every(o => o.card && !o.sa);
+  // modes of an old one-paragraph modal card run from a trigger carry no index: use the option order when the whole list is shown
+  if (/modalit/i.test(title) && !/scelta [2-9]/.test(title) && opts.length > 1 && opts.every(o => o.sa && o.card && o.modeIdx === undefined && o.card.id === opts[0].card.id)) { const om = oldModes(opts[0].card.orac); if (om && om.length === opts.length) opts.forEach((o, i) => { o.modeIdx = i; }); }
   const picked = [];
   const info = !isOrder && q.max < 0;
   const min = isOrder ? opts.length : Math.max(0, q.min), max = isOrder ? opts.length : Math.max(0, q.max);
@@ -1429,6 +1463,7 @@ function renderAsk(q) {
     refresh();
   };
   if (allCards) opts.forEach((o, i) => {
+    if (/^--.*--$/.test(String(o.card.name || '').trim())) { const hd = document.createElement('div'); hd.className = 'note'; hd.style.cssText = 'width:100%;margin:6px 0 0'; const k = String(o.card.name).toUpperCase(); hd.textContent = /PERMANENT/.test(k) ? 'Permanenti' : /STACK/.test(k) ? 'Magie sulla pila' : /COMMAND/.test(k) ? 'Zona di comando' : /GRAVE/.test(k) ? 'Cimiteri' : /EXILE/.test(k) ? 'Esilio' : String(o.card.name).replace(/-/g, ''); $('#oc').appendChild(hd); return; }
     const w = document.createElement('div'); w.className = 'cwrap'; w.dataset.i = i;
     const c = cardEl(Object.assign({}, o.card, {sel: false, act: false}), opts.length > 6 ? 80 : 100);
     c.onclick = null; w.appendChild(c);
@@ -1440,7 +1475,8 @@ function renderAsk(q) {
     const draw = () => {
       const f = ($('#aq').value || '').trim().toLowerCase();
       const hits = [];
-      for (let i = 0; i < opts.length && hits.length < 60; i++) if (!f || lower[i].includes(f) || picked.includes(i)) hits.push(i);
+      const seenL = new Set();
+      for (let i = 0; i < opts.length && hits.length < 60; i++) if ((!f || lower[i].includes(f) || picked.includes(i)) && !seenL.has(lower[i])) { seenL.add(lower[i]); hits.push(i); }
       if (f) hits.sort((a, b) => (lower[b].startsWith(f) - lower[a].startsWith(f)));
       $('#olist').innerHTML = hits.map(optBtn).join('') + (hits.length >= 60 ? '<div class="note">Scrivi qualche lettera per trovare la carta.</div>' : !hits.length ? '<div class="note">Nessun risultato.</div>' : '');
       $$('#olist .opt').forEach(b => b.onclick = () => toggle(+b.dataset.i));
@@ -1475,7 +1511,7 @@ function gameOver(m) {
   if (leaving || cur !== 'scrGame') { leaving = false; if (cur === 'scrHome') renderHome(); return; }
   closeSheet();
   const o = document.createElement('div'); o.className = 'over';
-  o.innerHTML = `<div class="panel box"><span class="kicker">Turno ${m.turn}</span><h2>${r === 'w' ? 'Hai vinto!' : r === 'l' ? 'Hai perso' : 'Pareggio'}</h2><p class="note" style="padding:0 0 14px">${r === 'w' ? "L'IA è a terra. Un'altra?" : r === 'l' ? "L'IA ha avuto la meglio. Rivincita?" : ''}</p>
+  o.innerHTML = `<div class="panel box"><span class="kicker">Turno ${m.turn}</span><h2>${r === 'w' ? 'Hai vinto!' : r === 'l' ? 'Hai perso' : 'Pareggio'}</h2><p class="note" style="padding:0 0 14px">${r === 'w' ? "L'IA è a terra. Un'altra?" : r === 'l' ? "L'IA ha avuto la meglio. Rivincita?" : 'Nessun vincitore. Rivincita?'}</p>
     <div class="grid2"><button class="btn b-ghost sm" id="ovHome">Home</button><button class="btn b-main sm" id="ovAgain">Rivincita</button></div></div>`;
   document.body.appendChild(o);
   $('#ovHome').onclick = () => { o.remove(); show('scrHome', false); hist.length = 0; renderHome(); };

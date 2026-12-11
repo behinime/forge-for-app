@@ -426,7 +426,10 @@ public class CardTranslation {
         if (mapping == null) {
             // no mapping of its own - a clone that took a different name, say - so fall back to
             // whatever another card already worked out for this exact text
-            return sharedCache.getOrDefault(descText, descText);
+            String shared = sharedCache.get(descText);
+            // another card's whole one-paragraph text (old modal cards) is not a translation of this line
+            if (shared == null || shared.length() > descText.length() * 2 + 20 || shared.contains("; oppure")) return descText;
+            return shared;
         }
         String result = descText;
         if (!mapping.isEmpty()) {
@@ -445,8 +448,21 @@ public class CardTranslation {
         // Use Levenshtein Distance to find matching oracle text and replace it with translated text
         int candidateIndex = mapping.size();
         int minDistance = tcompare.length();
+        // an oracle line that contains the whole text (or is contained in it) wins over a merely similar line
+        String tc = tcompare.trim();
+        for (int i = 0; i < mapping.size() && tc.length() > 12; i++) {
+            String toracle = mapping.get(i).getLeft();
+            if (toracle != null && (toracle.contains(tc) || (toracle.length() > 12 && tc.contains(toracle)))) {
+                String translated = mapping.get(i).getRight();
+                return translated == null ? descText : translated;
+            }
+        }
+        final boolean tTarget = tc.toLowerCase().contains("target"), tEach = tc.toLowerCase().matches("(?s).*\\b(each|all)\\b.*");
         for (int i = 0; i < mapping.size(); i++) {
             String toracle = mapping.get(i).getLeft();
+            String lo = toracle == null ? "" : toracle.toLowerCase();
+            // "return target X" and "return each X" are different abilities, however close the words
+            if (tTarget != lo.contains("target") && tEach != lo.matches("(?s).*\\b(each|all)\\b.*")) continue;
             int threshold = Math.min(toracle.length(), tcompare.length()) / 3;
             int distance = StringUtils.getLevenshteinDistance(toracle, tcompare, threshold);
             if (distance != -1 && distance < minDistance) {

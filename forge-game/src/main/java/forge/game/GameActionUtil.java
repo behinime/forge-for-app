@@ -1017,6 +1017,10 @@ public final class GameActionUtil {
             for (Card c : ability.getTappedForConvoke()) {
                 c.setTapped(false);
             }
+            for (Card c : ability.getTappedForOtherCost()) {
+                c.setTapped(false);
+            }
+            ability.getTappedForOtherCost().clear();
         }
 
         if (ability.getApi() == ApiType.Charm) {

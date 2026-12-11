@@ -181,6 +181,11 @@ public class TargetSelection {
             return ability.getTargets().add(validTargets.get(0));
         }
         if (!zones.contains(ZoneType.Stack) || controller.getGui().canPickStackTargets()) {
+            if (previousTargets != null && ability.getTargets().isEmpty() && divisionValues == null) {
+                // a copy that may choose new targets starts with the original ones chosen: OK keeps them
+                for (final Object o : previousTargets) if (ability.getTargets().size() < maxTargets && ((o instanceof forge.game.card.Card && validTargets.contains(o)) || (o instanceof forge.game.player.Player && ability.canTarget((forge.game.player.Player) o)))) ability.getTargets().add((forge.game.GameEntity) o);
+                previousTargets = null;
+            }
             InputSelectTargets inp = new InputSelectTargets(controller, validTargets, ability, mandatory, numTargets, divisionValues, filter, mustTargetFiltered);
             inp.showAndWait();
             choiceResult = !inp.hasCancelled();

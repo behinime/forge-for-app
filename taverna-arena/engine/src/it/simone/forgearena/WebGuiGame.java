@@ -308,6 +308,7 @@ public class WebGuiGame extends AbstractGuiGame {
                     // old one-paragraph modal texts ("Scegli due X; oppure Y"): Forge's shared cache can mix them up between cards
                     if (tr.contains("; oppure") && !c.isFaceDown()) txt = tr.replace("\\n", "\n");
                 }
+                else if (txt.contains("; oppure") && en != null && !en.isEmpty() && !j.has("fdHidden")) txt = en; // no Italian text: Forge's shared cache may hold another card's translation
                 String tt = forge.util.CardTranslation.getTranslatedType(st.getName(), "");
                 if (tt != null && !tt.isEmpty() && !j.has("fdHidden")) j.addProperty("ttype", tt);
             } catch (Throwable ignored) { }
@@ -767,6 +768,12 @@ public class WebGuiGame extends AbstractGuiGame {
                 i++;
                 if (sa != null) match.put(v, sa);
             }
+            if (match.size() < full.size()) {
+                // AlternateAdditionalCost (Lightning Axe): the menu holds per-cast copies with their own ids
+                List<forge.game.spellability.SpellAbility> ext = new ArrayList<>();
+                for (forge.game.spellability.SpellAbility sa : sas) ext.addAll(forge.game.GameActionUtil.getAdditionalCostSpell(sa));
+                if (ext.size() == full.size()) { match.clear(); for (int k = 0; k < full.size(); k++) match.put(full.get(k), ext.get(k)); }
+            }
             // the plain cast cost, to spot spells that are cast another way
             String plain = null; Object plainState = null;
             for (SpellAbilityView v : shown) {
@@ -888,6 +895,14 @@ public class WebGuiGame extends AbstractGuiGame {
     @Override public void flashIncorrectAction() { notice("flash", "", ""); }
     @Override public void message(String message, String title) { notice("message", message, title); }
     @Override public void showErrorDialog(String message, String title) { notice("message", message, title); }
+
+    /** After the player left the game, a game thread that waits on an input ends here instead of looping on released inputs. */
+    @Override public void awaitInput(final java.util.concurrent.CountDownLatch done) throws InterruptedException {
+        if ((muted || conceding) && Thread.currentThread() != concedeThread) throw new Abandoned();
+        while (!done.await(500, TimeUnit.MILLISECONDS)) {
+            if ((muted || conceding) && Thread.currentThread() != concedeThread) throw new Abandoned();
+        }
+    }
 
     /** Concedes the running game, if any, so its thread ends before a new match starts. */
     public void concedeIfRunning() {
