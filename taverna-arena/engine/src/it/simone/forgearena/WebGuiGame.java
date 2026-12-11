@@ -994,10 +994,10 @@ public class WebGuiGame extends AbstractGuiGame {
     /** some Italian oracles have their paragraphs glued ("RapiditàOgniqualvolta…"): split them when that gives the English line count */
     static String unglue(String tr, String en) {
         if (tr == null || tr.isEmpty() || en == null || en.isEmpty()) return tr;
-        String[] t = tr.split("\\\\n"), e = en.trim().split("(?:\\\\n|\\r?\\n)+");
+        String[] t = tr.split("\\r?\\n\\r?\\n|\\\\n"), e = en.trim().split("(?:\\\\n|\\r?\\n)+");
         if (t.length >= e.length) return tr;
         java.util.List<String> parts = new java.util.ArrayList<>();
-        for (String x : t) parts.addAll(java.util.Arrays.asList(x.split("(?<=[a-zà-ù])(?=[A-ZÈÀ])|(?<=[.)])(?=[A-ZÈÀ{])")));
-        return parts.size() == e.length ? String.join("\\n", parts) : tr;
+        for (String x : t) parts.addAll(java.util.Arrays.asList(x.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])")));
+        return parts.size() == e.length && t.length < parts.size() ? String.join("\\n", parts) : tr;
     }
 }

@@ -330,7 +330,7 @@ public class CardTranslation {
         if (splitTranslatedText.length < splitOracleText.length) {
             List<String> parts = new ArrayList<>();
             for (String t : splitTranslatedText) {
-                parts.addAll(Arrays.asList(t.split("(?<=[a-zà-ù])(?=[A-ZÈÀ])|(?<=[.)])(?=[A-ZÈÀ{])")));
+                parts.addAll(Arrays.asList(t.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])")));
             }
             if (parts.size() == splitOracleText.length) {
                 splitTranslatedText = parts.toArray(new String[0]);
@@ -549,30 +549,42 @@ public class CardTranslation {
             }
             if (ok && hits >= 2) return joined.toString();
         }
-        // a description that holds one whole oracle line plus text of its own (targets filled in, a
-        // sub-ability's text): translate that line in place and keep the rest, rather than let the
-        // nearest single line stand for all of it
-        {
-            String part = descText;
-            boolean changed = false;
-            for (int i = 0; i < mapping.size(); i++) {
-                String toracle = mapping.get(i).getLeft();
-                String tr = mapping.get(i).getRight();
-                if (toracle == null || tr == null) continue;
-                String on = toracle.trim().replaceAll("\\.$", "");
-                if (on.length() > 24 && on.length() * 5 < tc.length() * 4 && part.contains(on)) {
-                    part = part.replace(on, tr.trim().replaceAll("\\.$", ""));
-                    changed = true;
-                }
-            }
-            if (changed) return part;
-        }
         for (int i = 0; i < mapping.size() && tc.length() > 12; i++) {
             String toracle = mapping.get(i).getLeft();
             if (toracle != null && (toracle.contains(tc) || (toracle.length() > 12 && toracle.length() * 5 >= tc.length() * 4 && tc.contains(toracle)))) {
                 String translated = mapping.get(i).getRight();
                 return translated == null ? descText : translated;
             }
+        }
+        // a description that holds one whole oracle line plus text of its own (targets filled in, a
+        // sub-ability's text): translate that line in place and keep the rest - unless the whole text is
+        // itself close to one oracle line (that line's translation is then the better answer)
+        {
+            boolean closeLine = false;
+            for (int i = 0; i < mapping.size() && !closeLine; i++) {
+                String toracle = mapping.get(i).getLeft();
+                if (toracle == null) continue;
+                int th = Math.max(4, Math.min(toracle.length(), tcompare.length()) / 6);
+                if (StringUtils.getLevenshteinDistance(toracle.trim(), tc, th) != -1) closeLine = true;
+            }
+            String part = descText;
+            boolean changed = false;
+            for (int i = 0; i < mapping.size() && !closeLine; i++) {
+                String toracle = mapping.get(i).getLeft();
+                String tr = mapping.get(i).getRight();
+                if (toracle == null || tr == null) continue;
+                String on = toracle.trim().replaceAll("\\.$", "");
+                int at = part.indexOf(on);
+                if (on.length() > 24 && on.length() * 5 < tc.length() * 4 && at >= 0) {
+                    // a line quoted inside another ability ("have \"{T}: Add…\"") is not that line
+                    if (at > 0 && part.charAt(at - 1) == '"') continue;
+                    String it = tr.trim().replaceAll("\\s*\\([^()]*\\)", "").replaceAll("\\.$", "");
+                    String after = part.substring(at + on.length()).replaceFirst("^\\.?\\s*\\([^()]*\\)\\.?", ".");
+                    part = part.substring(0, at) + it + after;
+                    changed = true;
+                }
+            }
+            if (changed) return part;
         }
         final boolean tTarget = tc.toLowerCase().contains("target"), tEach = tc.toLowerCase().matches("(?s).*\\b(each|all)\\b.*");
         for (int i = 0; i < mapping.size(); i++) {
