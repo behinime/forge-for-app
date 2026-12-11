@@ -274,3 +274,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #deckColorsClr,.mdot,button.dm{position:relative}
 #deckColorsClr::after,.mdot::after,button.dm::after{content:"";position:absolute;inset:-7px}
 #deckSort button{min-height:38px}
+.toast{max-height:30vh;overflow:hidden}
+.toast.compact{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.mdot::after{inset:-10px}
+#deckColorsClr{min-height:36px;padding:8px 10px}

@@ -165,6 +165,7 @@ public class WebGuiGame extends AbstractGuiGame {
         s.addProperty("prompt", prompt);
         s.addProperty("selMax", getSelectionMax());
         s.addProperty("promptCard", promptCard);
+        try { CardView pcv = promptCard >= 0 ? cardsById.get(promptCard) : null; if (pcv != null && pcv.getCurrentState() != null) { s.addProperty("pcName", pcv.getCurrentState().getName()); s.addProperty("pcTname", pcv.getCurrentState().getTranslatedName()); } } catch (Throwable ignored) { }
         try { if (curPc != null && curPc.getGame().getDayTime() != null) s.addProperty("day", curPc.getGame().isDay() ? "day" : "night"); } catch (Throwable ignored) { }
         JsonObject b = new JsonObject();
         b.addProperty("l1", buttons[0]); b.addProperty("l2", buttons[1]);
@@ -301,6 +302,9 @@ public class WebGuiGame extends AbstractGuiGame {
                 if (tr != null && !tr.isEmpty() && !j.has("fdHidden")) {
                     if (en != null && !en.isEmpty() && txt.contains(en.trim())) txt = txt.replace(en.trim(), tr.replace("\\n", "\n"));
                     else if (txt.isEmpty()) txt = tr.replace("\\n", "\n");
+                    j.addProperty("orac", tr.replace("\\n", "\n"));
+                    // old one-paragraph modal texts ("Scegli due X; oppure Y"): Forge's shared cache can mix them up between cards
+                    if (tr.contains("; oppure") && !c.isFaceDown()) txt = tr.replace("\\n", "\n");
                 }
                 String tt = forge.util.CardTranslation.getTranslatedType(st.getName(), "");
                 if (tt != null && !tt.isEmpty() && !j.has("fdHidden")) j.addProperty("ttype", tt);
@@ -507,7 +511,7 @@ public class WebGuiGame extends AbstractGuiGame {
             if (!(gc instanceof forge.player.PlayerControllerHuman pch)) return false;
             forge.game.spellability.SpellAbility sa = pch.getGame().getStack().getResolvingAbility();
             for (; sa != null; sa = sa.getSubAbility()) {
-                if (sa.getApi() == forge.game.ability.ApiType.Dig && (!sa.hasParam("DestinationZone2") || "Library".equals(sa.getParam("DestinationZone2"))) && !"0".equals(sa.getParam("LibraryPosition2"))) return true;
+                if (sa.getApi() == forge.game.ability.ApiType.Dig && !"Library".equals(sa.getParam("DestinationZone")) && !"All".equals(sa.getParam("ChangeNum")) && (!sa.hasParam("DestinationZone2") || "Library".equals(sa.getParam("DestinationZone2"))) && !"0".equals(sa.getParam("LibraryPosition2"))) return true;
             }
         } catch (Throwable ignored) { }
         return false;
@@ -571,7 +575,8 @@ public class WebGuiGame extends AbstractGuiGame {
     @Override public <T> OrderResult<T> order(String title, String top, int remMin, int remMax, List<T> source, List<T> dest, CardView ref, boolean sideboarding, boolean remember) {
         JsonObject o = new JsonObject();
         o.addProperty("top", top == null ? "" : top);
-        if (digToBottom()) o.addProperty("bottom", true);
+        String tl = title == null ? "" : title.toLowerCase();
+        if ((tl.contains("grimorio") || tl.contains("library")) && !tl.contains("cima") && !tl.contains("top") && digToBottom()) o.addProperty("bottom", true);
         List<T> all = new ArrayList<>(source);
         if (all.isEmpty() && dest != null && !dest.isEmpty()) { all = new ArrayList<>(dest); dest = null; }
         if (all.size() > 1 && remMin <= 0 && remMax <= 0) {
@@ -865,7 +870,7 @@ public class WebGuiGame extends AbstractGuiGame {
     }
 
     @Override public boolean isUiSetToSkipPhase(PlayerView playerTurn, PhaseType phase) {
-        boolean mine = me != null && playerTurn != null && playerTurn.getId() == me.getId();
+        boolean mine = me != null && playerTurn != null && (playerTurn.getId() == me.getId() || isLocalPlayer(playerTurn));
         return !(mine ? stopsMine : stopsOpp).contains(phase.name());
     }
 
