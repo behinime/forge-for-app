@@ -234,3 +234,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .bd.at{background:#4a3f25;color:#f3dfa6;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pile{border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px;margin-bottom:10px;cursor:pointer}
 .pile .ocards{pointer-events:none}
+.pbtns{grid-template-columns:auto 1fr 1fr}
+#b3{min-width:46px;font-size:20px}
+#b3.hide{display:none}
+.pbtns:has(#b3.hide){grid-template-columns:1fr 1fr}
+.cd.phased{opacity:.38;filter:grayscale(.6)}
+.cd .pt.loy{right:auto;left:2px;background:#2b2440;color:#e9dcff}
+.phases{cursor:pointer}

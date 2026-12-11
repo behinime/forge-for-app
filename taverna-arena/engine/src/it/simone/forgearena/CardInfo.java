@@ -25,8 +25,9 @@ public final class CardInfo {
             String asked = e.getAsString();
             JsonObject j = new JsonObject();
             List<PaperCard> all = null;
-            all = SimRunner.exactPrints(asked);
-            if (all.isEmpty() && asked.contains(" // ")) all = SimRunner.exactPrints(asked.split(" // ")[0]);
+            String look = asked.replace('\u2019', '\'').replace('\u2018', '\'').replace('\u201c', '"').replace('\u201d', '"').replace("\u00c6", "Ae").replace("\u00e6", "ae").trim();
+            all = SimRunner.exactPrints(look);
+            if (all.isEmpty() && look.contains(" // ")) all = SimRunner.exactPrints(look.split(" // ")[0]);
             if (all == null || all.isEmpty()) {
                 j.addProperty("ok", false);
                 out.add(asked, j);
@@ -43,6 +44,8 @@ public final class CardInfo {
             j.addProperty("land", r.getType().isLand());
             j.addProperty("creature", r.getType().isCreature());
             j.addProperty("commander", r.canBeCommander());
+            String ot = r.getOracleText() == null ? "" : r.getOracleText();
+            j.addProperty("anyN", ot.contains("A deck can have any number") ? 99 : ot.contains("A deck can have up to seven") ? 7 : ot.contains("A deck can have up to nine") ? 9 : 1);
             j.addProperty("ci", r.getColorIdentity().toString());
             JsonArray prints = new JsonArray();
             List<PaperCard> sorted = new ArrayList<>(all);

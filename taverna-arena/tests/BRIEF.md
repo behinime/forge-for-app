@@ -53,7 +53,23 @@ are blocked in this cloud: placeholders are normal, ignore those network errors.
 Collect page errors with p.on('pageerror') and console errors; check agents/<you>/dev.log for Java
 exceptions (ignore MissingResourceException about missing translations).
 
-Note: commanders in the state text need "|IsCommander" (e.g. humancommand=Krenko, Tin Street Kingpin|IsCommander). Already known bugs (do not re-report, but note if you hit them): library searches/cards never shown (UI_SELECT_FROM_CARD_DISPLAYS), opponent revealed hand not shown, ability/mode choice sheets show identical cards without labels, no priority after blockers (stops), English/garbled prompts and apostrophes, divided damage allows 0, combat damage assignment unchecked, cannot attack planeswalkers or pick other attackers when blocking, Phyrexian life payment by tapping own bar, back+Resta freezes a question.
+Note: commanders in the state text need "|IsCommander" (e.g. humancommand=Krenko, Tin Street Kingpin|IsCommander).
+
+This is ROUND 2 (app v0.7). Round 1 found ~45 bugs; these were FIXED in v0.4-v0.7, so if you hit any
+of them again report it as a REGRESSION (high value): graveyard/exile casting (Emry), improvise/convoke
+taps (Ironheart), London mulligan bottom choice, library searches and revealed hands now shown as
+choice sheets, scry/look-at-top choices, ability/mode sheets with labels, priority after blockers and
+in combat, attacking planeswalkers, picking other attackers when blocking, divided damage (>=1 each),
+combat damage assignment order/lethal, Phyrexian life payment by tapping own bar, back+"Resta",
+zoom closing, long stack layout, colorless mana in pool, Fact or Fiction piles, name-a-card search box,
+multi-target choices in the graveyard sheet (stays open, chosen cards glow, OK button), targeting a
+spell on the stack (counterspells), auto mana ability choice when paying, back faces of transformed
+cards, face-down cards, attachment badges (📎) and token badges, Italian apostrophes and many
+English prompts, Archidekt/Moxfield import (categories [..], ^tags^, *F*).
+Known and NOT fixed yet (don't re-report): untapped lands that can't produce the needed color still
+glow green while paying; back-face names stay English.
+Working regression scripts you can copy: /home/user/arena/tests/p1.js, p1ui.js, p2.js, p3.js
+(they show how to start a game, load a state and drive taps).
 
 Setting up a board: start a game, keep the hand, wait for your priority, then POST {fn:'state'} with
 a GameState text and press #b1 once (start the state at ActivePhase=upkeep so Forge recomputes the
@@ -94,7 +110,7 @@ one page at a time; no Maven builds; don't start the server twice. Use at most ~
 Work only in /home/user/arena/agents/<you>/ (scripts, screenshots, logs).
 
 ## Report
-Return the report as your final message (do not try to write a report file; the tool refuses it):
+Return the report as your final message (max ~1500 words) (do not try to write a report file; the tool refuses it):
 for each bug: title, severity (blocker / major / minor), exact repro (state text + steps or
 deck + steps), expected vs actual, suspected cause with file and function, and a fix idea.
 Also list what you tested that WORKED (so we know the coverage), and how many games/scenarios

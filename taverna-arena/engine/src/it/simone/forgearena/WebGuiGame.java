@@ -56,9 +56,10 @@ public class WebGuiGame extends AbstractGuiGame {
     private volatile String prompt = "";
     private volatile int promptCard = -1;
     private volatile String[] buttons = {"", "", "0", "0"};
+    private volatile boolean undoAvail = false;
     /** Phases where the engine should stop and give the human priority with an empty stack. */
-    private final Set<String> stopsMine = new HashSet<>(Arrays.asList("MAIN1", "COMBAT_DECLARE_BLOCKERS", "MAIN2"));
-    private final Set<String> stopsOpp = new HashSet<>(Arrays.asList("COMBAT_DECLARE_ATTACKERS", "COMBAT_DECLARE_BLOCKERS", "END_OF_TURN"));
+    private final Set<String> stopsMine = new HashSet<>(Arrays.asList("MAIN1", "COMBAT_DECLARE_BLOCKERS", "COMBAT_FIRST_STRIKE_DAMAGE", "MAIN2"));
+    private final Set<String> stopsOpp = new HashSet<>(Arrays.asList("COMBAT_BEGIN", "COMBAT_DECLARE_ATTACKERS", "COMBAT_DECLARE_BLOCKERS", "COMBAT_FIRST_STRIKE_DAMAGE", "END_OF_TURN"));
     private volatile boolean over = false;
 
     public WebGuiGame(Transport out) { this.out = out; }
@@ -148,9 +149,11 @@ public class WebGuiGame extends AbstractGuiGame {
         s.addProperty("prompt", prompt);
         s.addProperty("selMax", getSelectionMax());
         s.addProperty("promptCard", promptCard);
+        try { if (curPc != null && curPc.getGame().getDayTime() != null) s.addProperty("day", curPc.getGame().getDayTime() ? "day" : "night"); } catch (Throwable ignored) { }
         JsonObject b = new JsonObject();
         b.addProperty("l1", buttons[0]); b.addProperty("l2", buttons[1]);
         b.addProperty("e1", "1".equals(buttons[2])); b.addProperty("e2", "1".equals(buttons[3]));
+        b.addProperty("undo", undoAvail);
         s.add("buttons", b);
         CombatView combat = g.getCombat();
         JsonArray ps = new JsonArray();
@@ -252,21 +255,28 @@ public class WebGuiGame extends AbstractGuiGame {
         boolean faceDownSeen = false;
         if (see) {
             CardView.CardStateView st = c.getCurrentState();
-            if (c.isFaceDown() && c.getAlternateState() != null && mayView(c)) { st = c.getAlternateState(); faceDownSeen = true; }
+            boolean mineCtl = me != null && c.getController() != null && c.getController().getId() == me.getId();
+            boolean onBf = c.getZone() == ZoneType.Battlefield;
+            CardView.CardStateView fdState = null;
+            if (c.isFaceDown() && c.getAlternateState() != null && mayView(c) && (mineCtl || !onBf)) { fdState = st; st = c.getAlternateState(); faceDownSeen = true; }
+            else if (c.isFaceDown()) { j.addProperty("facedown", true); j.addProperty("fdHidden", true); }
+            CardView.CardStateView ss = fdState != null ? fdState : st;
             j.addProperty("name", st.getName());
-            j.addProperty("tname", st.getTranslatedName());
+            j.addProperty("tname", j.has("fdHidden") ? "Carta coperta" : st.getTranslatedName());
             j.addProperty("set", st.getSetCode());
             j.addProperty("cost", st.getManaCost() == null || st.getManaCost().isNoCost() ? "" : st.getManaCost().toString());
-            j.addProperty("type", st.getType() == null ? "" : st.getType().toString());
-            j.addProperty("text", c.getText());
-            if (st.isCreature()) { j.addProperty("pow", st.getPower()); j.addProperty("tou", st.getToughness()); }
-            if (st.isPlaneswalker()) j.addProperty("loy", st.getLoyalty());
-            j.addProperty("land", st.isLand());
-            j.addProperty("creature", st.isCreature());
-            j.addProperty("artifact", st.isArtifact());
-            j.addProperty("enchant", st.isEnchantment());
-            j.addProperty("pw", st.isPlaneswalker());
-            j.addProperty("color", st.getColors() == null ? "" : st.getColors().toString());
+            j.addProperty("type", ss.getType() == null ? "" : ss.getType().toString());
+            String txt = String.valueOf(c.getText()).replaceAll("(?s)\\s*Non ability features:.*$", "").trim();
+            if (txt.isEmpty() && st.getOracleText() != null && !j.has("fdHidden")) txt = st.getOracleText();
+            j.addProperty("text", txt);
+            if (ss.isCreature()) { j.addProperty("pow", ss.getPower()); j.addProperty("tou", ss.getToughness()); }
+            if (ss.isPlaneswalker()) j.addProperty("loy", ss.getLoyalty());
+            j.addProperty("land", ss.isLand());
+            j.addProperty("creature", ss.isCreature());
+            j.addProperty("artifact", ss.isArtifact());
+            j.addProperty("enchant", ss.isEnchantment());
+            j.addProperty("pw", ss.isPlaneswalker());
+            j.addProperty("color", ss.getColors() == null ? "" : ss.getColors().toString());
             if (c.isDoubleFacedCard()) j.addProperty("dfc", true);
             if (faceDownSeen) j.addProperty("facedown", true);
             try {
@@ -286,6 +296,7 @@ public class WebGuiGame extends AbstractGuiGame {
             } catch (Throwable ignored) { }
         }
         j.addProperty("tapped", c.isTapped());
+        if (c.isPhasedOut()) j.addProperty("phased", true);
         j.addProperty("sick", c.isSick());
         j.addProperty("token", c.isToken());
         j.addProperty("cmdr", c.isCommander());
@@ -373,6 +384,11 @@ public class WebGuiGame extends AbstractGuiGame {
                 case "cancel": gc.selectButtonCancel(); break;
                 case "mana": gc.useMana((byte) a.get("color").getAsInt()); break;
                 case "undo": gc.undoLastAction(); break;
+                case "endturn": {
+                    if (curPc != null) curPc.autoPassUntilEndOfTurn();
+                    gc.selectButtonOk();
+                    break;
+                }
                 case "concede": gc.concede(); releasePending(); break;
                 case "alpha": gc.alphaStrike(); break;
                 case "stops": {
@@ -455,6 +471,7 @@ public class WebGuiGame extends AbstractGuiGame {
         JsonObject o = new JsonObject();
         o.addProperty("top", top == null ? "" : top);
         List<T> all = new ArrayList<>(source);
+        if (all.isEmpty() && dest != null && !dest.isEmpty()) { all = new ArrayList<>(dest); dest = null; }
         if (all.size() > 1 && remMin <= 0 && remMax <= 0) {
             Set<String> labels = new HashSet<>();
             for (T it : all) labels.add(String.valueOf(it).replaceAll("\\s*\\[.*$", "").replaceAll("\\(\\d+\\)", "").trim());
@@ -521,6 +538,8 @@ public class WebGuiGame extends AbstractGuiGame {
         // default: lethal damage to each blocker in order, the rest to the last blocker or to the player (trample)
         Map<CardView, Integer> def = new LinkedHashMap<>();
         int left = damage;
+        boolean trample = attacker.getCurrentState().hasTrample();
+        if (!trample && !blockers.isEmpty()) defender = null;
         for (int i = 0; i < blockers.size(); i++) {
             CardView b = blockers.get(i);
             int lethal = attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, b.getLethalDamage());
@@ -542,15 +561,23 @@ public class WebGuiGame extends AbstractGuiGame {
             arr.add(j);
         }
         o.add("targets", arr);
-        o.addProperty("ordered", true);
-        JsonElement ans = ask("distribute", "Assegna i danni da combattimento", o);
+        o.addProperty("ordered", !overrideOrder);
+        o.addProperty("trample", trample && defender != null);
+        JsonElement ans = ask("distribute", "Danni di " + attacker.getCurrentState().getTranslatedName(), o);
         List<Integer> v = ints(ans);
         if (v.size() != targets.size()) return def;
         int sum = 0; for (int x : v) sum += x;
         if (sum != damage) return def;
-        // rule 510.1c: a later target gets damage only if every earlier blocker got lethal damage
+        // rule 510.1c: a later target gets damage only if every earlier blocker got lethal damage (legacy ordering);
+        // with modern rules only trample damage to the player needs lethal damage on every blocker
         for (int i = 0; i < targets.size(); i++) {
             if (targets.get(i) == null) continue;
+            if (overrideOrder) {
+                int lethal = attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, ((CardView) targets.get(i)).getLethalDamage());
+                int toPlayer = 0; for (int k = 0; k < targets.size(); k++) if (targets.get(k) == null) toPlayer += v.get(k);
+                if (toPlayer > 0 && v.get(i) < lethal) return def;
+                continue;
+            }
             int lethal = attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, ((CardView) targets.get(i)).getLethalDamage());
             int later = 0; for (int k = i + 1; k < targets.size(); k++) later += v.get(k);
             if (later > 0 && v.get(i) < lethal) return def;
@@ -585,9 +612,43 @@ public class WebGuiGame extends AbstractGuiGame {
 
     @Override public SpellAbilityView getAbilityToPlay(CardView hostCard, List<SpellAbilityView> abilities, ITriggerEvent ev) {
         if (abilities.isEmpty()) return null;
-        if (abilities.size() == 1 && !abilities.get(0).promptIfOnlyPossibleAbility()) return abilities.get(0);
-        List<SpellAbilityView> r = pick("choose", "Cosa vuoi fare con " + (hostCard == null ? "questa carta" : hostCard.getCurrentState().getTranslatedName()) + "?", 0, 1, abilities, SpellAbilityView::getDescription, null);
+        List<SpellAbilityView> all = abilities;
+        if (ev != null) {
+            all = new ArrayList<>();
+            for (SpellAbilityView v : abilities) if (v.canPlay()) all.add(v);
+            if (all.isEmpty()) { flashIncorrectAction(); return null; }
+        }
+        if (all.size() == 1 && !all.get(0).promptIfOnlyPossibleAbility()) return all.get(0);
+        final Map<SpellAbilityView, String> labels = abilityLabels(hostCard, abilities, all);
+        List<SpellAbilityView> r = pick("choose", "Cosa vuoi fare con " + (hostCard == null ? "questa carta" : hostCard.getCurrentState().getTranslatedName()) + "?", 0, 1, all, v -> labels.getOrDefault(v, v.getDescription()), null);
         return r == null || r.isEmpty() ? null : r.get(0);
+    }
+
+    /** Labels for the ability menu: identical descriptions (e.g. Force of Will's alternative cost) get their cost added. */
+    private Map<SpellAbilityView, String> abilityLabels(CardView host, List<SpellAbilityView> full, List<SpellAbilityView> shown) {
+        Map<SpellAbilityView, String> out = new HashMap<>();
+        Map<String, Integer> count = new HashMap<>();
+        for (SpellAbilityView v : shown) count.merge(String.valueOf(v.getDescription()).trim(), 1, Integer::sum);
+        boolean dup = false; for (int n : count.values()) if (n > 1) dup = true;
+        if (!dup || curPc == null || host == null) return out;
+        try {
+            forge.game.card.Card real = curPc.getCard(host);
+            if (real == null) return out;
+            List<forge.game.spellability.SpellAbility> sas = real.getAllPossibleAbilities(curPc.getPlayer(), false);
+            Map<Integer, forge.game.spellability.SpellAbility> byId = new HashMap<>();
+            for (forge.game.spellability.SpellAbility sa : sas) byId.put(sa.getId(), sa);
+            int i = 0;
+            for (SpellAbilityView v : full) {
+                forge.game.spellability.SpellAbility sa = byId.get(v.getId());
+                if (sa == null && sas.size() == full.size()) sa = sas.get(i);
+                i++;
+                if (sa == null || count.getOrDefault(String.valueOf(v.getDescription()).trim(), 0) < 2) continue;
+                String cost = sa.getPayCosts() == null ? "" : sa.getPayCosts().toSimpleString();
+                boolean alt = sa.getAlternativeCost() != null;
+                out.put(v, v.getDescription().trim() + " · Costo: " + cost);
+            }
+        } catch (Throwable ignored) { }
+        return out;
     }
 
     @Override public String showInputDialog(String message, String title, FSkinProp icon, String initial, List<String> options, boolean numeric) {
@@ -596,8 +657,15 @@ public class WebGuiGame extends AbstractGuiGame {
         o.addProperty("initial", initial == null ? "" : initial);
         o.addProperty("numeric", numeric);
         if (options != null) { JsonArray a = new JsonArray(); for (String s : options) a.add(s); o.add("choices", a); }
-        JsonElement e = ask("input", title, o);
-        return e == null || e.isJsonNull() ? null : e.getAsString();
+        for (int tries = 0; ; tries++) {
+            JsonElement e = ask("input", title, o);
+            if (e == null || e.isJsonNull()) return null;
+            String v = e.getAsString().trim();
+            if (!numeric || options != null) return v;
+            try { int n = Integer.parseInt(v); if (n >= 0 && n <= 1000000) return String.valueOf(n); } catch (NumberFormatException ignored) { }
+            if (tries >= 4) return null;
+            o.addProperty("message", "Scrivi un numero intero da 0 a 1000000.");
+        }
     }
 
     @Override public boolean confirm(CardView c, String question, boolean defaultYes, List<String> options) {
@@ -689,8 +757,18 @@ public class WebGuiGame extends AbstractGuiGame {
     }
 
     @Override public void updateButtons(PlayerView owner, String l1, String l2, boolean e1, boolean e2, boolean focus1) {
+        undoAvail = false;
         buttons = new String[]{l1 == null ? "" : l1, l2 == null ? "" : l2, e1 ? "1" : "0", e2 ? "1" : "0"};
         markDirty();
+    }
+
+    @Override public void updateButtons(PlayerView owner, String l1, String l2, boolean e1, boolean e2, boolean focus1, boolean undoAvailable) {
+        // Forge puts Undo on the cancel button when an undo is possible: keep "end turn" on it and send undo separately
+        if (undoAvailable) {
+            undoAvail = true;
+            buttons = new String[]{l1 == null ? "" : l1, "Concludi il turno", e1 ? "1" : "0", "1"};
+            markDirty();
+        } else updateButtons(owner, l1, l2, e1, e2, focus1);
     }
 
     @Override protected void updateCurrentPlayer(PlayerView player) { markDirty(); }
