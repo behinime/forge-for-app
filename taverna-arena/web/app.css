@@ -260,10 +260,17 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .zoom{overflow:auto}
 .zoom .big .pt{font-size:22px}
 .zoom .big .fake .nm{white-space:normal}
+@media (max-height:650px){.stack{max-height:min(30vh,84px)}}
 @media (max-height:560px){.hand{height:64px}.stack{max-height:56px}.pmsg{max-height:34px;overflow:auto}.zoom .big{width:min(78vw,340px,calc((100vh - 200px)*63/88))!important}}
 .toast{transform:translateY(-150%)}
 .toast.on{transform:none}
 
 .pbar .mana button{position:relative;min-height:26px}
 .pbar .mana button::after{content:'';position:absolute;inset:-6px}
-@media (max-height:650px){.stack{max-height:min(30vh,84px)}}
+
+/* v1.2: toast never covers a sheet title */
+.sheet{max-height:min(88%,calc(100% - 84px - var(--safe-t)))}
+.toast.compact{font-size:12px;padding:6px 10px;max-height:62px;overflow:hidden}
+#deckColorsClr,.mdot,button.dm{position:relative}
+#deckColorsClr::after,.mdot::after,button.dm::after{content:"";position:absolute;inset:-7px}
+#deckSort button{min-height:38px}

@@ -157,6 +157,9 @@ public class WebGuiGame extends AbstractGuiGame {
         s.addProperty("phase", g.getPhase() == null ? "" : g.getPhase().name());
         s.addProperty("active", g.getPlayerTurn() == null ? -1 : g.getPlayerTurn().getId());
         s.addProperty("me", me == null ? -1 : me.getId());
+        PlayerView curP = getCurrentPlayer();
+        if (curP != null && !isLocalPlayer(curP)) curP = null;
+        s.addProperty("ctl", curP == null ? -1 : curP.getId());
         s.addProperty("over", g.isGameOver());
         if (g.isGameOver()) s.addProperty("winner", String.valueOf(g.getWinningPlayerName()));
         s.addProperty("prompt", prompt);
@@ -225,7 +228,7 @@ public class WebGuiGame extends AbstractGuiGame {
                 for (CardView c : opp.getCommanders()) { int d = p.getCommanderDamage(c); if (d > 0) cd.addProperty(c.getName(), d); }
             }
             j.add("cmdDamage", cd);
-            if (me != null && p.getId() == me.getId()) j.add("hand", cards(p.getHand(), combat, true));
+            if ((me != null && p.getId() == me.getId()) || (curP != null && me != null && curP.getId() != me.getId() && p.getId() == curP.getId())) j.add("hand", cards(p.getHand(), combat, true));
             else { JsonArray h = new JsonArray(); if (p.getHand() != null) for (CardView c : p.getHand()) { boolean v = false; try { v = mayView(c); } catch (Throwable ignored) { } h.add(card(c, combat, v)); } j.add("hand", h); }
             j.add("battlefield", cards(p.getBattlefield(), combat, true));
             j.add("graveyard", cards(p.getGraveyard(), combat, true));
@@ -483,12 +486,53 @@ public class WebGuiGame extends AbstractGuiGame {
         }
         String lab = label != null ? label : String.valueOf(item);
         try {
-            if (item instanceof forge.game.spellability.SpellAbility msa && msa.hasParam("ModeCost") && !lab.trim().startsWith("+")) {
+            forge.game.spellability.SpellAbility msa = item instanceof forge.game.spellability.SpellAbility x0 ? x0 : item instanceof SpellAbilityView sv ? findSa(sv) : null;
+            if (msa instanceof forge.game.spellability.AbilitySub && msa.getParent() != null) {
+                int mi = msa.getParent().getAdditionalAbilityList("Choices").indexOf(msa);
+                if (mi < 0 && msa.getRootAbility() != null) mi = msa.getRootAbility().getAdditionalAbilityList("Choices").indexOf(msa);
+                if (mi >= 0) j.addProperty("modeIdx", mi);
+            }
+            if (msa != null && msa.hasParam("ModeCost") && !lab.trim().startsWith("+")) {
                 lab = "+ " + new forge.game.cost.Cost(msa.getParam("ModeCost"), false).toSimpleString() + " — " + lab;
             }
         } catch (Throwable ignored) { }
         j.addProperty("label", lab);
         return j;
+    }
+
+    /** true while a Dig-like effect that puts the rest on the BOTTOM of the library is resolving */
+    private boolean digToBottom() {
+        try {
+            IGameController gc = getGameController();
+            if (!(gc instanceof forge.player.PlayerControllerHuman pch)) return false;
+            forge.game.spellability.SpellAbility sa = pch.getGame().getStack().getResolvingAbility();
+            for (; sa != null; sa = sa.getSubAbility()) {
+                if (sa.getApi() == forge.game.ability.ApiType.Dig && (!sa.hasParam("DestinationZone2") || "Library".equals(sa.getParam("DestinationZone2"))) && !"0".equals(sa.getParam("LibraryPosition2"))) return true;
+            }
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    /** finds the SpellAbility (also modes / sub-abilities) behind a view, by id, on its host card or the stack */
+    private forge.game.spellability.SpellAbility findSa(SpellAbilityView v) {
+        try {
+            IGameController gc = getGameController();
+            if (!(gc instanceof forge.player.PlayerControllerHuman pch) || v.getHostCard() == null) return null;
+            forge.game.Game g = pch.getGame();
+            forge.game.card.Card host = g.findById(v.getHostCard().getId());
+            List<forge.game.spellability.SpellAbility> todo = new ArrayList<>();
+            if (host != null) for (forge.game.spellability.SpellAbility sa : host.getAllSpellAbilities()) todo.add(sa);
+            for (forge.game.spellability.SpellAbilityStackInstance si : g.getStack()) todo.add(si.getSpellAbility());
+            java.util.Set<forge.game.spellability.SpellAbility> seen = new java.util.HashSet<>();
+            while (!todo.isEmpty()) {
+                forge.game.spellability.SpellAbility sa = todo.remove(todo.size() - 1);
+                if (sa == null || !seen.add(sa)) continue;
+                if (sa.getId() == v.getId()) return sa;
+                if (sa.getSubAbility() != null) todo.add(sa.getSubAbility());
+                for (List<forge.game.spellability.AbilitySub> l : sa.getAdditionalAbilityLists().values()) todo.addAll(l);
+            }
+        } catch (Throwable ignored) { }
+        return null;
     }
 
     private static List<Integer> ints(JsonElement e) {
@@ -527,6 +571,7 @@ public class WebGuiGame extends AbstractGuiGame {
     @Override public <T> OrderResult<T> order(String title, String top, int remMin, int remMax, List<T> source, List<T> dest, CardView ref, boolean sideboarding, boolean remember) {
         JsonObject o = new JsonObject();
         o.addProperty("top", top == null ? "" : top);
+        if (digToBottom()) o.addProperty("bottom", true);
         List<T> all = new ArrayList<>(source);
         if (all.isEmpty() && dest != null && !dest.isEmpty()) { all = new ArrayList<>(dest); dest = null; }
         if (all.size() > 1 && remMin <= 0 && remMax <= 0) {
@@ -689,7 +734,7 @@ public class WebGuiGame extends AbstractGuiGame {
     /** Labels for the ability menu: identical descriptions (e.g. Force of Will's alternative cost) get their cost added. */
     private static final Map<String, String> ALT_IT = new HashMap<>();
     static {
-        String[][] m = {{"Evoke", "Evocare"}, {"Dash", "Accelerare"}, {"Flashback", "Flashback"}, {"Foretold", "Predire"}, {"Plotted", "Complottare"}, {"Overload", "Sovraccarico"},
+        String[][] m = {{"WebSlinging", "Lancio di ragnatela"}, {"Mayhem", "Caos"}, {"Sneak", "Furtività"}, {"Freerunning", "Corsa libera"}, {"Warp", "Distorsione"}, {"Impending", "Imminente"}, {"Prototype", "Prototipo"}, {"Evoke", "Evocare"}, {"Dash", "Accelerare"}, {"Flashback", "Flashback"}, {"Foretold", "Predire"}, {"Plotted", "Complottare"}, {"Overload", "Sovraccarico"},
             {"Madness", "Follia"}, {"Escape", "Fuga"}, {"Bestow", "Conferire"}, {"Blitz", "Blitz"}, {"Emerge", "Emergere"}, {"Prowl", "Aggirarsi"}, {"Spectacle", "Spettacolo"},
             {"Surge", "Impeto"}, {"Awaken", "Risvegliare"}, {"Disturb", "Disturbare"}, {"Mutate", "Mutare"}, {"Impending", "Imminente"}, {"Warp", "Distorsione"}, {"Harmonize", "Armonizzare"}};
         for (String[] x : m) ALT_IT.put(x[0], x[1]);
