@@ -263,3 +263,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 @media (max-height:560px){.hand{height:64px}.stack{max-height:56px}.pmsg{max-height:34px;overflow:auto}.zoom .big{width:min(78vw,340px,calc((100vh - 200px)*63/88))!important}}
 .toast{transform:translateY(-150%)}
 .toast.on{transform:none}
+
+.pbar .mana button{position:relative;min-height:26px}
+.pbar .mana button::after{content:'';position:absolute;inset:-6px}
+@media (max-height:650px){.stack{max-height:min(30vh,84px)}}

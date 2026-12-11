@@ -171,6 +171,10 @@ public class WebGuiGame extends AbstractGuiGame {
             if (curInput instanceof forge.gamemodes.match.input.InputPayMana ipm) {
                 if (EFFECT_F == null) { EFFECT_F = forge.gamemodes.match.input.InputPayMana.class.getDeclaredField("effect"); EFFECT_F.setAccessible(true); }
                 if (EFFECT_F.getBoolean(ipm)) b.addProperty("optPay", true);
+                java.lang.reflect.Field spf = forge.gamemodes.match.input.InputPayMana.class.getDeclaredField("saPaidFor"); spf.setAccessible(true);
+                Object spa = spf.get(ipm);
+                // Forge's automatic payment drops the creature chosen for emerge/offering: pay by tapping lands instead
+                if (spa instanceof forge.game.spellability.SpellAbility sp && (sp.isEmerge() || sp.isOffering())) { b.addProperty("e1", false); b.addProperty("noAuto", true); }
             }
         } catch (Throwable ignored) { }
         s.add("buttons", b);
@@ -208,7 +212,7 @@ public class WebGuiGame extends AbstractGuiGame {
                 if (lc != null) {
                     int i = 0;
                     for (CardView c : lc) {
-                        boolean show = isActionable(c) || isSelectable(c) || (i == 0 && mayView(c) && me != null && p.getId() == me.getId());
+                        boolean show = isActionable(c) || isSelectable(c) || (i == 0 && mayView(c));
                         if (show) lib.add(card(c, null, true));
                         if (++i > 200) break;
                     }
@@ -387,7 +391,7 @@ public class WebGuiGame extends AbstractGuiGame {
                 if (f != null) f.complete(a.get("v"));
                 return;
             }
-            input.execute(() -> doAction(a, kind));
+            try { input.execute(() -> doAction(a, kind)); } catch (java.util.concurrent.RejectedExecutionException rex) { /* game already over */ }
         } catch (Throwable t) { sendError(t); }
     }
 
@@ -423,7 +427,7 @@ public class WebGuiGame extends AbstractGuiGame {
                 }
                 case "concede": concedeThread = Thread.currentThread(); conceding = true; releasePending(); gc.concede(); releasePending();
                     // the game thread may unwind without reaching finishGame (e.g. abandoned mid-search): report the loss anyway
-                    try { pusher.schedule(() -> { if (!over) { over = true; JsonObject go = new JsonObject(); go.addProperty("t", "gameover"); go.addProperty("winner", "IA"); GameView gv = getGameView(); go.addProperty("turn", gv == null ? 0 : gv.getTurn()); go.addProperty("draw", false); send(go); } }, 1500, TimeUnit.MILLISECONDS); } catch (Throwable ignored) { }
+                    try { pusher.schedule(() -> { if (!over && !muted) { over = true; JsonObject go = new JsonObject(); go.addProperty("t", "gameover"); go.addProperty("winner", "IA"); GameView gv = getGameView(); go.addProperty("turn", gv == null ? 0 : gv.getTurn()); go.addProperty("draw", false); send(go); } }, 1500, TimeUnit.MILLISECONDS); } catch (Throwable ignored) { }
                     shutdownLater(); break;
                 case "alpha": gc.alphaStrike(); break;
                 case "stops": {
@@ -477,7 +481,13 @@ public class WebGuiGame extends AbstractGuiGame {
                 } catch (Throwable ignored) { }
             }
         }
-        j.addProperty("label", label != null ? label : String.valueOf(item));
+        String lab = label != null ? label : String.valueOf(item);
+        try {
+            if (item instanceof forge.game.spellability.SpellAbility msa && msa.hasParam("ModeCost") && !lab.trim().startsWith("+")) {
+                lab = "+ " + new forge.game.cost.Cost(msa.getParam("ModeCost"), false).toSimpleString() + " — " + lab;
+            }
+        } catch (Throwable ignored) { }
+        j.addProperty("label", lab);
         return j;
     }
 
@@ -587,12 +597,13 @@ public class WebGuiGame extends AbstractGuiGame {
         int left = damage;
         boolean trample = attacker.getCurrentState().hasTrample();
         String ot = String.valueOf(attacker.getCurrentState().getOracleText()) + " " + String.valueOf(attacker.getText());
-        boolean asUnblocked = ot.contains("as though it weren't blocked") || ot.contains("divided as you choose among");
+        boolean asUnblocked = ot.contains("divided as you choose among") && divideYes;
+        divideYes = false;
         if (!trample && !asUnblocked && !blockers.isEmpty()) defender = null;
         if (asUnblocked) trample = false;
         for (int i = 0; i < blockers.size(); i++) {
             CardView b = blockers.get(i);
-            int lethal = attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, b.getLethalDamage());
+            int lethal = lethalFor(attacker, b);
             int give = (i == blockers.size() - 1 && defender == null) ? left : Math.min(left, lethal);
             def.put(b, give); left -= give;
         }
@@ -607,7 +618,7 @@ public class WebGuiGame extends AbstractGuiGame {
             JsonObject j = t == null ? option(defender, defender == null ? "" : defender.toString()) : option(t, null);
             if (t == null) { j.addProperty("label", defender instanceof PlayerView ? ((PlayerView) defender).getName() : String.valueOf(defender)); j.addProperty("defender", true); }
             j.addProperty("value", def.get(t));
-            if (t != null) j.addProperty("lethal", attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, ((CardView) t).getLethalDamage()));
+            if (t != null) j.addProperty("lethal", lethalFor(attacker, (CardView) t));
             arr.add(j);
         }
         o.add("targets", arr);
@@ -624,12 +635,12 @@ public class WebGuiGame extends AbstractGuiGame {
             if (targets.get(i) == null) continue;
             if (asUnblocked) continue;
             if (overrideOrder) {
-                int lethal = attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, ((CardView) targets.get(i)).getLethalDamage());
+                int lethal = lethalFor(attacker, (CardView) targets.get(i));
                 int toPlayer = 0; for (int k = 0; k < targets.size(); k++) if (targets.get(k) == null) toPlayer += v.get(k);
                 if (toPlayer > 0 && v.get(i) < lethal) return def;
                 continue;
             }
-            int lethal = attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, ((CardView) targets.get(i)).getLethalDamage());
+            int lethal = lethalFor(attacker, (CardView) targets.get(i));
             int later = 0; for (int k = i + 1; k < targets.size(); k++) later += v.get(k);
             if (later > 0 && v.get(i) < lethal) return def;
         }
@@ -773,7 +784,19 @@ public class WebGuiGame extends AbstractGuiGame {
         o.add("choices", a);
         o.addProperty("def", defaultYes ? 0 : 1);
         JsonElement e = ask("buttons", "", o);
-        return e != null && !e.isJsonNull() && e.getAsInt() == 0;
+        boolean yes = e != null && !e.isJsonNull() && e.getAsInt() == 0;
+        if (question != null && (question.contains("suddividere a tua scelta") || question.contains("divided as you choose"))) divideYes = yes;
+        return yes;
+    }
+    private volatile boolean divideYes = false;
+
+    /** Damage that kills this card: loyalty for planeswalkers (trample over planeswalkers), toughness otherwise. */
+    private static int lethalFor(CardView attacker, CardView t) {
+        if (attacker.getCurrentState().hasDeathtouch() && !t.getCurrentState().isPlaneswalker()) return 1;
+        if (t.getCurrentState().isPlaneswalker() && !t.getCurrentState().isCreature()) {
+            try { return Math.max(0, Integer.parseInt(t.getCurrentState().getLoyalty())); } catch (Exception ex) { return 0; }
+        }
+        return Math.max(0, t.getLethalDamage());
     }
 
     @Override public boolean showConfirmDialog(String message, String title, String yes, String no, boolean defaultYes) {

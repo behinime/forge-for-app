@@ -55,20 +55,26 @@ exceptions (ignore MissingResourceException about missing translations).
 
 Note: commanders in the state text need "|IsCommander" (e.g. humancommand=Krenko, Tin Street Kingpin|IsCommander).
 
-This is ROUND 2 (app v0.7). Round 1 found ~45 bugs; these were FIXED in v0.4-v0.7, so if you hit any
-of them again report it as a REGRESSION (high value): graveyard/exile casting (Emry), improvise/convoke
-taps (Ironheart), London mulligan bottom choice, library searches and revealed hands now shown as
-choice sheets, scry/look-at-top choices, ability/mode sheets with labels, priority after blockers and
-in combat, attacking planeswalkers, picking other attackers when blocking, divided damage (>=1 each),
-combat damage assignment order/lethal, Phyrexian life payment by tapping own bar, back+"Resta",
-zoom closing, long stack layout, colorless mana in pool, Fact or Fiction piles, name-a-card search box,
-multi-target choices in the graveyard sheet (stays open, chosen cards glow, OK button), targeting a
-spell on the stack (counterspells), auto mana ability choice when paying, back faces of transformed
-cards, face-down cards, attachment badges (📎) and token badges, Italian apostrophes and many
-English prompts, Archidekt/Moxfield import (categories [..], ^tags^, *F*).
-Known and NOT fixed yet (don't re-report): untapped lands that can't produce the needed color still
-glow green while paying; back-face names stay English.
-Working regression scripts you can copy: /home/user/arena/tests/p1.js, p1ui.js, p2.js, p3.js
+This is ROUND 5 (app v1.0). Rounds 1-4 found ~170 bugs. FIXED in v0.4-v0.9 (report as REGRESSION if broken):
+graveyard/exile casting, improvise/convoke, London mulligan, library searches and revealed hands, scry/look-at-top,
+labelled ability/mode sheets, priority in combat, attacking planeswalkers, blocks, divided damage, Phyrexian life
+payment, back+"Resta", colorless mana, Fact or Fiction piles, name-a-card search, multi-target graveyard sheet,
+stack targeting, auto mana ability, back faces, attachments, Archidekt/Moxfield/MTGO import, unplayable abilities
+hidden, combat damage assignment (trample, free split, Butcher Orgg-style "as though unblocked" keeps the player row),
+AI face-down cards hidden (also on the stack) / yours shown, huge X refused, trigger reorder, phase stops sheet
+(tap the phase bar; MAIN1 forced on), undo button #b3 + "Concludi il turno", token groups, phased-out cards,
+day/night icon, casting from the AI's exile, companion section, commander checks.
+New in v1.0: no stuck game thread when abandoning during a library search or with AI face-down cards (loss still recorded); Butcher Orgg split honoured; Backgrounds only as a pair, Sostituisci checks pairs, companions kept, merged spellings, {noDeck} skipped; labels for fuse/split halves/adventure/foretell/plot; long confirm sheets scroll; AI hand viewable with Telepathy-like effects (✋ button); trigger order sheet shows source cards; modal sheets say "(scelta N)"; counter prompts tell you to tap the stack; many more Italian texts. Duel Commander has NO 21 commander-damage rule (not a bug). Also v0.9: alternative and keyword costs always labelled ("Lancia normalmente · Costo: …", "Lancia con Evocare",
+"Lancia a faccia in giù (creatura 2/2)", "Lancia con il costo alternativo" for Force of Will/Daze…); optional
+"unless you pay" payments show b2 "Non pagare"; import keeps only legal commanders, partner/background pairs are
+recognised, SB guesses that are not commanders are dropped, singleton warning; "Rendi comandante" only for legal
+commanders and makes a pair when legal; Italian oracle text on cards; many more Italian text rules (cleanText);
+effect cards hidden from the command zone; leftover questions dropped after leaving a game; starting a new game
+concedes the old one silently.
+Known and NOT fixed yet (don't re-report): Phyrexian-payable spells not glowing green; crowded battlefields need
+scrolling; storm copies have no "copia" marker; some card type lines English; back-face names English; Sensei's Top
+ability labels; some long stack descriptions still partly English (report only if a prompt is unreadable or wrong).
+Working regression scripts you can copy: /home/user/arena/tests/p1.js, p1ui.js, p2.js, p3.js, p4.js, p5.js, p5imp.js
 (they show how to start a game, load a state and drive taps).
 
 Setting up a board: start a game, keep the hand, wait for your priority, then POST {fn:'state'} with
@@ -93,7 +99,8 @@ aicommand=Krenko, Tin Street Kingpin
 ```
 A complete worked example is /home/user/arena/test-emry.js (read it first). Other examples:
 /home/user/arena/play.js (random full game), /tmp/claude-0/mull.js (mulligan).
-Card options: "Name|Tapped", "|SummonSick:False", "|Counters:P1P1=2", "|Id:1" and "|AttachedTo:1".
+Tokens: "T:r_1_1_goblin" or "T:c_a_treasure_sac". Load a state only after you have priority in main 1 (earlier gives "Turns already started"). "|FaceDown:Manifested" crashes the loader.
+Card options: "Name|Tapped", "|SummonSick" (makes it sick; any SummonSick option means sick), "|Counters:P1P1=2", "|Id:1" and "|AttachedTo:1".
 
 ## What counts as a bug
 Anything that stops a real player from doing a legal Magic action, or makes the UI lie/stall:

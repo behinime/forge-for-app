@@ -36,7 +36,8 @@ window.onError = s => { $('#engineStatus').textContent = 'Errore del motore: ' +
 window.onArena = raw => { try { handle(JSON.parse(raw)); } catch (e) { console.error(e, raw); } };
 window.handleAndroidBack = () => {
   if ($('#zoom').classList.contains('on')) { closeZoom(); return true; }
-  if ($('#sheet').classList.contains('on') && !sheetLocked) { closeSheet(); return true; }
+  if ($('.over') && $('#ovHome')) { $('#ovHome').click(); return true; }
+  if ($('#sheet').classList.contains('on') && !sheetLocked) { const wasLeave = !!$('#leaveYes'); closeSheet(); if (wasLeave && pendingAsk) renderAsk(pendingAsk); return true; }
   if (cur === 'scrGame') { confirmLeave(); return true; }
   if (cur !== 'scrHome') { back(); return true; }
   return false;
@@ -51,7 +52,7 @@ function show(id, push = true) {
 }
 function back() { show(hist.pop() || 'scrHome', false); if (cur === 'scrHome') renderHome(); if (cur === 'scrDecks') renderDecks(); }
 $$('[data-back]').forEach(b => b.onclick = back);
-function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = typeof cleanText === 'function' ? cleanText(String(msg)) : msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); }
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = typeof cleanText === 'function' && cur === 'scrGame' ? cleanText(String(msg)) : msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); }
 
 /* ------------------------------------------------------------------ data */
 let decks = LS.get('ta_decks_v1', null);
@@ -59,6 +60,7 @@ if (!decks) { decks = (window.SAMPLE_DECKS || []).map(d => ({...d, sample: true}
 decks.forEach(d => { if (d.sample) d.cards.forEach(c => { if (c.q === 62 && /^(Mountain|Forest)$/.test(c.n)) c.q = 60; }); });
 const settings = Object.assign({mine: decks[0] && decks[0].id, ai: decks[1] && decks[1].id, level: 'Default'}, LS.get('ta_settings_v1', {}));
 let history = LS.get('ta_hist_v1', []);
+{ const run = LS.get('ta_running', null); if (run && run.ai) { history.unshift({r: 'l', ai: run.ai, turn: run.turn || 0, at: Date.now()}); history = history.slice(0, 50); LS.set('ta_hist_v1', history); } LS.set('ta_running', null); }
 const saveDecks = () => LS.set('ta_decks_v1', decks);
 const saveSettings = () => LS.set('ta_settings_v1', settings);
 const deckById = id => decks.find(d => d.id === id);
@@ -292,13 +294,13 @@ function cardSheet(d, card) {
     let mate = null;
     try {
       const info = await Bridge.cardInfo([...cur.map(c => c.n), card.n]); const i = info[card.n];
-      if (i && i.ok) { card.canCmdr = i.commander && !i.background; card.bg = !!i.background; }
+      if (i && i.ok) { card.canCmdr = i.commander && (!i.background || i.creature); card.bg = !!i.background && !i.creature; }
       mate = i ? cur.find(c => (i.pairs || []).includes(c.n)) || null : null;
     } catch (e) { console.warn(e); }
     if (card.bg && !mate) { closeSheet(); toast(card.n + ' è uno Sfondo: può essere comandante solo insieme a un comandante con "Scegli uno Sfondo"', 5000); return; }
     if (card.canCmdr === false && !card.bg) { closeSheet(); toast(card.n + ' non può essere un comandante', 4000); return; }
     d.cards.forEach(c => { if (c !== mate) c.cmdr = false; });
-    card.cmdr = true; card.comp = false; touch(d); saveDecks(); closeSheet(); renderDeck();
+    card.cmdr = true; card.comp = false; card.q = 1; touch(d); saveDecks(); closeSheet(); renderDeck();
     toast(mate ? mate.n + ' e ' + card.n + ' sono i comandanti' : card.n + ' è il comandante');
   };
   $('#cRep').onclick = () => cardSearchSheet(d, card);
@@ -332,7 +334,7 @@ async function pickReplacement(d, card, name) {
   let info = null;
   try { info = (await Bridge.cardInfo([name]))[name]; } catch (e) { console.warn(e); }
   if (!info || !info.ok) { toast('Forge non conosce "' + name + '": non si può usare in partita', 4000); return; }
-  const fresh = {n: info.name, q: 1, cmdr: card ? card.cmdr : false, comp: card ? !!card.comp : false, set: '', num: '', canCmdr: info.commander && !info.background, bg: !!info.background, anyN: info.anyN, type: info.type};
+  const fresh = {n: info.name, q: 1, cmdr: card ? card.cmdr : false, comp: card ? !!card.comp && !!info.companion : false, set: '', num: '', canCmdr: info.commander && (!info.background || info.creature), bg: !!info.background && !info.creature, anyN: info.anyN, type: info.type};
   if (info.tname && info.tname !== info.name) fresh.tn = info.tname;
   if (fresh.cmdr) {
     const other = d.cards.find(c => c.cmdr && !c.bad && c !== card);
@@ -340,7 +342,13 @@ async function pickReplacement(d, card, name) {
     if (other) { try { const pi = (await Bridge.cardInfo([other.n, fresh.n]))[fresh.n]; ok = !!(pi && (pi.pairs || []).includes(other.n)); } catch (e) { ok = false; } }
     if (!ok) { toast(other ? fresh.n + ' non può fare coppia con ' + other.n + ' come comandante' : fresh.n + ' non può essere un comandante (serve una creatura leggendaria)', 4500); return; }
   }
-  if (d.cards.some(c => c.n === fresh.n && c !== card && !/^(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(c.n))) { toast(fresh.n + ' è già nel mazzo'); return; }
+  const isBasic = n => /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(n);
+  const many = isBasic(fresh.n) ? 99 : (info.anyN || 1);
+  const same = d.cards.find(c => c.n === fresh.n && c !== card && !c.cmdr && !c.comp);
+  if (same && many < 2) { toast(fresh.n + ' è già nel mazzo'); return; }
+  if (card && !card.cmdr && !card.comp && many > 1) fresh.q = Math.min(card.q || 1, many);
+  if (card && card.comp && !info.companion) toast(fresh.n + ' non è un compagno: va nel mazzo', 4000);
+  if (same) { same.q = Math.min(99, same.q + fresh.q); if (card) d.cards = d.cards.filter(c => c !== card); touch(d); saveDecks(); closeSheet(); renderDeck(); toast((card ? card.n + ' → ' : '') + fresh.n); return; }
   await sfCollection([fresh]);
   if (card) { const old = card.n; for (const k of Object.keys(card)) delete card[k]; Object.assign(card, fresh); toast(old + ' → ' + fresh.n); }
   else { d.cards.push(fresh); toast(fresh.n + ' aggiunta'); }
@@ -384,19 +392,24 @@ $('#btnImport').onclick = () => { $('#impName').value = ''; $('#impText').value 
 const normName = n => String(n).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00c6/g, 'Ae').replace(/\u00e6/g, 'ae').replace(/\s+/g, ' ').trim();
 function parseList(text) {
   const out = []; let sec = '', blankAfterCards = false, newBlock = false, tail = [];
-  for (let line of String(text).split(/\r?\n/)) {
+  const lines = String(text).split(/\r?\n/);
+  // a plain list of names (no quantities): one copy each
+  const hasQty = lines.some(l => /^\s*\d+\s*x?\s*\S/i.test(l));
+  for (let line of lines) {
     line = line.trim();
-    if (!line) { if (out.length) { blankAfterCards = true; newBlock = true; } continue; }
+    if (!line) { if (out.length) { blankAfterCards = true; newBlock = true; } if (/COMMANDER|COMANDANT|COMPANION|COMPAGNO/.test(sec) && out.length) sec = ''; continue; }
+    if (!hasQty && !/^(\[|\/\/|#)/.test(line) && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?$/i.test(line)) line = '1 ' + line;
     let sb = false;
     if (/^SB:\s*/i.test(line)) { line = line.replace(/^SB:\s*/i, ''); sb = true; }
     let h = null;
     if (/^\[.*\]$/.test(line)) h = line.slice(1, -1); else if (/^\/\//.test(line)) h = line.replace(/^\/\/\s*/, '');
-    else if (/^(commander|comandante|sideboard|maybeboard|companion|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?(\s*\(\d+\))?$/i.test(line)) h = line.replace(/\s*\(\d+\)$/, '').replace(/:$/, '');
+    else if (/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?(\s*\(\d+\))?$/i.test(line)) h = line.replace(/\s*\(\d+\)$/, '').replace(/:$/, '');
+    else if (/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\)$/.test(line)) h = line.replace(/\s*\(\d+\)$/, '');
     if (h !== null) { sec = h.toUpperCase(); continue; }
     if (/MAYBEBOARD|CONSIDERING|METADATA|TOKENS?$/.test(sec)) continue;
     const m = line.match(/^(\d+)(?:\s*x\s+|x(?=[A-Za-z])|\s+)(.+)$/i); if (!m) continue;
     const side = sb || /SIDEBOARD/.test(sec), comp = /COMPANION|COMPAGNO/.test(sec);
-    let rest = m[2]; const cmdrTag = /\*CMDR\*/i.test(rest);
+    let rest = m[2]; const cmdrTag = /\*CMDR\*|#\s*!Commander/i.test(rest);
     rest = rest.replace(/\s*\^[^^]*\^/g, '').replace(/\s+\*[A-Z]+\*/gi, '').replace(/\s+#.*$/, '').trim();
     let cats = ''; const cm = rest.match(/\s+\[([^\]]*)\]\s*$/);
     if (cm) { cats = cm[1]; rest = rest.slice(0, cm.index).replace(/\s+\*[A-Z]+\*/gi, '').trim(); }
@@ -405,9 +418,9 @@ function parseList(text) {
     let mm = rest.match(/^(.*?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([\w★\-]+))?\s*$/);
     if (mm) { rest = mm[1]; set = mm[2].toUpperCase(); num = mm[3] || ''; }
     else if ((mm = rest.match(/^([^|]+)\|([A-Za-z0-9]{2,6})(?:\|\[([\w\-★]+)\])?/))) { rest = mm[1]; set = mm[2].toUpperCase(); num = mm[3] || ''; }
-    rest = normName(rest.replace(/\s+\[[^\]]*\]\s*$/, '')).replace(/\s+\/\s+(?!\/)/, ' // ');
+    rest = normName(rest.replace(/\s+\[[^\]]*\]\s*$/, '')).replace(/\s+\/\s+(?!\/)/, ' // ').replace(/^([^/]*[A-Za-z])\/([A-Za-z][^/]*)$/, '$1 // $2');
     const cmdr = cmdrTag || /COMMANDER|COMANDANTE/.test(sec) || /^commander/i.test(cats.split(/[,{]/)[0].trim());
-    const entry = {n: rest, q: cmdr ? 1 : +m[1], cmdr, set, num};
+    const entry = {n: rest, q: +m[1], cmdr, set, num};
     if (comp || /companion/i.test(cats)) entry.comp = true;
     else if (side && !cmdr) entry.side = true;
     if (blankAfterCards && !sec) { if (newBlock) { tail = []; newBlock = false; } tail.push(entry); }
@@ -427,7 +440,7 @@ $('#btnDoImport').onclick = async () => {
   $('#impMsg').textContent = 'Controllo le carte…';
   try {
     const info = await Bridge.cardInfo(cards.map(c => c.n));
-    cards.forEach(c => { const i = info[c.n]; if (!i || !i.ok) c.bad = true; else { c.n = i.name; c.canCmdr = i.commander && !i.background; c.bg = !!i.background; c.compKw = !!i.companion; c.anyN = i.anyN; c.pairs = i.pairs || []; if (i.tname && i.tname !== i.name) c.tn = i.tname; if (i.type) c.ftype = i.type; } });
+    cards.forEach(c => { const i = info[c.n]; if (!i || !i.ok) c.bad = true; else { c.n = i.name; c.canCmdr = i.commander && (!i.background || i.creature); c.bg = !!i.background && !i.creature; c.compKw = !!i.companion; c.anyN = i.anyN; c.pairs = i.pairs || []; if (i.tname && i.tname !== i.name) c.tn = i.tname; if (i.type) c.ftype = i.type; } });
     // keep only legal commanders; two of them only if they are a legal pair (partner, background...)
     const marked = cards.filter(c => c.cmdr && (c.canCmdr || c.bg));
     cards.forEach(c => { c.cmdr = false; });
@@ -435,7 +448,8 @@ $('#btnDoImport').onclick = async () => {
     let pick = null;
     for (const a of marked) for (const b of marked) if (!pick && a !== b && (a.pairs || []).includes(b.n)) pick = [a, b];
     if (!pick) { const one = marked.find(c => c.canCmdr && !c.compKw) || marked.find(c => c.canCmdr); if (one) pick = [one]; }
-    if (pick) pick.forEach(c => { c.cmdr = true; });
+    if (pick) pick.forEach(c => { c.cmdr = true; c.q = 1; });
+    for (let i = cards.length - 1; i >= 0; i--) { const c = cards[i]; if (!c.cmdr && !c.comp && cards.some(x => x !== c && (x.cmdr || x.comp) && x.n === c.n)) cards.splice(i, 1); }
     // a guessed companion that lost stays as companion; other losers that came from the sideboard leave the deck
     cards.forEach(c => { if (c.fromSide && !c.cmdr && c.compKw && pick) c.comp = true; });
     // guessed sideboard cards that are not the commander stay out of the deck
@@ -549,7 +563,7 @@ function openZoom(c) {
 }
 function zoomExtra(c) {
   const x = [];
-  if (c.stackText) x.push('<span style="color:var(--muted)">Sulla pila:</span> ' + esc(cleanText(c.stackText)));
+  if (c.stackText) x.unshift('<b style="color:var(--acc)">Sulla pila:</b> ' + esc(cleanText(c.stackText)));
   if (c.facedown) x.push(c.fdHidden ? "<i>Carta a faccia in giù dell'IA: non puoi vedere cos'è.</i>" : '<i>Carta a faccia in giù: solo tu la vedi.</i>');
   if (c.named) x.push('Carta nominata: <b>' + esc(c.named) + '</b>');
   if (c.chosenType) x.push('Tipo scelto: <b>' + esc(c.chosenType) + '</b>');
@@ -573,6 +587,7 @@ function startGame() {
   m.used = a.used = Date.now(); saveDecks();
   imgByName = {};
   [...m.cards, ...a.cards].forEach(c => { if (c.img) imgByName[c.n.toLowerCase()] = c.img; });
+  LS.set('ta_running', {ai: a.name});
   gameMeta = {ai: a.name, mine: m.name, myCmdr: m.cards.find(c => c.cmdr), aiCmdr: a.cards.find(c => c.cmdr)};
   G = null; pendingAsk = null; leaving = false;
   $('#oppField').innerHTML = $('#myField').innerHTML = $('#hand').innerHTML = $('#stack').innerHTML = '';
@@ -581,18 +596,24 @@ function startGame() {
   show('scrGame');
   Bridge.start(forgeDeckText(m), forgeDeckText(a), settings.level);
 }
+function recordLeave() {
+  // the loss counts at once: the engine's own game-over message may never come (abandoned mid-search, quick restart)
+  if (gameMeta) { history.unshift({r: 'l', ai: gameMeta.ai, turn: (G && G.turn) || 0, at: Date.now()}); history = history.slice(0, 50); LS.set('ta_hist_v1', history); gameMeta = null; }
+  LS.set('ta_running', null);
+}
 function confirmLeave() {
   openSheet(`<div class="sh-head"><h2>Lasci la partita?</h2><p>Se esci adesso la partita conta come persa.</p></div>
   <div class="sh-foot"><button class="btn b-ghost" id="leaveNo">Resta</button><button class="btn b-mull" id="leaveYes">Abbandona</button></div>`);
   $('#leaveNo').onclick = () => { closeSheet(); if (pendingAsk) renderAsk(pendingAsk); };
-  $('#leaveYes').onclick = () => { closeSheet(); pendingAsk = null; leaving = true; Bridge.action({a: 'concede'}); setTimeout(() => { if (cur === 'scrGame') { show('scrHome', false); hist.length = 0; renderHome(); } }, 600); };
+  $('#leaveYes').onclick = () => { closeSheet(); pendingAsk = null; leaving = true; recordLeave(); Bridge.action({a: 'concede'}); setTimeout(() => { if (cur === 'scrGame') { show('scrHome', false); hist.length = 0; renderHome(); } }, 600); };
 }
 
 function handle(m) {
   switch (m.t) {
     case 'start': myId = m.me; pendingAsk = null; stopsSent = false; if (settings.stops) { sendStops(); stopsSent = true; } break;
-    case 'state': if (cur !== 'scrGame' || leaving) break; G = m; if (m.me >= 0) myId = m.me; if (!stopsSent && settings.stops) { sendStops(); stopsSent = true; } renderGame(); break;
-    case 'ask': if (cur !== 'scrGame' || leaving) { pendingAsk = null; break; } if (m.kind === 'choose' && /modalit/i.test(cleanText(m.title || ''))) { const k = m.title; modeSeq = modeSeq.k === k && Date.now() - modeSeq.t < 60000 ? {k, n: modeSeq.n + 1, t: Date.now()} : {k, n: 1, t: Date.now()}; m.title = cleanText(k) + ' (scelta ' + modeSeq.n + ')'; } pendingAsk = m; renderAsk(m); $('#pmsg').textContent = 'Rispondi alla domanda qui sotto.'; break;
+    case 'state': if (cur !== 'scrGame' || leaving) break; if (/^Priorit/.test(m.prompt || '') && !(m.stack || []).length) modeSeq = {}; G = m; if (m.me >= 0) myId = m.me; if (!stopsSent && settings.stops) { sendStops(); stopsSent = true; } renderGame(); break;
+    case 'ask': if (cur !== 'scrGame' || leaving) { pendingAsk = null; break; } if (!(m.kind === 'choose' && /modalit/i.test(cleanText(m.title || '')))) modeSeq = {};
+    if (m.kind === 'choose' && /modalit/i.test(cleanText(m.title || ''))) { const k = m.title; modeSeq = modeSeq.k === k && Date.now() - modeSeq.t < 60000 ? {k, n: modeSeq.n + 1, t: Date.now()} : {k, n: 1, t: Date.now()}; m.title = cleanText(k) + ' (scelta ' + modeSeq.n + ')'; } pendingAsk = m; renderAsk(m); $('#pmsg').textContent = 'Rispondi alla domanda qui sotto.'; break;
     case 'alert': if (navigator.vibrate) navigator.vibrate(30); break;
     case 'flash': toast('Non si può fare adesso'); break;
     case 'message': if (m.message) toast(m.message, 4000); break;
@@ -637,12 +658,13 @@ function renderGame() {
     const src = s.src ? cardImg(s.src) : '';
     const who = s.by === me.id ? 'tu' : 'IA';
     b.innerHTML = `<div class="sth art-c" style="${src ? `background-image:url('${esc(src)}')` : ''}"></div><span class="stt"><b>${esc(s.src ? tokName(s.src.tname || s.src.name) : '')}</b> ${esc(stackTxt(s).replace(s.src ? new RegExp('^(' + [s.src.tname, s.src.name].filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s*-\\s*') : /^$/, ''))}</span><span class="pill">${who}</span>`;
-    b.onclick = () => s.sel ? act({a: 'stack', id: s.id}) : (s.src && openZoom(Object.assign({}, s.src, {stackText: s.text})));
+    b.onclick = () => s.sel ? act({a: 'stack', id: s.id}) : s.src ? openZoom(Object.assign({}, s.src, {stackText: s.text})) : toast(cleanText(s.text || ''), 6000);
     $('#stack').appendChild(b);
   });
+  { const ss = $('#stack .sitem.sel'); if (ss && ss.scrollIntoView) ss.scrollIntoView({block: 'nearest'}); }
   // hand
   const hand = $('#hand'); hand.innerHTML = '';
-  const n = me.hand.length, W = Math.min(innerWidth, 520) - 24, cw = 66;
+  const n = me.hand.length, W = Math.min(innerWidth, 520) - 24, cw = innerHeight <= 560 ? 42 : 66;
   const step = n > 1 ? Math.min(cw + 4, (W - cw) / (n - 1)) : 0;
   const start = (W - (cw + step * (n - 1))) / 2;
   me.hand.forEach((c, i) => {
@@ -665,14 +687,19 @@ function renderGame() {
   const lm = msg.match(/Poni (\d+) carte in fondo/);
   if (lm) msg = +lm[1] ? `Mulligan: tocca ${lm[1] === '1' ? 'la carta' : lm[1] + ' carte'} da mettere in fondo al grimorio, poi OK.` : 'Fatto: premi OK per confermare (tocca di nuovo una carta per cambiarla).';
   msg = msg.replace(/^(.{3,60}?)\s+\1\s+-\s+/, '$1 - ');
-  $('#pmsg').textContent = cleanText(msg);
+  { const cl = cleanText(msg).split(/\n+/).map(x => x.trim()).filter(Boolean); const li = cl.length - 1;
+    if (li > 0 && /^(Paga|Seleziona|Scegli|Dividi|Tocca|Esilia|Sacrifica|Scarta|Rivela|Metti)/.test(cl[li])) cl.unshift(cl.pop());
+    let shown = cl.join('\n');
+    if (/^Dividi le carte in due pile/.test(shown)) shown = 'Dividi in due pile: tocca i permanenti da mettere nella pila 1 (si illuminano), gli altri vanno nella pila 2. Poi OK.\n' + cl.slice(1).join('\n');
+    $('#pmsg').textContent = shown; }
   const b = G.buttons || {};
   let l1 = b.l1, l2 = b.l2, e1 = b.e1;
   if (isPrio) { l1 = G.stack.length ? 'Lascia risolvere' : 'Passa'; }
   if (isPrio && !me.prio) { $('#pmsg').textContent = "Tocca all'IA…"; e1 = false; }
-  const unlessCost = /\(o: Counter|unless its controller pays/.test(G.prompt || '');
+  const unlessCost = /\((?:o|or): |unless its controller pays|Ward/.test(G.prompt || '') && !/^Priorit/.test(G.prompt || '');
   if ((b.optPay || unlessCost) && l2 && !pendingAsk) { l2 = 'Non pagare'; $('#pmsg').textContent = cleanText(msg) + (b.optPay && !e1 ? ' Non hai abbastanza mana: tocca "Non pagare".' : unlessCost ? ' Il pagamento è facoltativo: paga oppure tocca "Non pagare".' : ` Il pagamento è facoltativo: paga con le terre${l1 ? ' o con "' + cleanText(l1) + '"' : ''}, oppure tocca "Non pagare".`); }
   else if (!pendingAsk && (G.stack || []).some(x => x.sel) && !G.players.some(pl => pl.sel || ['hand', 'battlefield', 'graveyard', 'exile', 'command'].some(z => (pl[z] || []).some(c => c.sel)))) $('#pmsg').textContent = cleanText(msg) + ' Tocca nella pila (sopra) la magia o abilità bersaglio.';
+  if (b.noAuto && !pendingAsk) $('#pmsg').textContent += ' Tocca le terre una alla volta per pagare.';
   if (pendingAsk) $('#pmsg').textContent = 'Rispondi alla domanda qui sotto.';
   setBtn($('#b1'), l1, e1, () => act({a: 'ok'}));
   setBtn($('#b2'), l2, b.e2, () => act({a: b.undo ? 'endturn' : 'cancel'}));
@@ -965,6 +992,59 @@ TXT.unshift(...R4_PRE);
 TXT.push([/\bda scarta\./g, 'da scartare.'], [/(^|[^'\w])IA pesca\b/g, "$1L'IA pesca"], [/L'L'IA/g, "L'IA"], [/ {2,}/g, ' ']);
 Object.assign(TGT, {'enchantment, instant or sorcery spell': "un incantesimo, un istantaneo o una stregoneria sulla pila"});
 
+/* round 5 rules (e06 audit) */
+// e06 proposed rules (round 5). Apply AFTER all existing TXT setup (end of the "round 4 extra rules" block).
+const E06_BY = [/\s+by ((?:(?!\sby\s)[^\n()])+?)\s*\(\d+\)[ \t]*$/gm, ' (concessa da $1)'];
+const E06_COPY = [/\bCopy (?!(?:Artifact|Enchantment|Land|Catchers)\b)([A-Za-zÀ-ÿ][^\n.·]*?)(?= ·|$|\n)/g, 'Copia di $1'];
+{ const iBy = TXT.findIndex(r => String(r[0]) === String(/\.?\s+by ([A-Z][^.\n]+?)\s*$/)); if (iBy >= 0) TXT[iBy] = E06_BY; else console.warn('e06: by-rule not found');
+  const iCp = TXT.findIndex(r => String(r[0]) === String(/\bCopy ([^\n.·]+?)(?= ·|$|\n)/g)); if (iCp >= 0) TXT[iCp] = E06_COPY; else console.warn('e06: Copy rule not found'); }
+const E06_PRE = [
+  [/\bIf (.+?) was kicked, [Tt]u draws (?:a|one) card\./g, 'Se $1 è stata potenziata, peschi una carta.'],
+  [/\b(?:When|Quando) (.+?) (?:enters|entra), you may search your library for a creature card with mana value (\d+) or less, reveal that card, reveal it, put it into your hand, then shuffle\./g, 'Quando $1 entra, puoi cercare nel tuo grimorio una carta creatura con valore di mana $2 o inferiore, rivelarla e aggiungerla alla tua mano, poi rimescola.'],
+  [/\btarget instant or sorcery card in your graveyard gains flashback until end of turn\. The flashback cost is equal to its mana cost\. \(You may cast that card from your graveyard for its flashback cost\. Then exile it\.\)/g, 'una carta istantaneo o stregoneria bersaglio nel tuo cimitero ottiene flashback fino alla fine del turno (puoi lanciarla dal cimitero pagando il suo costo di mana, poi viene esiliata).'],
+];
+const E06_POST = [
+  [/\binfligge 1 danni\b/g, 'infligge 1 danno'],                       // R4_PRE copy runs before "deals" is translated: dead
+  [/\bIt infligge\b/g, 'Infligge'],                                    // same
+  [/\bNeutralizza (.+?)'s ability\b/g, "Neutralizza l'abilità di $1"], // same
+  [/\bL'IA ha scelto: delle carte dal grimorio dell'IA\b/g, "L'IA ha scelto delle carte dal suo grimorio"], // same
+  [/\b([A-ZÀ-Ý][\wà-ù']*) Gettone\b/g, (m, t, off, s) => (/(^|[.!?:]\s*|-\s*)$/.test(s.slice(0, off)) ? 'Pedina ' : 'pedina ') + t],
+  [/\bAdd ((?:\{[WUBRGC0-9]\})+)(?: or ((?:\{[WUBRGC0-9]\})+))?\./g, (m, a, b) => 'Aggiungi ' + a + (b ? ' o ' + b : '') + '.'],
+];
+TXT.unshift(...E06_PRE); TXT.push(...E06_POST);
+
+/* round 5 extra rules */
+const R5_PRE = [
+  [/\b(?:Select|Choose) targets? spell or ability with a single target\b/g, 'Scegli il bersaglio: una magia o abilità con un solo bersaglio'],
+  [/\b(?:Select|Choose) targets? spell or ability\b/g, 'Scegli il bersaglio: una magia o abilità'],
+  [/\b(?:Select|Choose) targets? creature with power (\d+) or greater\b/g, 'Scegli il bersaglio: una creatura con forza $1 o superiore'],
+  [/^Face-down card leaves the (?:IA's |Tu's |dell'IA |tuo )?Battlefield:\s*(.+)$/, 'Carta coperta lascia il campo di battaglia → $1'],
+  [/^Pick 1 on the top of library$/, 'Scegli le carte da rimettere in cima al grimorio'],
+  [/\(o: Perdi (\d+) punti vita\.?\s*\)/g, '(altrimenti perdi $1 punti vita)'],
+  [/\bChange the target of target (.+?)\./g, 'Cambia il bersaglio di $1.'],
+  [/\(You may (.+?) rather than pay this spell's mana cost\.\)/g, '(puoi $1 invece di pagare il costo di mana)'],
+  [/\bspell or ability with a single target\b/g, 'una magia o abilità con un solo bersaglio'],
+  [/\bspell or ability\b/g, 'una magia o abilità'],
+  [/\bcreature with power (\d+) or greater\b/g, 'una creatura con forza $1 o superiore'],
+  [/Commander Ninjutsu ((?:\{[^}]+\})+) \([^)]*\)/g, 'Ninjutsu del comandante $1 (fai tornare in mano un tuo attaccante non bloccato: metti questa carta sul campo dalla mano o dalla zona di comando, TAPpata e attaccante)'],
+  [/^Entwine – /, 'Intrecciare – '], [/^Offering – Sacrifice an? (.+)$/, 'Offerta – sacrifica un $1'],
+  [/\bScegli carte a grimorio di tu's\b/g, 'Scegli le carte dal tuo grimorio'], [/\bScegli carte a grimorio tuo\b/g, 'Scegli le carte dal tuo grimorio'],
+  [/\bvote for (\w+) or (\w+)\b/g, 'votate: $1 o $2'],
+  [/\bPay for Casualty\? Sacrifice a creature with power (\d+) or greater/g, 'Pagare Vittima? Sacrifica una creatura con forza $1 o superiore'],
+  [/\bwith power (\d+) or greater\b/g, 'con forza $1 o superiore'],
+  [/\beach nonland permanent you don't control\b/g, 'ogni permanente non terra che non controlli'],
+  [/\(Emerge\)\s*/g, '(Emergere) '], [/\(Offering\)\s*/g, '(Offerta) '],
+  [/ - Companion - Put (.+?) in ?to your hand/g, ' - Compagno: metti $1 nella tua mano'],
+  [/\bIl valore dell'effetto di (.+?) per (?:IA|Tu) è (?:IA|Tu) sceglie la Pila (\d+):/g, "Per $1 l'IA ha scelto la pila $2:"],
+];
+const R5_POST = [
+  [/\bSeleziona (?:fino a )?(\d+) (\w+)\/i per sacrifica\.?/g, (m, n, t) => `Scegli ${n === '1' ? '1 permanente' : n + ' permanenti'} da sacrificare.`],
+  [/\bSeleziona altre (\d+) land da scartare/g, (m, n) => `Scegli ${n === '1' ? 'una terra' : n + ' terre'} da scartare`],
+  [/\bdal tuo mano\b/g, 'dalla tua mano'],
+  [/\bBersaglio principale:/g, 'Già scelto:'],
+];
+TXT.unshift(...R5_PRE); TXT.push(...R5_POST);
+
 function cleanText(t) {
   t = String(t || ''); for (const [a, b] of TXT) t = t.replace(a, b);
   return t.replace(/\{T\}/g, '⟳').replace(/Add \{(\w)\}\.?/g, 'Aggiungi $1').replace(/\s*\[[^\]]*\]\s*$/, '').replace(/\s*\(\d{2,}\)/g, '').replace(/ {2,}/g, ' ').trim();
@@ -1056,7 +1136,7 @@ function renderAsk(q) {
     const card = q.card ? '<div class="ocards" id="acard"></div>' : '';
     const msg = cleanText(q.message || '');
     const longT = !q.title || title.length > 70;
-    const h2 = q.title && !longT ? title : (q.choices.length === 2 && /^(Sì|Si|Yes)$/i.test(q.choices[0]) ? 'Conferma' : 'Scegli');
+    const h2 = q.title && !longT ? title : q.choices.length === 1 ? (q.card ? (q.card.tname || q.card.name) : 'Avviso') : (q.choices.length === 2 && /^(Sì|Si|Yes)$/i.test(q.choices[0]) ? 'Conferma' : 'Scegli');
     const ptxt = q.title && !longT ? (q.message ? msg : '') : msg || title;
     const many = q.choices.length > 3;
     const btns = q.choices.map((c, i) => many ? `<button class="opt" data-i="${i}"><span style="flex:1">${esc(cleanText(c))}</span></button>` : `<button class="btn ${i === (q.def || 0) ? 'b-main' : 'b-ghost'}" data-i="${i}">${esc(cleanText(c))}</button>`).join('');
@@ -1109,7 +1189,7 @@ function renderAsk(q) {
   const isNum = o => /^\s*-?\d+\s*$/.test(o.label || '');
   const numeric = opts.length && opts.every((o, i) => isNum(o) || (i === opts.length - 1 && i > 0 && !o.card));
   const big = !allCards && opts.length > 30;
-  const optText = o => cleanText(o.card ? (o.sa ? saLabel(o) : o.label && !/^\w[\w ,'-]* \(\d+\)$/.test(o.label) ? o.label : (o.card.tname || o.card.name)) : o.player !== undefined ? (o.player === myId ? 'Tu' : 'IA') : o.label);
+  const optText = o => big && !o.card && o.player === undefined ? String(o.label || '') : cleanText(o.card ? (o.sa ? saLabel(o) : o.label && !/^\w[\w ,'-]* \(\d+\)$/.test(o.label) ? o.label : (o.card.tname || o.card.name)) : o.player !== undefined ? (o.player === myId ? 'Tu' : 'IA') : o.label);
   const optBtn = i => { const o = opts[i]; return `<button class="opt" data-i="${i}">${numeric || big ? '' : o.sa && o.card && o.card.img ? '' : `<span class="n">${i + 1}</span>`}<span style="flex:1">${esc(optText(o))}</span></button>`; };
   const firstBottom = /vicino al fondo|closest to bottom/i.test(q.top || ''), toBottom = /fondo|bottom/i.test(q.title || '');
   let sub = info ? '' : isOrder ? (firstBottom ? 'Tocca le carte nell\'ordine che vuoi: la prima toccata sarà la più in fondo.' : toBottom ? 'Tocca le carte nell\'ordine che vuoi: la prima toccata sarà la più vicina alla cima tra quelle messe in fondo.' : 'Tocca le carte nell\'ordine che vuoi: la prima toccata va in cima.') : max === 0 ? '' : numeric && max === 1 ? 'Scegli un valore' : min === max ? (max === 1 ? 'Scegline una' : `Scegline ${max}`) : max === 1 ? (min === 0 ? 'Scegline una (o nessuna)' : 'Scegline una') : `Da ${min} a ${max}`;
@@ -1172,6 +1252,7 @@ function renderPiles(q, title, opts, heads) {
 function gameOver(m) {
   const won = m.winner && m.winner !== 'IA' && m.winner !== 'null';
   const r = m.draw ? 'd' : won ? 'w' : 'l';
+  LS.set('ta_running', null);
   if (gameMeta) { history.unshift({r, ai: gameMeta.ai, turn: m.turn, at: Date.now()}); history = history.slice(0, 50); LS.set('ta_hist_v1', history); gameMeta = null; }
   if (leaving || cur !== 'scrGame') { leaving = false; if (cur === 'scrHome') renderHome(); return; }
   closeSheet();

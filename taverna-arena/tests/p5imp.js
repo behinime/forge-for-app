@@ -6,6 +6,9 @@ const T = {
   mtgoTrailing: filler + '\n\n1 Krenko, Tin Street Kingpin\n',
   sbNonCmdr: filler + '\nSB: 1 Sol Ring\nSB: 1 Krenko, Tin Street Kingpin\n',
   partners: filler + '\n\n1 Thrasios, Triton Hero\n1 Tymna the Weaver\n',
+  noDeckHdr: 'Commander\n1 Krenko, Tin Street Kingpin\n\n1 Sol Ring\n1 Lightning Bolt\n42 Mountain\n42 Island\n',
+  typeHdrs: 'Commander (1)\n1 Krenko, Tin Street Kingpin\nArtifacts (3)\n1 Sol Ring\n1 Mind Stone\n1 Arcane Signet\nLands (80)\n40 Mountain\n40 Island\n',
+  plainNames: 'Sol Ring\nLightning Bolt\nCounterspell\nBrainstorm\nPonder\nKrenko, Tin Street Kingpin\n',
   sbNoPair: filler + '\n1 Muxus, Goblin Grandee\nSB: 1 Krenko, Tin Street Kingpin\n',
 };
 (async () => {
