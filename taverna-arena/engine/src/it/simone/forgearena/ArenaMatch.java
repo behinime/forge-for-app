@@ -38,6 +38,7 @@ public final class ArenaMatch {
         final WebGuiGame g = gui;
         Thread.setDefaultUncaughtExceptionHandler((th, ex) -> {
             WebGuiGame cur = gui;
+            for (Throwable t = ex; t != null; t = t.getCause()) if (t instanceof WebGuiGame.Abandoned) return;
             if (cur != null) { try { cur.sendError(ex); cur.message("La partita si è bloccata per un errore del motore. Puoi abbandonarla e iniziarne un'altra.", ""); } catch (Throwable ignored) { } }
         });
         m.startMatch(rules, EnumSet.of(type), Arrays.asList(human, ai), human, g);

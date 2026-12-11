@@ -277,30 +277,33 @@ function renameSheet(d, done) {
   $('#rnOk').onclick = ok; f.onkeydown = e => { if (e.key === 'Enter') ok(); };
 }
 function cardSheet(d, card) {
-  const lands = /Basic/.test(card.type || '') || /^(Mountain|Island|Swamp|Forest|Plains|Wastes)$/.test(card.n);
+  const lands = /Basic/.test(card.type || '') || /^(Snow-Covered )?(Mountain|Island|Swamp|Forest|Plains|Wastes)$/.test(card.n);
   openSheet(`<div class="cprev">${card.img ? `<img src="${card.img}" alt="">` : '<div class="ph art-c"></div>'}<div><span class="kicker">${card.cmdr ? 'Comandante' : esc((card.type || '').split(' — ')[0])}</span><h2 style="font-family:var(--display);font-size:20px;line-height:1.15">${esc(card.n)}</h2>${card.set ? `<small style="color:var(--muted)">${esc(card.set)}${card.year ? ' · ' + card.year : ''}</small>` : ''}</div></div>
     <div class="sh-body"><div class="opts">
       <button class="opt" id="cEd"><span class="n">◈</span>Scegli l'edizione</button>
       <button class="opt" id="cRep"><span class="n">⇄</span>Sostituisci con un'altra carta</button>
-      ${!card.cmdr && !card.bad && (card.canCmdr === true || (card.canCmdr === undefined && /Legendary (Creature|Planeswalker)|Leggendari/.test(card.type || ''))) ? '<button class="opt" id="cMk"><span class="n">♛</span>Rendi comandante</button>' : ''}
+      ${!card.cmdr && !card.bad && (card.canCmdr === true || card.bg || (card.canCmdr === undefined && /Legendary (Creature|Planeswalker)|Leggendari/.test(card.type || ''))) ? '<button class="opt" id="cMk"><span class="n">♛</span>Rendi comandante</button>' : ''}
       ${card.cmdr ? '' : `<div class="qty"><span style="flex:1;font-weight:800">Copie</span><button id="cMinus">−</button><b id="cQ">${card.q}</b><button id="cPlus">+</button></div>`}
       ${card.cmdr ? '' : '<button class="opt" id="cDel" style="color:#ff8a70"><span class="n">✕</span>Togli dal mazzo</button>'}
     </div></div><div class="sh-foot"><button class="btn b-ghost" data-close>Chiudi</button></div>`);
   $('#cEd').onclick = () => editionSheet(d, card);
   if ($('#cMk')) $('#cMk').onclick = async () => {
     const cur = d.cards.filter(c => c.cmdr && !c.bad && c !== card);
-    let pair = false;
-    if (cur.length === 1) {
-      try { const info = await Bridge.cardInfo([cur[0].n, card.n]); const i = info[card.n]; pair = !!(i && (i.pairs || []).includes(cur[0].n)); if (i && i.ok) card.canCmdr = i.commander; } catch (e) { console.warn(e); }
-    }
-    if (card.canCmdr === false) { closeSheet(); toast(card.n + ' non può essere un comandante', 4000); return; }
-    if (!pair) d.cards.forEach(c => { c.cmdr = false; });
+    let mate = null;
+    try {
+      const info = await Bridge.cardInfo([...cur.map(c => c.n), card.n]); const i = info[card.n];
+      if (i && i.ok) { card.canCmdr = i.commander && !i.background; card.bg = !!i.background; }
+      mate = i ? cur.find(c => (i.pairs || []).includes(c.n)) || null : null;
+    } catch (e) { console.warn(e); }
+    if (card.bg && !mate) { closeSheet(); toast(card.n + ' è uno Sfondo: può essere comandante solo insieme a un comandante con "Scegli uno Sfondo"', 5000); return; }
+    if (card.canCmdr === false && !card.bg) { closeSheet(); toast(card.n + ' non può essere un comandante', 4000); return; }
+    d.cards.forEach(c => { if (c !== mate) c.cmdr = false; });
     card.cmdr = true; card.comp = false; touch(d); saveDecks(); closeSheet(); renderDeck();
-    toast(pair ? cur[0].n + ' e ' + card.n + ' sono i comandanti' : card.n + ' è il comandante');
+    toast(mate ? mate.n + ' e ' + card.n + ' sono i comandanti' : card.n + ' è il comandante');
   };
   $('#cRep').onclick = () => cardSearchSheet(d, card);
   const lim = lands ? 99 : (card.anyN || 1);
-  const setQ = q => { card.q = Math.max(1, Math.min(Math.max(lim, q < card.q ? q : card.q), q)); $('#cQ').textContent = card.q; touch(d); saveDecks(); renderDeck(); if (q > lim) toast(lim > 1 ? `Questa carta può avere al massimo ${lim} copie` : 'In Commander ogni carta va messa una sola volta, tranne le terre base'); };
+  const setQ = q => { card.q = Math.max(1, Math.min(Math.max(lim, q < card.q ? q : card.q), q)); $('#cQ').textContent = card.q; touch(d); saveDecks(); renderDeck(); if (q > lim && q > card.q) toast(lim > 1 ? `Questa carta può avere al massimo ${lim} copie` : 'In Commander ogni carta va messa una sola volta, tranne le terre base'); };
   if ($('#cMinus')) { $('#cMinus').onclick = () => setQ(card.q - 1); $('#cPlus').onclick = () => setQ(card.q + 1); }
   if ($('#cDel')) $('#cDel').onclick = () => { d.cards = d.cards.filter(c => c !== card); touch(d); saveDecks(); closeSheet(); renderDeck(); toast(card.n + ' tolta dal mazzo'); };
 }
@@ -329,8 +332,14 @@ async function pickReplacement(d, card, name) {
   let info = null;
   try { info = (await Bridge.cardInfo([name]))[name]; } catch (e) { console.warn(e); }
   if (!info || !info.ok) { toast('Forge non conosce "' + name + '": non si può usare in partita', 4000); return; }
-  const fresh = {n: info.name, q: 1, cmdr: card ? card.cmdr : false, set: '', num: '', canCmdr: info.commander, anyN: info.anyN};
-  if (fresh.cmdr && !info.commander) { toast(fresh.n + ' non può essere un comandante (serve una creatura leggendaria)', 4500); return; }
+  const fresh = {n: info.name, q: 1, cmdr: card ? card.cmdr : false, comp: card ? !!card.comp : false, set: '', num: '', canCmdr: info.commander && !info.background, bg: !!info.background, anyN: info.anyN, type: info.type};
+  if (info.tname && info.tname !== info.name) fresh.tn = info.tname;
+  if (fresh.cmdr) {
+    const other = d.cards.find(c => c.cmdr && !c.bad && c !== card);
+    let ok = fresh.canCmdr && !other;
+    if (other) { try { const pi = (await Bridge.cardInfo([other.n, fresh.n]))[fresh.n]; ok = !!(pi && (pi.pairs || []).includes(other.n)); } catch (e) { ok = false; } }
+    if (!ok) { toast(other ? fresh.n + ' non può fare coppia con ' + other.n + ' come comandante' : fresh.n + ' non può essere un comandante (serve una creatura leggendaria)', 4500); return; }
+  }
   if (d.cards.some(c => c.n === fresh.n && c !== card && !/^(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(c.n))) { toast(fresh.n + ' è già nel mazzo'); return; }
   await sfCollection([fresh]);
   if (card) { const old = card.n; for (const k of Object.keys(card)) delete card[k]; Object.assign(card, fresh); toast(old + ' → ' + fresh.n); }
@@ -382,23 +391,23 @@ function parseList(text) {
     if (/^SB:\s*/i.test(line)) { line = line.replace(/^SB:\s*/i, ''); sb = true; }
     let h = null;
     if (/^\[.*\]$/.test(line)) h = line.slice(1, -1); else if (/^\/\//.test(line)) h = line.replace(/^\/\/\s*/, '');
-    else if (/^(commander|comandante|sideboard|maybeboard|companion|deck|mazzo|main|mainboard)\s*:?$/i.test(line)) h = line.replace(/:$/, '');
+    else if (/^(commander|comandante|sideboard|maybeboard|companion|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?(\s*\(\d+\))?$/i.test(line)) h = line.replace(/\s*\(\d+\)$/, '').replace(/:$/, '');
     if (h !== null) { sec = h.toUpperCase(); continue; }
     if (/MAYBEBOARD|CONSIDERING|METADATA|TOKENS?$/.test(sec)) continue;
-    const m = line.match(/^(\d+)\s*x?\s+(.+)$/i); if (!m) continue;
+    const m = line.match(/^(\d+)(?:\s*x\s+|x(?=[A-Za-z])|\s+)(.+)$/i); if (!m) continue;
     const side = sb || /SIDEBOARD/.test(sec), comp = /COMPANION|COMPAGNO/.test(sec);
     let rest = m[2]; const cmdrTag = /\*CMDR\*/i.test(rest);
     rest = rest.replace(/\s*\^[^^]*\^/g, '').replace(/\s+\*[A-Z]+\*/gi, '').replace(/\s+#.*$/, '').trim();
     let cats = ''; const cm = rest.match(/\s+\[([^\]]*)\]\s*$/);
     if (cm) { cats = cm[1]; rest = rest.slice(0, cm.index).replace(/\s+\*[A-Z]+\*/gi, '').trim(); }
-    if (/maybeboard|sideboard|considering/i.test(cats)) continue;
+    if (/maybeboard|sideboard|considering|\{noDeck\}|^tokens?\b/i.test(cats)) continue;
     let set = '', num = '';
     let mm = rest.match(/^(.*?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([\w★\-]+))?\s*$/);
     if (mm) { rest = mm[1]; set = mm[2].toUpperCase(); num = mm[3] || ''; }
     else if ((mm = rest.match(/^([^|]+)\|([A-Za-z0-9]{2,6})(?:\|\[([\w\-★]+)\])?/))) { rest = mm[1]; set = mm[2].toUpperCase(); num = mm[3] || ''; }
-    rest = normName(rest.replace(/\s+\[[^\]]*\]\s*$/, ''));
+    rest = normName(rest.replace(/\s+\[[^\]]*\]\s*$/, '')).replace(/\s+\/\s+(?!\/)/, ' // ');
     const cmdr = cmdrTag || /COMMANDER|COMANDANTE/.test(sec) || /^commander/i.test(cats.split(/[,{]/)[0].trim());
-    const entry = {n: rest, q: +m[1], cmdr, set, num};
+    const entry = {n: rest, q: cmdr ? 1 : +m[1], cmdr, set, num};
     if (comp || /companion/i.test(cats)) entry.comp = true;
     else if (side && !cmdr) entry.side = true;
     if (blankAfterCards && !sec) { if (newBlock) { tail = []; newBlock = false; } tail.push(entry); }
@@ -418,20 +427,28 @@ $('#btnDoImport').onclick = async () => {
   $('#impMsg').textContent = 'Controllo le carte…';
   try {
     const info = await Bridge.cardInfo(cards.map(c => c.n));
-    cards.forEach(c => { const i = info[c.n]; if (!i || !i.ok) c.bad = true; else { c.n = i.name; c.canCmdr = i.commander; c.anyN = i.anyN; c.pairs = i.pairs || []; if (i.tname && i.tname !== i.name) c.tn = i.tname; } });
+    cards.forEach(c => { const i = info[c.n]; if (!i || !i.ok) c.bad = true; else { c.n = i.name; c.canCmdr = i.commander && !i.background; c.bg = !!i.background; c.compKw = !!i.companion; c.anyN = i.anyN; c.pairs = i.pairs || []; if (i.tname && i.tname !== i.name) c.tn = i.tname; if (i.type) c.ftype = i.type; } });
     // keep only legal commanders; two of them only if they are a legal pair (partner, background...)
-    cards.forEach(c => { if (c.cmdr && !c.canCmdr) c.cmdr = false; });
-    const cm = cards.filter(c => c.cmdr);
-    cm.slice(1).forEach(c => { if (!(cm[0].pairs || []).includes(c.n) || cm.indexOf(c) > 1) c.cmdr = false; });
+    const marked = cards.filter(c => c.cmdr && (c.canCmdr || c.bg));
+    cards.forEach(c => { c.cmdr = false; });
+    // best choice: a legal pair, else a single commander (a companion only if nothing else), never a lone Background
+    let pick = null;
+    for (const a of marked) for (const b of marked) if (!pick && a !== b && (a.pairs || []).includes(b.n)) pick = [a, b];
+    if (!pick) { const one = marked.find(c => c.canCmdr && !c.compKw) || marked.find(c => c.canCmdr); if (one) pick = [one]; }
+    if (pick) pick.forEach(c => { c.cmdr = true; });
+    // a guessed companion that lost stays as companion; other losers that came from the sideboard leave the deck
+    cards.forEach(c => { if (c.fromSide && !c.cmdr && c.compKw && pick) c.comp = true; });
     // guessed sideboard cards that are not the commander stay out of the deck
-    for (let i = cards.length - 1; i >= 0; i--) if (cards[i].fromSide && !cards[i].cmdr) cards.splice(i, 1);
+    for (let i = cards.length - 1; i >= 0; i--) if (cards[i].fromSide && !cards[i].cmdr && !cards[i].comp) cards.splice(i, 1);
+    // same card under two spellings: merge
+    for (let i = cards.length - 1; i >= 0; i--) { const j = cards.findIndex(c => c !== cards[i] && !c.bad && c.n === cards[i].n && !c.cmdr && !c.comp && !cards[i].cmdr && !cards[i].comp); if (j >= 0 && j < i) { cards[j].q += cards[i].q; cards.splice(i, 1); } }
     cards.forEach(c => { delete c.guess; delete c.fromSide; });
     const over = cards.filter(c => !c.cmdr && !c.bad && c.q > (c.anyN || 1) && !/^(Plains|Island|Swamp|Mountain|Forest|Wastes|Snow-Covered .*)$/.test(c.n));
     if (over.length) setTimeout(() => toast('In Commander ogni carta va messa una sola volta: controlla ' + over.map(c => c.n).join(', '), 6000), 7500);
   } catch (e) { console.warn(e); }
   $('#impMsg').textContent = 'Cerco le immagini…';
   await sfCollection(cards);
-  cards.forEach(c => { if (c.set && c.img) { c.year = c.year || ''; } });
+  cards.forEach(c => { if (c.set && c.img) { c.year = c.year || ''; } if (!c.type && c.ftype) c.type = c.ftype; delete c.ftype; });
   const d = {id: 'd' + Date.now(), created: Date.now(), name: $('#impName').value.trim() || (cards.find(c => c.cmdr) || cards[0]).n, cards, imgsDone: true};
   decks.push(d); saveDecks();
   const bad = cards.filter(c => c.bad);
@@ -502,6 +519,13 @@ function cardEl(c, w, opt = {}) {
   if (c.tapped && opt.field) { const w2 = document.createElement('div'); w2.className = 'tapw'; w2.style.width = (w * 88 / 63) + 'px'; w2.style.height = w + 'px'; w2.appendChild(el); return w2; }
   return el;
 }
+function stackTxt(s) {
+  let t = cleanText(s.text || '');
+  if (!s.src) return t;
+  const names = [s.src.tname, s.src.name, s.src.tname && tokName(s.src.tname)].filter(Boolean);
+  for (const n of names) { if (t === n) return ''; if (t.startsWith(n + ' - ')) t = t.slice(n.length + 3); else if (t.startsWith(n + ' ')) t = t.slice(n.length + 1); }
+  return t;
+}
 const tokName = n => String(n).replace(/^(.+?) Gettone$/, 'Pedina $1');
 function bindCard(el, c, group, zone) {
   let timer = null, long = false;
@@ -525,6 +549,7 @@ function openZoom(c) {
 }
 function zoomExtra(c) {
   const x = [];
+  if (c.stackText) x.push('<span style="color:var(--muted)">Sulla pila:</span> ' + esc(cleanText(c.stackText)));
   if (c.facedown) x.push(c.fdHidden ? "<i>Carta a faccia in giù dell'IA: non puoi vedere cos'è.</i>" : '<i>Carta a faccia in giù: solo tu la vedi.</i>');
   if (c.named) x.push('Carta nominata: <b>' + esc(c.named) + '</b>');
   if (c.chosenType) x.push('Tipo scelto: <b>' + esc(c.chosenType) + '</b>');
@@ -540,7 +565,7 @@ function closeZoom() { $('#zoom').classList.remove('on'); }
 $('#zoom').onclick = closeZoom;
 
 /* ------------------------------------------------------------------ game */
-let G = null, myId = -1, pendingAsk = null, gameMeta = null, leaving = false, stopsSent = false;
+let modeSeq = {}; let G = null, myId = -1, pendingAsk = null, gameMeta = null, leaving = false, stopsSent = false;
 function act(o) { if (pendingAsk && o.a !== 'answer') return; Bridge.action(o); }
 function startGame() {
   const m = deckById(settings.mine), a = deckById(settings.ai);
@@ -567,7 +592,7 @@ function handle(m) {
   switch (m.t) {
     case 'start': myId = m.me; pendingAsk = null; stopsSent = false; if (settings.stops) { sendStops(); stopsSent = true; } break;
     case 'state': if (cur !== 'scrGame' || leaving) break; G = m; if (m.me >= 0) myId = m.me; if (!stopsSent && settings.stops) { sendStops(); stopsSent = true; } renderGame(); break;
-    case 'ask': if (cur !== 'scrGame' || leaving) { pendingAsk = null; break; } pendingAsk = m; renderAsk(m); $('#pmsg').textContent = 'Rispondi alla domanda qui sotto.'; break;
+    case 'ask': if (cur !== 'scrGame' || leaving) { pendingAsk = null; break; } if (m.kind === 'choose' && /modalit/i.test(cleanText(m.title || ''))) { const k = m.title; modeSeq = modeSeq.k === k && Date.now() - modeSeq.t < 60000 ? {k, n: modeSeq.n + 1, t: Date.now()} : {k, n: 1, t: Date.now()}; m.title = cleanText(k) + ' (scelta ' + modeSeq.n + ')'; } pendingAsk = m; renderAsk(m); $('#pmsg').textContent = 'Rispondi alla domanda qui sotto.'; break;
     case 'alert': if (navigator.vibrate) navigator.vibrate(30); break;
     case 'flash': toast('Non si può fare adesso'); break;
     case 'message': if (m.message) toast(m.message, 4000); break;
@@ -611,8 +636,8 @@ function renderGame() {
     b.className = 'sitem' + (s.sel ? ' sel' : '');
     const src = s.src ? cardImg(s.src) : '';
     const who = s.by === me.id ? 'tu' : 'IA';
-    b.innerHTML = `<div class="sth art-c" style="${src ? `background-image:url('${esc(src)}')` : ''}"></div><span class="stt"><b>${esc(s.src ? (s.src.tname || s.src.name) : '')}</b> ${esc(cleanText(s.text).replace(s.src ? new RegExp('^(' + [s.src.tname, s.src.name].filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s*-\\s*') : /^$/, ''))}</span><span class="pill">${who}</span>`;
-    b.onclick = () => s.sel ? act({a: 'stack', id: s.id}) : (s.src && openZoom(s.src));
+    b.innerHTML = `<div class="sth art-c" style="${src ? `background-image:url('${esc(src)}')` : ''}"></div><span class="stt"><b>${esc(s.src ? tokName(s.src.tname || s.src.name) : '')}</b> ${esc(stackTxt(s).replace(s.src ? new RegExp('^(' + [s.src.tname, s.src.name].filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s*-\\s*') : /^$/, ''))}</span><span class="pill">${who}</span>`;
+    b.onclick = () => s.sel ? act({a: 'stack', id: s.id}) : (s.src && openZoom(Object.assign({}, s.src, {stackText: s.text})));
     $('#stack').appendChild(b);
   });
   // hand
@@ -645,7 +670,9 @@ function renderGame() {
   let l1 = b.l1, l2 = b.l2, e1 = b.e1;
   if (isPrio) { l1 = G.stack.length ? 'Lascia risolvere' : 'Passa'; }
   if (isPrio && !me.prio) { $('#pmsg').textContent = "Tocca all'IA…"; e1 = false; }
-  if (b.optPay && l2 && !pendingAsk) { l2 = 'Non pagare'; $('#pmsg').textContent = cleanText(msg) + ` Il pagamento è facoltativo: paga con le terre${l1 ? ' o con "' + cleanText(l1) + '"' : ''}, oppure tocca "Non pagare".`; }
+  const unlessCost = /\(o: Counter|unless its controller pays/.test(G.prompt || '');
+  if ((b.optPay || unlessCost) && l2 && !pendingAsk) { l2 = 'Non pagare'; $('#pmsg').textContent = cleanText(msg) + (b.optPay && !e1 ? ' Non hai abbastanza mana: tocca "Non pagare".' : unlessCost ? ' Il pagamento è facoltativo: paga oppure tocca "Non pagare".' : ` Il pagamento è facoltativo: paga con le terre${l1 ? ' o con "' + cleanText(l1) + '"' : ''}, oppure tocca "Non pagare".`); }
+  else if (!pendingAsk && (G.stack || []).some(x => x.sel) && !G.players.some(pl => pl.sel || ['hand', 'battlefield', 'graveyard', 'exile', 'command'].some(z => (pl[z] || []).some(c => c.sel)))) $('#pmsg').textContent = cleanText(msg) + ' Tocca nella pila (sopra) la magia o abilità bersaglio.';
   if (pendingAsk) $('#pmsg').textContent = 'Rispondi alla domanda qui sotto.';
   setBtn($('#b1'), l1, e1, () => act({a: 'ok'}));
   setBtn($('#b2'), l2, b.e2, () => act({a: b.undo ? 'endturn' : 'cancel'}));
@@ -825,11 +852,118 @@ const POST = [
 ];
 // rule 122 replacement (allow apostrophes) + extra TGT keys
 const i122 = TXT.findIndex(r => String(r[0]).startsWith('/\\b(?:Select|Choose) targets?'));
-if (i122 >= 0) TXT[i122] = [/\b(?:Select|Choose) targets? ((?:[\w']+ )*?[\w']+?)s?(?=[.\n]|$| -)/g, (m, w) => 'Scegli il bersaglio: ' + (TGT[w] || TGT[w.replace(/ card$/, '')] || w)];
+if (i122 >= 0) TXT[i122] = [/\b(?:Select|Choose) targets? ((?:[\w',]+ )*?[\w']+?)s?(?=[.\n]|$| -)/g, (m, w) => 'Scegli il bersaglio: ' + (TGT[w] || TGT[w.replace(/ card$/, '')] || w)];
 Object.assign(TGT, {"creature you don't control": 'una creatura che non controlli', "nonland permanent you don't control": 'un permanente non terra che non controlli', 'card you control': 'una carta che controlli', 'creature card in a graveyard': 'una carta creatura in un cimitero', 'card in your graveyard': 'una carta nel tuo cimitero', 'instant or sorcery card in your graveyard': 'una carta istantaneo o stregoneria nel tuo cimitero', "permanent you don't control": 'un permanente che non controlli', 'creature or player': 'una creatura o un giocatore'});
 // also: rule 6 (Parent Targeted) is dead because rule 4 runs first -> PRE handles it.
 if (i122 < 0) console.warn('rule 122 missing');
 TXT.unshift(...PRE); TXT.push(...POST);
+
+/* round 4 rules (d06 audit) */
+// d06 proposed rules. D06_PRE: TXT.unshift(...D06_PRE) (must run before the existing PRE " - Destroy/Exile" and "di tu's" rules). D06_POST: TXT.push(...D06_POST).
+const D06_KW = {vigilance: 'cautela', haste: 'rapidità', flying: 'volare', trample: 'travolgere', lifelink: 'legame vitale', deathtouch: 'tocco letale', 'first strike': 'attacco improvviso', 'double strike': 'doppio attacco', reach: 'raggiungere', menace: 'minacciare', hexproof: 'anti-malocchio', indestructible: 'indistruttibile', defender: 'difensore', flash: 'lampo'};
+const D06_KWRE = '(?:vigilance|haste|flying|trample|lifelink|deathtouch|first strike|double strike|reach|menace|hexproof|indestructible|defender|flash)';
+const D06_PRE = [
+  // game start (raw has newlines, the existing POST rule expects a single space)
+  [/^IA sta andando per primo\.\s*Tu, stai andando 2º\.\s*/, "Inizia l'IA, tu giochi per secondo. "],
+  // revealUnsupported: "Rimossa dal mazzo di tu's"
+  [/^Rimossa dal mazzo di (tu|IA)'s\s*$/i, (m, w) => 'Carte non riconosciute, rimosse dal ' + (/tu/i.test(w) ? 'tuo mazzo' : "mazzo dell'IA")],
+  // lblSearchPlayerZoneConfirm "Cerchi {zone} di {player}?"
+  [/^Cerchi (mano|grimorio|cimitero) di (tu|IA)'s\s*\?$/i, (m, z, w) => 'Vuoi cercare ' + ({mano: 'nella ', grimorio: 'nel ', cimitero: 'nel '})[z] + (/tu/i.test(w) ? (z === 'mano' ? 'tua mano' : 'tuo ' + z) : z + " dell'IA") + '?'],
+  // Ponder
+  [/\bLook at the top (\w+) cards of (Tu|IA)'s library\. Then put them back in any order\. You may have that player shuffle their library\./g, (m, n, w) => `Guarda le prime ${NUM_IT[n] || n} carte del grimorio${w === 'Tu' ? '' : " dell'IA"} e rimettile in cima in qualsiasi ordine. Puoi rimescolare il grimorio.`],
+  // Swords to Plowshares / Beast Within (the PRE " - Exile/Destroy X." rules otherwise leave "Esilia target creature. Its controller ...")
+  [/\bExile target creature\. Its controller gains life equal to its power\./g, 'Esilia una creatura bersaglio. Il suo controllore guadagna punti vita pari alla sua forza.'],
+  [/\bDestroy target permanent\. Its controller creates a 3\/3 green Beast creature token\./g, 'Distruggi un permanente bersaglio. Il suo controllore crea una pedina creatura Bestia 3/3 verde.'],
+  // Council's Judgment vote prompt
+  [/^(.+?)\s*\n?\s*- Will of the Council — Starting with you, each player votes for a nonland permanent you don't control\. Exile each permanent with the most votes or tied for most votes\.\s*\n?\s*\1 Voto:\s*$/, "$1 - Consiglio: vota un permanente non terra che non controlli (inizi tu). Verranno esiliati i permanenti con più voti."],
+];
+const D06_POST = [
+  [/L'L'IA/g, "L'IA"],                          // "IA draws a card" -> PRE gives "L'IA pesca", then [/\bIA pesca\b/] adds another L'
+  [/\b(danni|danno) a IA\b/g, "$1 all'IA"],
+  [/\battaccare IA\b/g, "attaccare l'IA"],
+  [/\bPeschi una carta\. Pesca una carta\./g, 'Peschi una carta.'],   // Growth Spiral
+  [/\b(Distrugge|Esilia) target ([\w ']+?)(?=[.,]|$)/g, (m, v, w) => (v === 'Distrugge' ? 'Distruggi ' : 'Esilia ') + (TGT[w] || w) + ' bersaglio'],
+  [/\bIts controller gains life equal to its power\./g, 'Il suo controllore guadagna punti vita pari alla sua forza.'],
+  [/\bIts controller creates\b/g, 'Il suo controllore crea'],
+  [/\s*It can't be regenerated\./g, ' Non può essere rigenerata.'], [/\s*They can't be regenerated\./g, ' Non possono essere rigenerate.'],
+  [/ unless its controller pays ((?:\{[^}]+\})+)\./g, ' a meno che il suo controllore non paghi $1.'],
+  // Boros Charm & co. ("X gain(s) <kw> until end of turn.")
+  [new RegExp("\\b(Permanents you control|Creatures you control|Target creature|target creature) gains? (" + D06_KWRE + ")(?: and (" + D06_KWRE + "))? until end of turn\\.", 'gi'), (m, s, a, b) => ({'permanents you control': 'I permanenti che controlli hanno', 'creatures you control': 'Le creature che controlli hanno', 'target creature': 'Una creatura bersaglio ha'})[s.toLowerCase()] + ' ' + D06_KW[a.toLowerCase()] + (b ? ' e ' + D06_KW[b.toLowerCase()] : '') + ' fino alla fine del turno.'],
+  // keyword-only text (animated lands, tokens): "Vigilance, haste"
+  [new RegExp("^(" + D06_KWRE + ")((?:, (?:" + D06_KWRE + "))*)$", 'i'), m => m.split(/, /).map((k, i) => { const t = D06_KW[k.toLowerCase()]; return i ? t : t[0].toUpperCase() + t.slice(1); }).join(', ')],
+  // Rampant Growth
+  [/\bSearch your library for a basic land card, put that card onto the battlefield tapped, then shuffle\./g, 'Cerca nel tuo grimorio una carta terra base e mettila sul campo di battaglia TAPpata, poi rimescola.'],
+  // Krenko, Tin Street Kingpin (sample-deck commander)
+  [/\bWhenever (.+?) attacks, put a \+1\/\+1 counter on it, then create a number of 1\/1 red Goblin creature tokens equal to (.+?)'s power\./g, 'Ogniqualvolta $1 attacca, metti un segnalino +1/+1 su di esso, poi crea un numero di pedine creatura Goblin 1/1 rosse pari alla forza di $2.'],
+  // Landfall (Tatyova & co.)
+  [/\bLandfall — Whenever a land you control enters, /g, 'Approdo — Ogniqualvolta una terra entra nel campo di battaglia sotto il tuo controllo, '],
+  [/\byou gain (\w+) life and draw a card\./g, (m, n) => `guadagni ${n === '1' || n === 'one' ? '1 punto vita' : (NUM_IT[n] || n) + ' punti vita'} e peschi una carta.`],
+  // The Great Henge
+  [/\bWhenever a nontoken creature you control enters, put a \+1\/\+1 counter on it and draw a card\./g, 'Ogniqualvolta una creatura non pedina entra nel campo di battaglia sotto il tuo controllo, metti un segnalino +1/+1 su di essa e pesca una carta.'],
+  // Nissa, Who Shakes the World & generic counters/untap
+  [/\b(Tu|IA) puts? (two|three|four|five|\d+) ([+-]1\/[+-]1) counters on ([^.\n]+?)\./g, (m, w, n, k, x) => `${w === 'Tu' ? 'Metti' : "L'IA mette"} ${NUM_IT[n] || n} segnalini ${k} su ${x}.`],
+  [/\bUntap ([^.\n]+?)\./g, 'STAPpa $1.'],
+  [/\b([^.\n]+?) has base power and toughness (\d+)\/(\d+) and becomes a creature (\w+) and gains vigilance and haste\./g, '$1 ha forza e costituzione base $2/$3, diventa una creatura $4 e ha cautela e rapidità.'],
+  // commander zoom text (lblCommanderCastCard "{0} volte")
+  [/\bLanciato dalla zona di comando 1 volte\b/g, 'Lanciato dalla zona di comando 1 volta'],
+  // optional costs sheet title
+  [/^Scegli Costi opzionali$/, 'Scegli i costi opzionali'], [/^Kicker – /, 'Potenziamento – '],
+  // token names inside stack / prompt text ("Traccia Gettone"): Italian MTG uses "pedina"; Clue = Indizio
+  [/\bTraccia Gettone\b/g, 'Indizio'],
+  [/ - • /g, ' - '],                            // single-mode modal prompt "Abrasione - • Distruggi ..."
+];
+Object.assign(TGT, {'player or planeswalker': 'un giocatore o un planeswalker', 'player o planeswalker': 'un giocatore o un planeswalker'});
+TXT.unshift(...D06_PRE); TXT.push(...D06_POST);
+
+/* round 4 extra rules (d02-d09 findings) */
+const R4_PRE = [
+  [/\bFace-down card \(\w+\)/g, 'carta coperta'],
+  [/^(Morph|Disguise|Manifest|Cloak|Megamorph) - Creature 2\/2/g, 'Creatura 2/2 a faccia in giù'],
+  [/\b(Morph|Disguise|Megamorph) - Creature 2\/2\b/g, 'Creatura 2/2 a faccia in giù'],
+  [/^(.+?) leaves the (?:dell'IA |tuo )?Battlefield: (.+)$/, 'Carta coperta lascia il campo di battaglia → $2'],
+  [/\s*\((Evoked|Dash|Escaped|Foretold|Plotted|Blitz|Disturbed|Overloaded|Kicked|Bestowed)\)/g, (m, k) => ' (' + ({Evoked: 'evocata', Dash: 'accelerata', Escaped: 'fuggita', Foretold: 'predetta', Plotted: 'complottata', Blitz: 'blitz', Disturbed: 'disturbata', Overloaded: 'sovraccarico', Kicked: 'potenziata', Bestowed: 'conferita'})[k] + ')'],
+  [/^Bestow - /, 'Conferire - '],
+  [/\bEvoke \(You may cast this spell for its evoke cost\. If you do, it's sacrificed when it enters\.\)/g, 'Evocare: viene sacrificata quando entra'],
+  [/\bFuse \(You may cast one or both halves of this card from your hand\.\)/g, 'Fusione (puoi lanciare una o entrambe le metà dalla mano)'],
+  [/\bForetell \(During your turn, you may pay \{2\} and exile this card from your hand face down\. Cast it on a later turn for its foretell cost\.\)/g, 'Predire (paga {2} ed esilia questa carta a faccia in giù; la lanci in un turno successivo)'],
+  [/\bReturn (an|two|three) (Island|Mountain|Forest|Swamp|Plains)s? you control to (?:its|their) owner's hand/g, (m, n, l) => `fai tornare in mano ${({an: l === 'Island' ? "un'" : 'una ', two: 'due ', three: 'tre '})[n]}${({Island: 'Isol', Mountain: 'Montagn', Forest: 'Forest', Swamp: 'Palud', Plains: 'Pianur'})[l]}${n === 'an' ? 'a' : 'e'} che controlli`],
+  [/\b[Ee]xile an? (white|blue|black|red|green) card from your hand/g, (m, c) => `esilia una carta ${({white: 'bianca', blue: 'blu', black: 'nera', red: 'rossa', green: 'verde'})[c]} dalla mano`],
+  [/\{Discard<(\d+)\/Card>\}/g, (m, n) => n === '1' ? 'scartare una carta' : `scartare ${n} carte`],
+  [/\(o: Counter (.+?) unless its controller pays (.+?)\.?\s*\)/g, '(altrimenti $1 viene neutralizzata)'],
+  [/\bCounter (.+?) unless its controller pays (\{[^}]+\}(?:\{[^}]+\})*)\./g, 'Neutralizza $1 a meno che il suo controllore non paghi $2.'],
+  [/\bCopy ([^\n.·]+?)(?= ·|$|\n)/g, 'Copia di $1'],
+  [/\bNeutralizza (.+?)'s ability\b/g, "Neutralizza l'abilità di $1"],
+  [/^The colors provided by (.+?) you've chosen cannot be used to pay the manacost of (\S+)/, '$1 non può pagare $2 con i suoi colori: scegline un\'altra, poi OK.'],
+  [/\bAdd one mana of any color in your commander's color identity\./g, "Aggiungi un mana di un qualsiasi colore dell'identità di colore del tuo comandante."],
+  [/\bAdd one mana of any color\./g, 'Aggiungi un mana di un qualsiasi colore.'],
+  [/\bSacrifice this token\b/g, 'Sacrifica questa pedina'], [/\bSacrifice ([^:,.\n]+?):/g, 'Sacrifica $1:'],
+  [/\bPut a \+1\/\+1 counter on ([^.\n]+?)\./g, 'Metti un segnalino +1/+1 su $1.'],
+  [/\bRemove a \+1\/\+1 counter from ([^:\n]+?):/g, 'Rimuovi un segnalino +1/+1 da $1:'],
+  [/\bIt infligge\b/g, 'Infligge'],
+  [/\b([^.\n]+?) gets ([+-]\d+\/[+-]\d+) until end of turn\./g, '$1 prende $2 fino alla fine del turno.'],
+  [/\bTesoro Gettone\b/g, 'Tesoro'],
+  [/\binfligge 1 danni\b/g, 'infligge 1 danno'],
+  [/\bwith flying\b/g, 'con volare'],
+  [/\bspell with a single target\b/g, 'una magia con un solo bersaglio'],
+  [/^(.+?) is not an? (creature|land|artifact|enchantment|planeswalker|permanent)\.?$/, (m, n, t) => `${n} non è ${({creature: 'una creatura', land: 'una terra', artifact: 'un artefatto', enchantment: 'un incantesimo', planeswalker: 'un planeswalker', permanent: 'un permanente'})[t]}.`],
+  [/\bTu and L'IA scarta una carta\b/g, "Tu e l'IA scartate una carta"], [/\bTu and IA discard a card\b/g, "Tu e l'IA scartate una carta"],
+  [/\bTu looks at the top (\w+) cards of their library\./g, (m, n) => `Guardi le prime ${NUM_IT[n] || n} carte del grimorio.`],
+  [/\bL'IA ha scelto: delle carte dal grimorio dell'IA\b/g, "L'IA ha scelto delle carte dal suo grimorio"],
+  // block validation (CombatUtil.validateBlocks)
+  [/^(.+?) must block an attacker, but has not been assigned to block (?:any|the right ones)\.?/, '$1 deve bloccare un attaccante: assegnalo a un blocco.'],
+  [/^(.+?) must still block (.+?)\.?$/, '$1 deve ancora bloccare $2.'],
+  [/^(.+?) must block each combat but was not assigned to block any attacker now\.?/, '$1 deve bloccare in ogni combattimento: assegnalo a un attaccante.'],
+  [/^(.+?) can't block alone\.?/, '$1 non può bloccare da sola.'],
+  [/^(.+?) can't block unless at least two other creatures block\.?/, '$1 può bloccare solo se bloccano anche almeno altre due creature.'],
+  [/^(.+?) can't block unless a creature with greater power also blocks\.?/, '$1 può bloccare solo se blocca anche una creatura con forza maggiore.'],
+  [/^No more than (\d+) creatures? can block each combat\.?/, 'Al massimo $1 creature possono bloccare in ogni combattimento.'],
+  [/\bWard \{(\d+)\} \(Whenever this permanent becomes the target of a spell or ability an opponent controls, counter it unless that player pays \{\d+\}\.\)/g, 'Scudo {$1} (neutralizza la magia o abilità avversaria che lo bersaglia, a meno che non paghi {$1})'],
+  [/\.?\s+by ([A-Z][^.\n]+?)\s*$/, '. (concessa da $1)'],
+  [/^Scegli Costi opzionali$/, 'Costi aggiuntivi facoltativi'], [/^Buyback – /, 'Riacquisto – '], [/\bmultikicker\b/g, 'multipotenziamento'],
+];
+TXT.unshift(...R4_PRE);
+TXT.push([/\bda scarta\./g, 'da scartare.'], [/(^|[^'\w])IA pesca\b/g, "$1L'IA pesca"], [/L'L'IA/g, "L'IA"], [/ {2,}/g, ' ']);
+Object.assign(TGT, {'enchantment, instant or sorcery spell': "un incantesimo, un istantaneo o una stregoneria sulla pila"});
 
 function cleanText(t) {
   t = String(t || ''); for (const [a, b] of TXT) t = t.replace(a, b);
@@ -844,7 +978,7 @@ function renderBar(el, p, mine) {
   const cd = Object.values(p.cmdDamage || {}).reduce((a, b) => Math.max(a, b), 0);
   el.innerHTML = `<div class="pav ${cmdr && cmdr.art ? '' : mine ? 'art-r' : 'art-g'}" style="${cmdr && cmdr.art ? `background-image:url('${cmdr.art}')` : ''}"></div>
    <div class="pi"><div class="pn">${p.prio ? '<span class="prio"></span>' : ''}${esc(mine ? 'Tu' : 'IA')} · ${esc(cmdrNames(mine) || p.name)}</div>
-   <div class="pz">${mine ? '' : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span>${(p.library || []).length ? `<button class="z btnz${zmark(p.library)}" data-z="library">👁 ${p.library.length}</button>` : ''}<button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${Object.entries(p.counters || {}).map(([k, v]) => `<span class="z">${/poison/i.test(k) ? '☠ ' + v + '/10' : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase())}</span>`).join('')}<span class="mana">${mana}</span></div></div>
+   <div class="pz">${mine ? '' : (p.hand || []).some(c => !c.hidden) ? `<button class="z btnz" data-z="hand">✋ ${p.handN}</button>` : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span>${(p.library || []).length ? `<button class="z btnz${zmark(p.library)}" data-z="library">👁 ${p.library.length}</button>` : ''}<button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${Object.entries(p.counters || {}).map(([k, v]) => `<span class="z">${/poison/i.test(k) ? '☠ ' + v + '/10' : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase())}</span>`).join('')}<span class="mana">${mana}</span></div></div>
    <div class="cmdz"></div><div class="life">${p.life}</div>`;
   // command zone (commander castable from there)
   const cz = el.querySelector('.cmdz');
@@ -859,7 +993,7 @@ function zoneSheet(p, z, mine) {
   openZone = {pid: p.id, z, mine, hadSel: cards.some(c => c.sel)};
   const multi = cards.some(c => c.sel) && (G.selMax || 1) > 1;
   const hint = multi ? 'Tocca le carte col bordo dorato da scegliere (quelle scelte si illuminano), poi premi il pulsante giallo.' : cards.some(c => c.sel) ? 'Tocca una carta col bordo dorato per sceglierla.' : cards.some(c => c.act) ? 'Tocca una carta col bordo verde per giocarla.' : (mine || z === 'exile' ? 'Tocca una carta per provare a giocarla, tieni premuto per leggerla.' : 'Tieni premuto una carta per leggerla.');
-  openSheet(`<div class="sh-head"><h2>${z === 'graveyard' ? 'Cimitero' : z === 'library' ? 'Cima del grimorio' : 'Esilio'} ${mine ? 'tuo' : "dell'IA"}</h2><p>${cards.length === 1 ? '1 carta' : cards.length + ' carte'} · ${hint}</p></div><div class="sh-body"><div class="ocards" id="zc"></div></div><div class="sh-foot"><button class="btn b-ghost" id="zclose">Chiudi</button>${multi ? `<button class="btn b-main" id="zok" ${G.buttons && G.buttons.e1 ? '' : 'disabled'}>${esc((G.buttons && G.buttons.l1) || 'OK')}</button>` : ''}</div>`, {tall: cards.length > 6});
+  openSheet(`<div class="sh-head"><h2>${z === 'graveyard' ? 'Cimitero' : z === 'library' ? 'Cima del grimorio' : z === 'hand' ? 'Mano' : 'Esilio'} ${mine ? 'tuo' : "dell'IA"}</h2><p>${cards.length === 1 ? '1 carta' : cards.length + ' carte'} · ${hint}</p></div><div class="sh-body"><div class="ocards" id="zc"></div></div><div class="sh-foot"><button class="btn b-ghost" id="zclose">Chiudi</button>${multi ? `<button class="btn b-main" id="zok" ${G.buttons && G.buttons.e1 ? '' : 'disabled'}>${esc((G.buttons && G.buttons.l1) || 'OK')}</button>` : ''}</div>`, {tall: cards.length > 6});
   $('#zclose').onclick = () => { openZone = null; closeSheet(); };
   if ($('#zok')) $('#zok').onclick = () => { openZone = null; closeSheet(); act({a: 'ok'}); };
   const sorted = (z === 'library' ? cards.slice() : cards.slice().reverse()).sort((x, y) => (y.sel - x.sel) || (y.act - x.act));
@@ -920,10 +1054,16 @@ function renderAsk(q) {
   const title = cleanText(q.title || q.message || 'Scegli');
   if (q.kind === 'buttons') {
     const card = q.card ? '<div class="ocards" id="acard"></div>' : '';
-    openSheet(`<div class="sh-head"><h2>${esc(title)}</h2>${q.message && q.title ? `<p>${esc(cleanText(q.message))}</p>` : ''}</div><div class="sh-body">${card}</div>
-      <div class="sh-foot" style="flex-direction:column">${q.choices.map((c, i) => `<button class="btn ${i === (q.def || 0) ? 'b-main' : 'b-ghost'}" data-i="${i}">${esc(c)}</button>`).join('')}</div>`, {locked: true});
-    if (q.card) $('#acard').appendChild(cardEl(q.card, 150));
-    $$('#sheetBody .sh-foot .btn').forEach(b => b.onclick = () => answer(+b.dataset.i));
+    const msg = cleanText(q.message || '');
+    const longT = !q.title || title.length > 70;
+    const h2 = q.title && !longT ? title : (q.choices.length === 2 && /^(Sì|Si|Yes)$/i.test(q.choices[0]) ? 'Conferma' : 'Scegli');
+    const ptxt = q.title && !longT ? (q.message ? msg : '') : msg || title;
+    const many = q.choices.length > 3;
+    const btns = q.choices.map((c, i) => many ? `<button class="opt" data-i="${i}"><span style="flex:1">${esc(cleanText(c))}</span></button>` : `<button class="btn ${i === (q.def || 0) ? 'b-main' : 'b-ghost'}" data-i="${i}">${esc(cleanText(c))}</button>`).join('');
+    openSheet(`<div class="sh-head"><h2>${esc(h2)}</h2>${ptxt ? `<p class="askp">${esc(ptxt)}</p>` : ''}</div><div class="sh-body">${card}${many ? `<div class="opts">${btns}</div>` : ''}</div>
+      ${many ? '' : `<div class="sh-foot" style="flex-direction:column">${btns}</div>`}`, {locked: true});
+    if (q.card) $('#acard').appendChild(cardEl(q.card, many ? 110 : 150));
+    $$('#sheetBody [data-i]').forEach(b => b.onclick = () => answer(+b.dataset.i));
     return;
   }
   if (q.kind === 'input') {
@@ -972,7 +1112,8 @@ function renderAsk(q) {
   const optText = o => cleanText(o.card ? (o.sa ? saLabel(o) : o.label && !/^\w[\w ,'-]* \(\d+\)$/.test(o.label) ? o.label : (o.card.tname || o.card.name)) : o.player !== undefined ? (o.player === myId ? 'Tu' : 'IA') : o.label);
   const optBtn = i => { const o = opts[i]; return `<button class="opt" data-i="${i}">${numeric || big ? '' : o.sa && o.card && o.card.img ? '' : `<span class="n">${i + 1}</span>`}<span style="flex:1">${esc(optText(o))}</span></button>`; };
   const firstBottom = /vicino al fondo|closest to bottom/i.test(q.top || ''), toBottom = /fondo|bottom/i.test(q.title || '');
-  const sub = info ? '' : isOrder ? (firstBottom ? 'Tocca le carte nell\'ordine che vuoi: la prima toccata sarà la più in fondo.' : toBottom ? 'Tocca le carte nell\'ordine che vuoi: la prima toccata sarà la più vicina alla cima tra quelle messe in fondo.' : 'Tocca le carte nell\'ordine che vuoi: la prima toccata va in cima.') : max === 0 ? '' : numeric && max === 1 ? 'Scegli un valore' : min === max ? (max === 1 ? 'Scegline una' : `Scegline ${max}`) : max === 1 ? (min === 0 ? 'Scegline una (o nessuna)' : 'Scegline una') : `Da ${min} a ${max}`;
+  let sub = info ? '' : isOrder ? (firstBottom ? 'Tocca le carte nell\'ordine che vuoi: la prima toccata sarà la più in fondo.' : toBottom ? 'Tocca le carte nell\'ordine che vuoi: la prima toccata sarà la più vicina alla cima tra quelle messe in fondo.' : 'Tocca le carte nell\'ordine che vuoi: la prima toccata va in cima.') : max === 0 ? '' : numeric && max === 1 ? 'Scegli un valore' : min === max ? (max === 1 ? 'Scegline una' : `Scegline ${max}`) : max === 1 ? (min === 0 ? 'Scegline una (o nessuna)' : 'Scegline una') : `Da ${min} a ${max}`;
+  if (/Applica prima/i.test(q.top || '')) sub = max > 1 ? "Tocca gli effetti nell'ordine in cui applicarli: il primo toccato si applica per primo." : "Tocca l'effetto da applicare per primo.";
   openSheet(`<div class="sh-head"><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>
     ${q.reveal && q.reveal.length ? '<div class="sh-body" style="flex:none;max-height:30%"><div class="ocards" id="rev"></div></div>' : ''}
     ${big ? '<div style="padding:0 16px 6px"><input class="field" id="aq" placeholder="Cerca per nome (in inglese)…" autocomplete="off"></div>' : ''}

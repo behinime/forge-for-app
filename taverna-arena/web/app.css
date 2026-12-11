@@ -247,3 +247,19 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .pbtns .btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #phases{white-space:nowrap;overflow:hidden}
 @media (max-width:380px){.pbtns .btn{font-size:13px;padding-left:8px;padding-right:8px}#phases{font-size:10.5px}}
+
+.sh-head{flex-shrink:0;max-height:38vh;overflow-y:auto}
+.sh-foot{flex-shrink:0}
+.sh-foot[style*="column"]{max-height:45vh;overflow-y:auto}
+.askp{white-space:pre-line}
+.toast{left:12px!important;right:12px!important;margin:0 auto;width:fit-content;max-width:none!important;pointer-events:none}
+.stack{max-height:min(30vh,124px)}
+.pbar .z.btnz{min-height:26px;padding:4px 9px;position:relative}
+.pbar .z.btnz::after{content:'';position:absolute;inset:-6px}
+#phases{min-height:24px;display:flex;align-items:center;justify-content:center}
+.zoom{overflow:auto}
+.zoom .big .pt{font-size:22px}
+.zoom .big .fake .nm{white-space:normal}
+@media (max-height:560px){.hand{height:64px}.stack{max-height:56px}.pmsg{max-height:34px;overflow:auto}.zoom .big{width:min(78vw,340px,calc((100vh - 200px)*63/88))!important}}
+.toast{transform:translateY(-150%)}
+.toast.on{transform:none}

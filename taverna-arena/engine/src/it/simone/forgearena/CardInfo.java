@@ -46,6 +46,8 @@ public final class CardInfo {
             j.addProperty("creature", r.getType().isCreature());
             j.addProperty("commander", r.canBeCommander());
             j.addProperty("partner", r.canBePartnerCommander());
+            j.addProperty("background", r.canBeBackground());
+            j.addProperty("companion", r.getMainPart().getKeywords() != null && String.valueOf(r.getMainPart().getKeywords()).contains("Companion"));
             if (r.canBePartnerCommander()) partnerish.put(asked, r);
             String ot = r.getOracleText() == null ? "" : r.getOracleText();
             j.addProperty("anyN", ot.contains("A deck can have any number") ? 99 : ot.contains("A deck can have up to seven") ? 7 : ot.contains("A deck can have up to nine") ? 9 : 1);

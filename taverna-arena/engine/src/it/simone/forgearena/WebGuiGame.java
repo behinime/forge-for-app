@@ -71,13 +71,25 @@ public class WebGuiGame extends AbstractGuiGame {
     @Override public boolean canPickStackTargets() { return true; }
 
     // ------------------------------------------------------------------ outgoing
-    private volatile boolean muted = false;
+    private volatile boolean muted = false, conceding = false;
     private void send(JsonObject o) { if (!muted) out.send(o.toString()); }
 
     private void markDirty() {
         if (dirty) return;
         dirty = true;
-        pusher.schedule(this::pushState, 40, TimeUnit.MILLISECONDS);
+        try { pusher.schedule(this::pushState, 40, TimeUnit.MILLISECONDS); } catch (java.util.concurrent.RejectedExecutionException ignored) { dirty = false; }
+    }
+
+    /** Thrown into a game thread that asks a question after the game was abandoned, so the thread unwinds
+     *  instead of looping (e.g. a library search re-asking "cancel the search?" forever). */
+    public static final class Abandoned extends RuntimeException {
+        public Abandoned() { super("game abandoned", null, false, false); }
+    }
+    private volatile Thread concedeThread;
+
+    /** Stops this game's helper threads a little later (the last state push still goes out). */
+    private void shutdownLater() {
+        try { pusher.schedule(() -> { pusher.shutdown(); input.shutdown(); }, 3, TimeUnit.SECONDS); } catch (Throwable ignored) { }
     }
 
     public void pushState() {
@@ -209,7 +221,8 @@ public class WebGuiGame extends AbstractGuiGame {
                 for (CardView c : opp.getCommanders()) { int d = p.getCommanderDamage(c); if (d > 0) cd.addProperty(c.getName(), d); }
             }
             j.add("cmdDamage", cd);
-            j.add("hand", cards(p.getHand(), combat, me != null && p.getId() == me.getId()));
+            if (me != null && p.getId() == me.getId()) j.add("hand", cards(p.getHand(), combat, true));
+            else { JsonArray h = new JsonArray(); if (p.getHand() != null) for (CardView c : p.getHand()) { boolean v = false; try { v = mayView(c); } catch (Throwable ignored) { } h.add(card(c, combat, v)); } j.add("hand", h); }
             j.add("battlefield", cards(p.getBattlefield(), combat, true));
             j.add("graveyard", cards(p.getGraveyard(), combat, true));
             j.add("exile", cards(p.getExile(), combat, true));
@@ -408,7 +421,10 @@ public class WebGuiGame extends AbstractGuiGame {
                     gc.selectButtonOk();
                     break;
                 }
-                case "concede": gc.concede(); releasePending(); break;
+                case "concede": concedeThread = Thread.currentThread(); conceding = true; releasePending(); gc.concede(); releasePending();
+                    // the game thread may unwind without reaching finishGame (e.g. abandoned mid-search): report the loss anyway
+                    try { pusher.schedule(() -> { if (!over) { over = true; JsonObject go = new JsonObject(); go.addProperty("t", "gameover"); go.addProperty("winner", "IA"); GameView gv = getGameView(); go.addProperty("turn", gv == null ? 0 : gv.getTurn()); go.addProperty("draw", false); send(go); } }, 1500, TimeUnit.MILLISECONDS); } catch (Throwable ignored) { }
+                    shutdownLater(); break;
                 case "alpha": gc.alphaStrike(); break;
                 case "stops": {
                     stopsMine.clear(); stopsOpp.clear();
@@ -424,6 +440,8 @@ public class WebGuiGame extends AbstractGuiGame {
 
     /** Sends a question to the page and blocks until it answers. */
     private JsonElement ask(String kind, String title, JsonObject extra) {
+        if (muted || conceding) { if (Thread.currentThread() == concedeThread) return JsonNull.INSTANCE; throw new Abandoned(); }
+        if (over) return JsonNull.INSTANCE;
         int id = seq.incrementAndGet();
         CompletableFuture<JsonElement> f = new CompletableFuture<>();
         pending.put(id, f);
@@ -448,6 +466,16 @@ public class WebGuiGame extends AbstractGuiGame {
             SpellAbilityView sa = (SpellAbilityView) item;
             if (sa.getHostCard() != null) j.add("card", card(sa.getHostCard(), null, true));
             j.addProperty("sa", true);
+        } else if (item != null) {
+            // triggers to order and similar wrappers: show the card they come from
+            for (String mn : new String[]{"getHostCard", "getSourceCard", "getCardView", "getView"}) {
+                try {
+                    Object h = item.getClass().getMethod(mn).invoke(item);
+                    if (h instanceof forge.game.card.Card) h = ((forge.game.card.Card) h).getView();
+                    if (h instanceof SpellAbilityView) h = ((SpellAbilityView) h).getHostCard();
+                    if (h instanceof CardView) { j.add("card", card((CardView) h, null, true)); j.addProperty("sa", true); break; }
+                } catch (Throwable ignored) { }
+            }
         }
         j.addProperty("label", label != null ? label : String.valueOf(item));
         return j;
@@ -594,6 +622,7 @@ public class WebGuiGame extends AbstractGuiGame {
         // with modern rules only trample damage to the player needs lethal damage on every blocker
         for (int i = 0; i < targets.size(); i++) {
             if (targets.get(i) == null) continue;
+            if (asUnblocked) continue;
             if (overrideOrder) {
                 int lethal = attacker.getCurrentState().hasDeathtouch() ? 1 : Math.max(0, ((CardView) targets.get(i)).getLethalDamage());
                 int toPlayer = 0; for (int k = 0; k < targets.size(); k++) if (targets.get(k) == null) toPlayer += v.get(k);
@@ -649,7 +678,7 @@ public class WebGuiGame extends AbstractGuiGame {
     /** Labels for the ability menu: identical descriptions (e.g. Force of Will's alternative cost) get their cost added. */
     private static final Map<String, String> ALT_IT = new HashMap<>();
     static {
-        String[][] m = {{"Evoke", "Evocare"}, {"Dash", "Scatto"}, {"Flashback", "Flashback"}, {"Foretold", "Presagio"}, {"Plotted", "Complotto"}, {"Overload", "Sovraccarico"},
+        String[][] m = {{"Evoke", "Evocare"}, {"Dash", "Accelerare"}, {"Flashback", "Flashback"}, {"Foretold", "Predire"}, {"Plotted", "Complottare"}, {"Overload", "Sovraccarico"},
             {"Madness", "Follia"}, {"Escape", "Fuga"}, {"Bestow", "Conferire"}, {"Blitz", "Blitz"}, {"Emerge", "Emergere"}, {"Prowl", "Aggirarsi"}, {"Spectacle", "Spettacolo"},
             {"Surge", "Impeto"}, {"Awaken", "Risvegliare"}, {"Disturb", "Disturbare"}, {"Mutate", "Mutare"}, {"Impending", "Imminente"}, {"Warp", "Distorsione"}, {"Harmonize", "Armonizzare"}};
         for (String[] x : m) ALT_IT.put(x[0], x[1]);
@@ -690,7 +719,15 @@ public class WebGuiGame extends AbstractGuiGame {
                 if (sa == null) continue;
                 String cost = sa.getPayCosts() == null ? "" : sa.getPayCosts().toSimpleString();
                 String label = null;
-                if (sa.isCastFaceDown()) label = "Lancia a faccia in giù (creatura 2/2)";
+                forge.card.CardStateName sn = sa.getCardStateName();
+                String stName = sa.getCardState() == null ? "" : forge.util.CardTranslation.getTranslatedName(sa.getCardState().getName());
+                if (sa.isForetelling()) label = "Predire (esilia a faccia in giù, la lanci in un turno successivo)";
+                else if (sa.isPlotting()) label = "Complottare (esilia, la lanci gratis in un turno successivo)";
+                else if (sa.isSpell() && (sn == forge.card.CardStateName.LeftSplit || sn == forge.card.CardStateName.RightSplit)) label = "Lancia " + stName;
+                else if (sa.isSpell() && real.isSplitCard() && sa.getAlternativeCost() == null) label = "Lancia entrambe le metà (Fusione)";
+                else if (sa.isAdventure()) label = "Lancia come Avventura: " + stName;
+                else if (sa.isOmen()) label = "Lancia come Presagio: " + stName;
+                else if (sa.isCastFaceDown()) label = "Lancia a faccia in giù (creatura 2/2)";
                 else if (sa.getAlternativeCost() != null) { String k = sa.getAlternativeCost().name(); label = "Lancia con " + ALT_IT.getOrDefault(k, k); }
                 else if (sa.isFlashback()) label = "Lancia con Flashback";
                 else if (sa.isSpell() && plain != null && !cost.equals(plain) && sa.getCardState() == plainState) label = "Lancia con il costo alternativo";
@@ -782,9 +819,11 @@ public class WebGuiGame extends AbstractGuiGame {
         try {
             GameView g = getGameView();
             IGameController gc = getGameController();
+            concedeThread = Thread.currentThread();
             muted = true;
             if (!over && g != null && !g.isGameOver() && gc != null) gc.concede();
         } catch (Throwable ignored) { }
+        shutdownLater();
     }
 
     /** Answers every open question with "nothing", so a game thread waiting on the page can move on. */
@@ -795,6 +834,7 @@ public class WebGuiGame extends AbstractGuiGame {
 
     @Override public void finishGame() {
         over = true;
+        shutdownLater();
         releasePending();
         pushState();
         GameView g = getGameView();
