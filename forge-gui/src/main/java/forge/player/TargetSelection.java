@@ -68,6 +68,9 @@ public class TargetSelection {
         return ability.isTrigger() || getTgt().getMandatory();
     }
 
+    private java.util.Collection<?> previousTargets;
+    public void setPreviousTargets(final java.util.Collection<?> prev) { previousTargets = prev; }
+
     public final boolean chooseTargets(Integer numTargets, Collection<Integer> divisionValues, Predicate<GameObject> filter, boolean optional, boolean canFilterMustTarget) {
         if (!ability.usesTargeting()) {
             throw new RuntimeException("TargetSelection.chooseTargets called for ability that does not target - " + ability);
@@ -320,7 +323,7 @@ public class TargetSelection {
         final InputSelectStackItems inp = new InputSelectStackItems(controller, min, max, choices, ability);
         inp.setMessage(TextUtil.fastReplace(getTgt().getVTSelection(), "CARDNAME", ability.getHostCard().toString()));
         inp.setCancelAllowed(!mandatory);
-        inp.suggestTopChoice();
+        inp.suggestTopChoice(previousTargets);
         inp.showAndWait();
 
         if (inp.hasCancelled()) {

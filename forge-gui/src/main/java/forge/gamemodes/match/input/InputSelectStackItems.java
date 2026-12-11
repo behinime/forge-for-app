@@ -46,9 +46,16 @@ public class InputSelectStackItems extends InputSyncronizedBase {
      * When a target is required, pre-selects the top choice so OK is enabled from the start and Space accepts it.
      * The first tap in the stack view replaces this suggestion, so tapping works as it did without it.
      */
-    public void suggestTopChoice() {
+    public void suggestTopChoice() { suggestTopChoice(null); }
+
+    /** preselects the previous target (copies keep it), else the topmost item of another player, else the top item */
+    public void suggestTopChoice(final java.util.Collection<?> previous) {
         if (min > 0 && !choices.isEmpty() && selected.isEmpty()) {
-            suggested = choices.get(0);
+            SpellAbilityStackInstance pick = null;
+            if (previous != null) for (final SpellAbilityStackInstance si : choices) if (previous.contains(si.getSpellAbility())) { pick = si; break; }
+            if (pick == null && sa != null && sa.getActivatingPlayer() != null) for (final SpellAbilityStackInstance si : choices) if (si.getActivatingPlayer() != null && !si.getActivatingPlayer().equals(sa.getActivatingPlayer())) { pick = si; break; }
+            if (pick == null) pick = choices.get(0);
+            suggested = pick;
             selected.add(suggested);
         }
     }

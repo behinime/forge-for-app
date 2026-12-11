@@ -2744,6 +2744,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         }
         final TargetChoices oldTarget = sa.getTargets();
         final TargetSelection select = new TargetSelection(this, sa);
+        select.setPreviousTargets(com.google.common.collect.Lists.newArrayList(oldTarget));
         sa.clearTargets();
         if (select.chooseTargets(oldTarget.size(), sa.isDividedAsYouChoose() ? Lists.newArrayList(oldTarget.getDividedValues()) : null, filter, optional, false)) {
             return sa.getTargets();

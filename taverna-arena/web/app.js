@@ -302,7 +302,7 @@ function cardSheet(d, card) {
     d.cards.forEach(c => { if (c !== mate) c.cmdr = false; });
     if ((card.q || 1) > 1 && (card.anyN || 1) > 1) { const rest = Object.assign({}, card, {q: card.q - 1, cmdr: false, comp: false}); d.cards.splice(d.cards.indexOf(card) + 1, 0, rest); }
     else if (d.cards.some(c => c !== card && c.n === card.n && (c.cmdr || c.comp))) { closeSheet(); toast(card.n + ' è già il tuo comandante o compagno', 4000); return; }
-    if ((card.q || 1) > 1 && !((card.anyN || 1) > 1)) setTimeout(() => toast(`Le altre ${card.q - 1} copie di ${card.n} sono state tolte: in Commander è una sola`, 4500), 1500);
+    if ((card.q || 1) > 1 && !((card.anyN || 1) > 1)) { const dq = card.q - 1, dn = card.n; setTimeout(() => toast(dq > 1 ? `Le altre ${dq} copie di ${dn} sono state tolte: in Commander è una sola` : `L'altra copia di ${dn} è stata tolta: in Commander è una sola`, 4500), 1500); }
     card.cmdr = true; card.comp = false; card.q = 1; touch(d); saveDecks(); closeSheet(); renderDeck();
     toast(mate ? mate.n + ' e ' + card.n + ' sono i comandanti' : card.n + ' è il comandante');
   };
@@ -397,17 +397,18 @@ $('#btnImport').onclick = () => { $('#impName').value = ''; $('#impText').value 
 const normName = n => String(n).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00c6/g, 'Ae').replace(/\u00e6/g, 'ae').replace(/\s+/g, ' ').trim();
 function parseList(text) {
   const out = []; let sec = '', blankAfterCards = false, newBlock = false, tail = [];
-  const lines = String(text).replace(/[\u200B-\u200D\uFEFF]/g, '').split(/\r?\n/).map(l => l.trim().replace(/\*\*/g, '').replace(/^[-*•·]\s+/, '').replace(/^(\d+)[.)]\s+(?=[A-Za-z])/, (m, n) => /^\d+[.)]\s/.test(m) ? '1 ' : m));
+  const lines = String(text).replace(/[\u200B-\u200D\u2060\u00AD\uFEFF]/g, '').split(/\r?\n/).map(l => l.trim().replace(/\*\*/g, '').replace(/^[-*•·]\s+/, '').replace(/^\d+[.)]\s+(?=\d+\s*x?\s)/i, '').replace(/^(\d+)[.)]\s+(?=[A-Za-z])/, (m, n) => /^\d+[.)]\s/.test(m) ? '1 ' : m).replace(/^#{2,}\s*/, '').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*(\(\d+\))\s*:\s*$/i, '$1 $2').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s+[—–-]\s+(?=\S)/i, '$1: '));
   // a plain list of names (no quantities): one copy each
   const hasQty = lines.some(l => /^\s*\d+\s*x?\s*\S/i.test(l));
   let restoreSec = null;
   for (let line of lines) {
+    let inl = false;
     if (restoreSec !== null) { sec = restoreSec; restoreSec = null; }
     line = line.trim();
-    { const ih = line.match(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*:\s*(\S.*)$/i); if (ih) { restoreSec = sec; sec = ih[1].toUpperCase(); line = ih[2]; if (!/^\d/.test(line)) line = '1 ' + line; } }
-    if (hasQty && /COMMANDER|COMANDANT|COMPANION|COMPAGNO/.test(sec) && !/^\d/.test(line) && !/^(\[|\/\/|#)/.test(line) && line && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|compagno|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?(\s*\(\d+\))?$/i.test(line)) line = '1 ' + line;
+    { const ih = line.match(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*:\s*(\S.*)$/i); if (ih) { restoreSec = sec; sec = ih[1].toUpperCase(); line = ih[2]; if (!/^\d/.test(line)) line = '1 ' + line; inl = true; } }
+    if (hasQty && /COMMANDER|COMANDANT|COMPANION|COMPAGNO/.test(sec) && !/^\d/.test(line) && !/^(\[|\/\/|#)/.test(line) && line && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|compagno|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?(\s*\(\d+\))?$/i.test(line) && !/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\)$/.test(line)) line = '1 ' + line;
     if (!line) { if (out.length) { blankAfterCards = true; newBlock = true; } if (/COMMANDER|COMANDANT|COMPANION|COMPAGNO/.test(sec) && out.length) sec = ''; continue; }
-    if (!hasQty && !/^(\[|\/\/|#)/.test(line) && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|compagno|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?$/i.test(line) && !/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\)$/.test(line)) line = '1 ' + line;
+    if (!hasQty && !inl && !/^(\[|\/\/|#)/.test(line) && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|compagno|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?$/i.test(line) && !/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\)$/.test(line)) line = '1 ' + line;
     let sb = false;
     if (/^SB:\s*/i.test(line)) { line = line.replace(/^SB:\s*/i, ''); sb = true; }
     let h = null;
@@ -418,7 +419,7 @@ function parseList(text) {
     if (/MAYBEBOARD|CONSIDERING|METADATA|TOKENS?$/.test(sec)) continue;
     const m = line.match(/^(\d+)(?:\s*x\s+|x(?=[A-Za-z])|\s+)(.+)$/i); if (!m) continue;
     const side = sb || /SIDEBOARD/.test(sec), comp = /COMPANION|COMPAGNO/.test(sec);
-    let rest = m[2]; const cmdrTag = /\*CMDR\*|#\s*!Commander/i.test(rest);
+    let rest = m[2]; const cmdrTag = /\*CMDR\*|#\s*!Commander|\s\((commander|comandante)\)\s*$/i.test(rest); rest = rest.replace(/\s+\((commander|comandante)\)\s*$/i, '');
     rest = rest.replace(/\s*\^[^^]*\^/g, '').replace(/\s+\*[A-Z]+\*/gi, '').replace(/\s+#.*$/, '').trim();
     let cats = ''; const cm = rest.match(/\s+\[([^\]]*)\]\s*$/);
     if (cm) { cats = cm[1]; rest = rest.slice(0, cm.index).replace(/\s+\*[A-Z]+\*/gi, '').trim(); }
@@ -519,7 +520,8 @@ function cardImg(c) {
   if (imgByName[k] !== undefined) return imgByName[k];
   return c.token ? '' : namedImg(c.name);
 }
-const CNT = {LORE: 'saga', LOYALTY: 'fed.', DEFENSE: 'dif.', CHARGE: 'car.', TIME: 'tempo', STUN: 'stord.', SHIELD: 'scudo', OIL: 'olio', AGE: 'età', FADE: 'svan.', ENERGY: 'energia', POISON: 'veleno', EXPERIENCE: 'esper.'};
+const PCI = {ENERGY: '⚡', EXPERIENCE: '✧', RAD: '☢', TICKET: '🎟'};
+const CNT = {LORE: 'cap.', LOYALTY: 'fed.', DEFENSE: 'dif.', CHARGE: 'car.', TIME: 'tempo', STUN: 'stord.', SHIELD: 'scudo', OIL: 'olio', AGE: 'età', FADE: 'svan.', ENERGY: 'energia', POISON: 'veleno', EXPERIENCE: 'esper.'};
 let nameById = {}, attachMap = {};
 function cardEl(c, w, opt = {}) {
   const el = document.createElement('div');
@@ -547,9 +549,27 @@ function cardEl(c, w, opt = {}) {
   if (c.tapped && opt.field) { const w2 = document.createElement('div'); w2.className = 'tapw'; w2.style.width = (w * 88 / 63) + 'px'; w2.style.height = w + 'px'; w2.appendChild(el); return w2; }
   return el;
 }
+// English text left after cleanText: show the matching paragraph of the card's Italian oracle instead
+const EN_W = /\b(the|you|your|target|creatures?|until|of|and|with|that|this|cards?|each|players?|gets?|gains?|puts?|from|into|onto|enters|its|their|it|or|may|if|then|controls?|returns?|exile|create|tokens?|draws?|life|damage|deals|other|can't|has|have|instead|when|whenever|at|beginning|turn|opponent|two|three|four|five|colorless|destroy|creates|discards?|sacrifices?|search|library|graveyard|battlefield|counters?|attacking|blocking|spell|ability|value|less|more|power|toughness|green|red|blue|black|white|instead|tapped|untap)\b/gi;
+const enIsh = t => (String(t).match(EN_W) || []).length >= 2;
+function paraIt(t, card) {
+  if (!card || !card.orac || !card.oracEn || !enIsh(t)) return null;
+  const en = card.oracEn.split(/\n+/).map(x => x.trim()).filter(Boolean), it = card.orac.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  if (en.length !== it.length) return null;
+  const nm = [card.name, card.tname].filter(Boolean).map(x => x.toLowerCase());
+  const norm = x => { x = String(x).toLowerCase().replace(/\([^)]*\)/g, ' '); for (const n of nm) x = x.split(n).join(' '); return new Set(x.replace(/[^a-z0-9{}\/+\-' ]/g, ' ').split(/\s+/).map(w => w.replace(/'s$/, '')).filter(w => w.length > 2)); };
+  const tw = norm(t); if (tw.size < 3) return null;
+  let best = -1, bs = 0, second = 0;
+  en.forEach((p, i) => { const ps = norm(p); if (!ps.size) return; let hit = 0; for (const w of tw) if (ps.has(w)) hit++; const sc = 2 * hit / (tw.size + ps.size); if (sc > bs) { second = bs; bs = sc; best = i; } else if (sc > second) second = sc; });
+  if (best < 0 || bs < 0.45 || bs - second < 0.08) return null;
+  const r = it[best].replace(/\s*\([^)]*\)\s*$/, '').trim();
+  return r || null;
+}
+const swName = (t, en, it) => String(t).replace(new RegExp('(?<![\\wÀ-ÿ])' + en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\wÀ-ÿ])', 'g'), () => it);
 function stackTxt(s) {
   let t = cleanText(s.text || '');
   if (!s.src) return t;
+  if (enIsh(t)) { const raw = String(s.text || '').replace(/^[^-]{1,60} - /, ''); const pi = paraIt(raw, s.src); if (pi) return pi; }
   const names = [s.src.tname, s.src.name, s.src.tname && tokName(s.src.tname)].filter(Boolean);
   for (const n of names) { if (t === n) return ''; if (t.startsWith(n + ' - ')) t = t.slice(n.length + 3); else if (t.startsWith(n + ' ')) t = t.slice(n.length + 1); }
   return t;
@@ -702,9 +722,9 @@ function renderGame() {
   const lm = msg.match(/Poni (\d+) carte in fondo/);
   if (lm) msg = +lm[1] ? `Mulligan: tocca ${lm[1] === '1' ? 'la carta' : lm[1] + ' carte'} da mettere in fondo al grimorio, poi OK.` : 'Fatto: premi OK per confermare (tocca di nuovo una carta per cambiarla).';
   { const nm = {}; G.players.forEach(pl => [...(pl.hand || []), ...(pl.battlefield || []), ...(pl.graveyard || []), ...(pl.exile || []), ...(pl.command || [])].forEach(c => { if (c && c.name && c.tname && c.tname !== c.name && c.name.length > 3) nm[c.name] = c.tname; })); (G.stack || []).forEach(x => { const c = x.src; if (c && c.name && c.tname && c.tname !== c.name) nm[c.name] = c.tname; }); if (G.pcName && G.pcTname && G.pcName !== G.pcTname) nm[G.pcName] = G.pcTname;
-    const ks = Object.keys(nm).sort((a, b) => b.length - a.length); for (const k of ks) if (msg.includes(k)) msg = msg.split(k).join(nm[k]); }
-  msg = msg.replace(/^(.{3,60}?)\s+\1\s+-\s+/, '$1 - ').replace(/^(.{3,60}?)\s+-\s+\1\s+-\s+/, '$1 - ');
-  { const cl = cleanText(msg).split(/\n+/).map(x => x.trim()).filter(Boolean); const li = cl.length - 1;
+    const ks = Object.keys(nm).sort((a, b) => b.length - a.length); for (const k of ks) if (msg.includes(k)) msg = swName(msg, k, nm[k]); }
+  msg = msg.replace(/^(.{3,60}?)(?:\s*\(\d+\))?\s+\1(?:\s*\(\d+\))?\s+-\s+/, '$1 - ').replace(/^(.{3,60}?)\s+-\s+\1\s+-\s+/, '$1 - ');
+  { const cl = cleanText(msg).split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => { if (!G.pcOrac || !enIsh(x)) return x; const m = x.match(/^(.{2,60}?) - (.+)$/); const pi = m && paraIt(m[2], {name: G.pcName, tname: G.pcTname, orac: G.pcOrac, oracEn: G.pcOracEn}); return pi ? m[1] + ' - ' + pi : x; }); const li = cl.length - 1;
     const INSTR = /^(Paga|Seleziona|Scegli|Dividi|Tocca|Esilia|Sacrifica|Scarta|Rivela|Metti)/;
     if (li > 0) { let ii = -1; for (let k = li; k > 0; k--) if (INSTR.test(cl[k])) { ii = k; break; }
       if (ii > 0) { const ins = cl.splice(ii, 1); const hi = cl.findIndex((x, k) => k > 0 && /^\(Fai clic/.test(x)); if (hi > 0) ins.push(cl.splice(hi, 1)[0]); cl.unshift(...ins); } }
@@ -861,7 +881,7 @@ const TXT = [
   [/^Tu ha attivato (.+?) - Scegli una modalità$/, '$1: scegli una modalità'], [/\bTu ha attivato\b/g, 'Hai attivato'],
   [/\bTu hai (vinto|perso)s? il lancio/g, 'Hai $1 il lancio'], [/\bIA hai (vinto|perso)s? il lancio/g, "L'IA ha $1 il lancio"], [/\bTu ha ottenuto\b/g, 'Hai ottenuto'],
   [/^Tu rivela:/gm, 'Riveli:'], [/^IA rivela:/gm, "L'IA rivela:"], [/\bTu vince lo scontro/g, 'Vinci lo scontro'], [/\bIA vince lo scontro/g, "L'IA vince lo scontro"], [/\. CMC= (\d+)/g, ' (valore di mana $1)'],
-  [/^Tu ha scelto Tu$/, 'Hai scelto te stesso'], [/^Tu ha scelto (.+)$/, 'Hai scelto: $1'], [/^IA ha scelto Tu$/, "L'IA ha scelto te"], [/^IA ha scelto (.+)$/, "L'IA ha scelto: $1"],
+  [/^Tu ha scelto Tu$/, 'Hai scelto te stesso'], [/^Tu ha scelto (.+)$/, (m, x) => 'Hai scelto: ' + (CTYPE[x] || x)], [/^IA ha scelto Tu$/, "L'IA ha scelto te"], [/^IA ha scelto (.+)$/, (m, x) => "L'IA ha scelto: " + (CTYPE[x] || x)],
   [/Voti attuali:\{(.+?)=\[(.+?)\]\}/g, 'Voti: $1 ← $2'], [/\bIA vota\b/g, "L'IA vota"], [/\bTu voti?\b/g, 'Voti'],
   [/Scegli un tipo di creature/g, 'Scegli un tipo di creatura'], [/Esuma quante carte\?/g, 'Quante carte vuoi esiliare dal cimitero?'],
   [/Metti %s in cima o in fondo del tuo grimorio\?/g, 'Metti la carta in cima o in fondo al tuo grimorio?'],
@@ -892,7 +912,7 @@ const TXT = [
   [/\b(Tu|IA) exiles the top (\w+) cards of their library/g, (m, w, n) => `${w === 'Tu' ? 'Esili' : "L'IA esilia"} le prime ${NUM_IT[n] || n} carte del grimorio`],
   [/\b(Tu|IA) creates? (.+?)\./g, (m, w, x) => `${w === 'Tu' ? 'Crei' : "L'IA crea"} ${x}.`],
   [/\bTu and IA (\w+)/g, 'Tu e IA $1'],
-  [/^(.+?) - Destroy (.+?)\s*\.?$/g, '$1 - Distrugge $2.'], [/^(.+?) - Copy (.+?)\s*\.?$/g, '$1 - Copia $2.'], [/^(.+?) - Counter (.+?)'s ability\.?$/g, "$1 - Neutralizza l'abilità di $2."], [/^(.+?) - Counter (.+?)\s*\.?$/g, '$1 - Neutralizza $2.'],
+  [/^(.+?) - Destroy (.+?)\s*\.?$/g, '$1 - Distruggi $2.'], [/^(.+?) - Copy (.+?)\s*\.?$/g, '$1 - Copia $2.'], [/^(.+?) - Counter (.+?)'s ability\.?$/g, "$1 - Neutralizza l'abilità di $2."], [/^(.+?) - Counter (.+?)\s*\.?$/g, '$1 - Neutralizza $2.'],
   [/^(.+?) - Return (.+?) to (?:its|their) owner's hand\.?$/g, '$1 - Fa tornare $2 in mano al proprietario.'],
   [/\bReturn (.+?) from the graveyard to their owner's hand\.?/g, 'Riprendi $1 dal cimitero in mano.'],
   [/\bSacrifice (.+?) at the beginning of the next end step\.?/g, "Sacrifica $1 all'inizio della prossima sottofase finale."],
@@ -940,7 +960,7 @@ const PRE = [
   [/\bReturn target permanent to its owner's hand\./g, 'Fai tornare in mano al proprietario un permanente bersaglio.'],
   [/ - Return (.+?) to (?:its|their) owner's hand\./g, ' - Fa tornare $1 in mano al proprietario.'],
   [/ - Counter ([^.\n]+?)\s*\./g, ' - Neutralizza $1.'],
-  [/ - Destroy ([^.\n]+?)\s*\./g, ' - Distrugge $1.'],
+  [/ - Destroy ([^.\n]+?)\s*\./g, ' - Distruggi $1.'],
   [/ - Exile ([^.\n]+?)\s*\./g, ' - Esilia $1.'],
   [/ - (.+?) fights ([^.\n]+?)\s*\./g, ' - $1 lotta con $2.'],
   [/\(\[([^\]]*)\]\)/g, '$1'],
@@ -1029,7 +1049,7 @@ const D06_POST = [
   [/\b(danni|danno) a IA\b/g, "$1 all'IA"],
   [/\battaccare IA\b/g, "attaccare l'IA"],
   [/\bPeschi una carta\. Pesca una carta\./g, 'Peschi una carta.'],   // Growth Spiral
-  [/\b(Distrugge|Esilia) target ([\w ',\/]+?)(?=\.|$)/g, (m, v, w) => { const vb = v === 'Distrugge' ? 'Distruggi ' : 'Esilia ';
+  [/\b(Distrugge|Distruggi|Esilia) target ([\w ',\/]+?)(?=\.|$)/g, (m, v, w) => { const vb = v !== 'Esilia' ? 'Distruggi ' : 'Esilia ';
     let t = tgtIt(w, true); if (t) return vb + t;
     const k = w.indexOf(','); if (k > 0) { t = tgtIt(w.slice(0, k), true); if (t) return vb + t + w.slice(k); }
     return m; }],
@@ -1138,10 +1158,25 @@ TXT.unshift(...E06_PRE); TXT.push(...E06_POST);
 
 /* round 5 extra rules */
 const R5_PRE = [
+  [/\bPay (\d+) life:/g, 'Paga $1 punti vita:'], [/\bTap an untapped ([A-Z]\w+) you control:/g, 'TAPpa un $1 STAPpato che controlli:'],
+  [/^Choose keyword to grant$/, 'Scegli la parola chiave da conferire'], [/^Choose$/, 'Scegli'], [/^Do not discard a card\.?$/, 'Non scartare'],
+  [/\b(Tu|IA) assigns:\s*/g, (m, w) => (w === 'Tu' ? 'Assegni: ' : "L'IA assegna: ")], [/\bassigns:/g, 'assegna:'],
+  [/^Enlist Attackers\?$/, 'Arruolare con gli attaccanti?'], [/\bPay for Offspring\?\s*/g, 'Pagare Prole? '], [/\bPay for Casualty\?\s*Sacrifice an? /g, 'Pagare Danno collaterale? Sacrifica '], [/\bPay for Casualty\?/g, 'Pagare Danno collaterale?'],
+  [/\bReturn an? Creature\.tapped you control to its owner's hand\b/g, 'fai tornare in mano una creatura TAPpata che controlli'],
+  [/\bChoose amount for (Squad|Replicate):?\s*((?:\{\w+\})*)/gi, (m, k, c) => `Quante volte paghi ${/squad/i.test(k) ? 'Squadra' : 'Replicare'}${c ? ' ' + c : ''}?`],
+  [/\bChoose X for Casualty\b/g, 'Scegli X per Danno collaterale'],
+  [/\bwith mana value (\d+) or less\b/g, 'con valore di mana pari o inferiore a $1'], [/\bwith mana value (\d+) or greater\b/g, 'con valore di mana pari o superiore a $1'],
+  [/\bcosto di mana convertito\b/g, 'valore di mana'],
+  [/\bpuoi fai tornare\b/g, 'puoi far tornare'],
+  [/\ba un giocatore bersaglio o planeswalker\b/g, 'a un giocatore o planeswalker bersaglio'], [/\ba una creatura bersaglio o planeswalker\b/g, 'a una creatura o planeswalker bersaglio'],
+  [/\bAs ([^.]+?) enters, choose a player\.?/g, 'Mentre $1 entra, scegli un giocatore.'],
+  [/\b([^.\n]+?) enters with (\w+) (defense|loyalty|\+1\/\+1|lore) counters on it\.?/g, (m, x, n, k) => `${x} entra con ${(typeof NUM_IT !== 'undefined' && NUM_IT[n]) || n} segnalini ${({defense: 'difesa', loyalty: 'fedeltà', lore: 'sapere'})[k] || k}.`],
+  [/^Radiation: (?:Radiation: )?/g, 'Radiazioni: '],
+  [/\bAt the beginning of your precombat main phase, if you have any rad counters, mill that many cards\. For each nonland card milled this way, you lose 1 life and a rad counter\./g, "All'inizio della tua prima fase principale, se hai segnalini radiazione, macini altrettante carte. Per ogni carta non terra macinata in questo modo, perdi 1 punto vita e un segnalino radiazione."],
   [/\bcon cui attaccare Tu o\b/g, 'con cui attaccarti o'],
   [/\b(?:Exile|Esilia) target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast this spell\./g, 'Esilia un permanente non terra bersaglio con valore di mana pari o inferiore al numero di colori di mana spesi per lanciare questa magia.'],
   [/\bIf this spell was kicked, instead destroy target creature (?:or|o) planeswalker\./g, 'Se questa magia è stata potenziata, distruggi invece una creatura o un planeswalker bersaglio.'],
-  [/\bCloaked (Scudo|Ward)\b/g, '$1'],
+  [/\bCloaked\s+(Scudo|Ward)\b/g, '$1'],
   [/\b(?:Exile|Esilia) a creature you control:/g, 'Esilia una creatura che controlli:'], [/\b(Sacrifice|Sacrifica) an? (creature|artifact|land|Goblin|permanent):/g, (m, v, w) => 'Sacrifica ' + ({creature: 'una creatura', artifact: 'un artefatto', land: 'una terra', Goblin: 'un Goblin', permanent: 'un permanente'})[w] + ':'],
   [/\b(?:Untap|STAPpa) this artifact\b/g, 'STAPpa questo artefatto'], [/\bAggiungi \{(\w)\} for each (\w+) you control\b/g, 'Aggiungi {$1} per ogni $2 che controlli'], [/\bAdd \{(\w)\} for each (\w+) you control\b/g, 'Aggiungi {$1} per ogni $2 che controlli'],
   [/\b(Tu|IA) reveals the top card of their library\b/g, (m, w) => w === 'Tu' ? 'Riveli la prima carta del tuo grimorio' : "L'IA rivela la prima carta del suo grimorio"],
@@ -1162,7 +1197,7 @@ const R5_PRE = [
   [/\b([Pp]edin[ae]) Pescare\b/g, '$1 Pesce'], [/\bPescare Gettone\b/g, 'Pedina Pesce'],
   [/\b(?:Cloaked )?Ward[—–-]?\s*\{(\d+)\} \(Whenever this permanent becomes the target of a spell or ability an opponent controls, counter it unless that player pays \{\d+\}\.\)/g, 'Scudo {$1} (neutralizza la magia o abilità avversaria che lo bersaglia, a meno che non paghi {$1})'],
   [/\bWard[—–-]\s*(?:Pay|Paga) (\d+) life\.?/g, 'Scudo: paga $1 punti vita.'], [/\bda grimorio and cimitero tuo\b/g, 'dal tuo grimorio o cimitero'], [/\bin (esilio|cimitero|grimorio) tuo\b/g, 'nel tuo $1'],
-  [/^Scegli quale bloccante attaccare con (.+)$/gm, "Scegli chi attacca $1: tocca la barra dell'IA o un suo planeswalker/battaglia"],
+  [/^Scegli quale bloccante attaccare con (.+)$/gm, "Scegli chi attaccare con $1: tocca la barra dell'IA o un suo planeswalker/battaglia"],
   [/\bSpend this mana only to cast a creature spell of the chosen type, and that spell can't be countered\./g, 'Spendi questo mana solo per lanciare una magia creatura del tipo scelto; quella magia non può essere neutralizzata.'],
   [/\bSpend this mana only to cast creature spells\./g, 'Spendi questo mana solo per lanciare magie creatura.'],
   [/\bAdd X mana of any one color, where X is 1 plus the exiled creature's mana value\./g, 'Aggiungi X mana di un qualsiasi colore, dove X è 1 più il valore di mana della creatura esiliata.'],
@@ -1200,10 +1235,13 @@ const R5_PRE = [
 ];
 const R5_POST = [
   [/\bTarget creature prende\b/g, 'Una creatura bersaglio prende'], [/([a-zà-ù)])\.([A-Z])/g, '$1. $2'], [/\b(Sacrifica|Esilia) a creature you control\b/g, '$1 una creatura che controlli'],
-  [/\bSeleziona (?:fino a )?(\d+) (\w+)\/i per sacrifica\.?/g, (m, n, t) => `Scegli ${n === '1' ? '1 permanente' : n + ' permanenti'} da sacrificare.`],
+  [/\bSeleziona (fino a )?(\d+) (\w+)\/i per sacrifica\.?/g, (m, u, n, t) => { const w = /^creature?$/i.test(t) ? ['creatura', 'creature'] : /^(artifact|artefatt)/i.test(t) ? ['artefatto', 'artefatti'] : /^(land|terr)/i.test(t) ? ['terra', 'terre'] : ['permanente', 'permanenti']; return `Scegli ${u ? 'fino a ' : ''}${n === '1' ? (u ? '1 ' : 'un') + (u ? w[0] : (w[0] === 'terra' || w[0] === 'creatura' ? 'a ' : ' ') + w[0]) : n + ' ' + w[1]} da sacrificare.`; }],
   [/\bSeleziona altre (\d+) land da scartare/g, (m, n) => `Scegli ${n === '1' ? 'una terra' : n + ' terre'} da scartare`],
-  [/\bdal tuo mano\b/g, 'dalla tua mano'],
-  [/\bBersaglio principale:/g, 'Già scelto:'],
+  [/\bdal tuo mano\b/g, 'dalla tua mano'], [/\btipo di basic land\b/g, 'tipo di terra base'],
+  [/\b(crea|crei|creates?|Crei|Crea|Create) (a|an|one|two|three|four|five|six|\d+) (?:(\d+\/\d+) )?((?:colorless|white|blue|black|red|green)(?:(?:,| and) (?:white|blue|black|red|green))* )?([A-Z]\w+(?: [A-Z]\w+)?) (?:creature |artifact )?(?:Token )?tokens?\b/g, (m, v, n, pt, col, ty) => { const N = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6}[n] || +n; const NW = ['', 'una', 'due', 'tre', 'quattro', 'cinque', 'sei'][N] || N; const TY = {Map: 'Mappa', Treasure: 'Tesoro', Food: 'Cibo', Clue: 'Indizio', Blood: 'Sangue', Snake: 'Serpente', Soldier: 'Soldato', Goblin: 'Goblin', Zombie: 'Zombie', Spirit: 'Spirito', Saproling: 'Saprolingio', Elf: 'Elfo', Warrior: 'Guerriero', Human: 'Umano', Thopter: 'Tottero', Construct: 'Costrutto', Insect: 'Insetto', Bird: 'Uccello', Cat: 'Felino', Wolf: 'Lupo', Beast: 'Bestia', Servo: 'Servitore', Germ: 'Germe', Powerstone: 'Pietra del Potere', Incubator: 'Incubatrice', Junk: 'Rottame'}; const t = TY[ty] || (typeof CTYPE !== 'undefined' && CTYPE[ty]) || ty; const vb = /^(crei|Crei)$/.test(v) ? (v === 'Crei' ? 'Crei' : 'crei') : /^C/.test(v) ? 'Crea' : 'crea'; return `${vb} ${NW} pedin${N === 1 ? 'a' : 'e'} ${t}${pt ? ' ' + pt : ''}`; }],
+  [/\buna carta artifact or creature\b/g, 'un artefatto o una creatura'], [/\bAs an additional cost to cast this spell, sacrifice an artifact or creature\./g, 'Come costo addizionale per lanciare questa magia, sacrifica un artefatto o una creatura.'],
+  [/\bBersaglio principale:/g, 'Già scelto:'], [/\)(Quando|Ogni|Se|Alla|All'|Finché|Puoi)\b/g, ') $1'],
+  [/^(.+?) - Pay X life, then look at the top X cards of your library\. Put one of those cards into your hand, and exile the rest\.?$/, '$1 - Paga X punti vita, poi guarda le prime X carte del tuo grimorio. Aggiungi una di quelle carte alla tua mano ed esilia le altre.'],
 ];
 TXT.unshift(...R5_PRE); TXT.push(...R5_POST);
 
@@ -1220,7 +1258,7 @@ function renderBar(el, p, mine) {
   const cd = Object.values(p.cmdDamage || {}).reduce((a, b) => Math.max(a, b), 0);
   el.innerHTML = `<div class="pav ${cmdr && cmdr.art ? '' : mine ? 'art-r' : 'art-g'}" style="${cmdr && cmdr.art ? `background-image:url('${cmdr.art}')` : ''}"></div>
    <div class="pi"><div class="pn">${p.prio ? '<span class="prio"></span>' : ''}${esc(mine ? 'Tu' : 'IA')} · ${esc(cmdrNames(mine) || p.name)}</div>
-   <div class="pz">${mine ? '' : (p.hand || []).some(c => !c.hidden) ? `<button class="z btnz" data-z="hand">✋ ${p.handN}</button>` : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span>${(p.library || []).length ? `<button class="z btnz${zmark(p.library)}" data-z="library">👁 ${p.library.length}</button>` : ''}<button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${Object.entries(p.counters || {}).map(([k, v]) => `<span class="z">${/poison/i.test(k) ? '☠ ' + v + '/10' : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase())}</span>`).join('')}<span class="mana">${mana}</span></div></div>
+   <div class="pz">${mine ? '' : (p.hand || []).some(c => !c.hidden) ? `<button class="z btnz" data-z="hand">✋ ${p.handN}</button>` : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span>${(p.library || []).length ? `<button class="z btnz${zmark(p.library)}" data-z="library">👁 ${p.library.length}</button>` : ''}<button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${Object.entries(p.counters || {}).map(([k, v]) => `<span class="z" title="${esc(CNT[k.toUpperCase()] || k.toLowerCase())}">${/poison/i.test(k) ? '☠ ' + v + '/10' : PCI[k.toUpperCase()] ? PCI[k.toUpperCase()] + v : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase())}</span>`).join('')}<span class="mana">${mana}</span></div></div>
    <div class="cmdz"></div><div class="life">${p.life}</div>`;
   // command zone (commander castable from there)
   const cz = el.querySelector('.cmdz');
@@ -1286,21 +1324,23 @@ function answer(v) {
   Bridge.action({a: 'answer', q: q.q, v});
   if (G) renderGame();
 }
+const CTYPE = {"Zombie":"Zombie","Griffin":"Grifone","Eye":"Occhio","Demon":"Demone","Treefolk":"Silvantropo","Horror":"Orrore","Lammasu":"Lammasu","Spirit":"Spirito","Specter":"Spettro","Drake":"Draghetto","Assembly-Worker":"Addetto-al-Montaggio","Wall":"Muro","Construct":"Costrutto","Spider":"Ragno","Dragon":"Drago","Ooze":"Melma","Gnome":"Gnomo","Insect":"Insetto","Angel":"Angelo","Illusion":"Illusione","Crocodile":"Coccodrillo","Cat":"Felino","Drone":"Drone","Turtle":"Tartaruga","Avatar":"Avatar","Ouphe":"Ouphe","Serpent":"Serpe","Thopter":"Tottero","Shapeshifter":"Polimorfo","Elemental":"Elementale","Leviathan":"Leviatano","Bird":"Uccello","Whale":"Balena","Lizard":"Lucertola","Dog":"Canide","Beast":"Bestia","Elephant":"Elefante","Dinosaur":"Dinosauro","Fungus":"Fungus","Phoenix":"Fenice","Horse":"Cavallo","Kirin":"Kirin","Monkey":"Scimmia","Sphinx":"Sfinge","Golem":"Golem","Human":"Umano","Myr":"Myr","Siren":"Sirena","Vampire":"Vampiro","Brushwagg":"Burlarbusto","Bear":"Orso","God":"Dio","Nymph":"Ninfa","Elf":"Elfo","Snake":"Serpente","Wolf":"Lupo","Minotaur":"Minotauro","Volver":"Volvero","Demigod":"Semidio","Fish":"Pesce","Crab":"Granchio","Ape":"Scimpanzé","Incarnation":"Incarnazione","Faerie":"Spiritello","Necron":"Necron","Scarecrow":"Spaventapasseri","Harpy":"Arpia","Hydra":"Idra","Toy":"Giocattolo","Giant":"Gigante","Pegasus":"Pegaso","Wizard":"Mago","Soldier":"Soldato","Slith":"Slith","Boar":"Cinghiale","Gorgon":"Gorgone","Archon":"Arconte","Kraken":"Kraken","Wurm":"Wurm","Armadillo":"Armadillo","Mouse":"Topo","Eldrazi":"Eldrazi","Nightmare":"Incubo","Robot":"Robot","Atog":"Atog","Cleric":"Chierico","Aurochs":"Uri","Artificer":"Artefice","Elk":"Alce","Dwarf":"Nano","Scorpion":"Scorpione","Beholder":"Beholder","Leech":"Sanguisuga","Gremlin":"Gremlin","Troll":"Troll","Juggernaut":"Juggernaut","Ox":"Bue","Bat":"Pipistrello","Sliver":"Tramutante","Gargoyle":"Gargoyle","Capybara":"Capibara","Goblin":"Goblin","Centaur":"Centauro","Ogre":"Ogre","Mutant":"Mutante","Hippogriff":"Ippogrifo","Pest":"Peste","Phyrexian":"Phyrexiano","Imp":"Imp","Weird":"Bizzarria","Hellion":"Infernale","Kavu":"Kavu","Wolverine":"Ghiottone","Cyclops":"Ciclope","Dryad":"Driade","Badger":"Tasso","Wraith":"Necrospettro","Homunculus":"Omuncolo","Satyr":"Satiro","Unicorn":"Unicorno","Devil":"Diavolo","Bringer":"Portatore","Sable":"Zibellino","Walrus":"Tricheco","Tyranid":"Tiranide","Orc":"Orco","Rat":"Ratto","Orgg":"Orgg","Octopus":"Piovra","Lhurgoyf":"Lhurgoyf","Goat":"Capra","Efreet":"Efreet","Slug":"Lumaca","Rhino":"Rinoceronte","Shade":"Ombra","Manticore":"Manticora","Skeleton":"Scheletro","Jellyfish":"Medusa","Fox":"Volpe","Chimera":"Chimera","Raccoon":"Procione","Cockatrice":"Coccatrice","Merfolk":"Tritone","Yeti":"Yeti","Vedalken":"Vedalken","Trilobite":"Trilobite","Nautilus":"Nautilo","Coyote":"Coyote","Basilisk":"Basilisco","Shark":"Squalo","Thrull":"Thrull","Hippo":"Ippopotamo","Dreadnought":"Sterminatore","Hag":"Strega","Knight":"Cavaliere","Djinn":"Genio","Mole":"Talpa","Nephilim":"Nephilim","Otter":"Lontra","Antelope":"Antilope","Fractal":"Frattale","Background":"Background","Salamander":"Salamandra","Kithkin":"Kithkin","Frog":"Rana","Sheep":"Pecora","Plant":"Pianta","Oyster":"Ostrica","Gnoll":"Gnoll","Shrine":"Santuario","Scout":"Esploratore","Hyena":"Iena","Jackal":"Segugio","Kobold":"Coboldo","Masticore":"Masticora","Metathran":"Nave","Warrior":"Guerriero","Egg":"Uovo","Mongoose":"Mangusta","Rabbit":"Coniglio","Squirrel":"Scoiattolo","Worm":"Verme","Camel":"Cammello","C'tan":"C'tan","Surrakar":"Surrakar","Saproling":"Saprolingio","Mercenary":"Mercenario","Squid":"Calamaro","Spellshaper":"Mutamagia","Spike":"Pungiglione","Monger":"Commerciante","Shaman":"Sciamano","Synth":"Sintetico","Sponge":"Spugna","Lamia":"Lamia","Varmint":"Pangoratto","Berserker":"Berserker","Rogue":"Farabutto","Druid":"Druido","Monk":"Monaco","Warlock":"Warlock","Assassin":"Assassino","Equipment":"Equipaggiamento","Survivor":"Sopravvissuto","Pirate":"Pirata","Pilot":"Pilota","Archer":"Arciere","Ally":"Alleato","Werewolf":"Mannaro","Detective":"Detective","Advisor":"Consigliere","Kor":"Kor","Samurai":"Samurai","Mount":"Cavalcatura","Aetherborn":"Eteride","Barbarian":"Barbaro","Peasant":"Popolano","Rebel":"Ribelle","Elder":"Antico","Noble":"Nobile","Ranger":"Ranger","Sloth":"Bradipo","Doctor":"Dottore","Halfling":"Halfling","Astartes":"Astartes","Nomad":"Nomade","Citizen":"Cittadino","Ninja":"Ninja","Processor":"Metabolizzatore","Minion":"Servitore","Weasel":"Donnola","Coward":"Vigliacco","Bard":"Bardo","Wombat":"Vombato","Dauthi":"Dauthi","Tiefling":"Tiefling","Homarid":"Homarid","Scientist":"Scienziato","Praetor":"Pretore","Glimmer":"Barlume","Moonfolk":"Lunantropo","Food":"Cibo","Pangolin":"Pangolino","Treasure":"Tesoro","Inquisitor":"Inquisitore","Gith":"Gith","Primarch":"Primarca","Azra":"Azra","Noggle":"Noggle","Clue":"Indizio","Carrier":"Latore","Clown":"Clown","Mite":"Acaro","Snail":"Chiocciola","Soltari":"Soltari","Rigger":"Assemblatore","Custodes":"Custodes","Possum":"Opossum","Skunk":"Puzzola","Beaver":"Castoro","Seal":"Foca","Hamster":"Criceto","Mystic":"Mistico","Porcupine":"Istrice","Plains":"Pianura","Island":"Isola","Swamp":"Palude","Mountain":"Montagna","Forest":"Foresta"};
 function oldModes(txt) {
   // old Italian card texts: "Scegli due X; oppure Y; oppure Z" (Forge cannot split them, so its mode labels stay English)
-  const m = String(txt || '').match(/Scegli (?:uno|due|tre|una o entrambe|uno o più|uno o entrambi)\s*(?:—|-)?\s*([\s\S]+)$/i);
+  const m = String(txt || '').match(/Scegli (?:uno|due|tre|una o entrambe|uno o più|uno o entrambi|una delle opzioni seguenti|una delle seguenti opzioni)\s*(?:—|-|:)?\s*([\s\S]+)$/i);
   if (!m || !/;\s*oppure\s/i.test(m[1])) return null;
   return m[1].split(/;\s*oppure\s+/i).map(x => x.split(/\s*•|\n/)[0].trim().replace(/^./, c => c.toUpperCase()).replace(/([^.])$/, '$1.'));
 }
 function saLabel(o) {
   if (o.modeIdx !== undefined && o.card) { const om = oldModes(o.card.orac || o.card.text); if (om && om[o.modeIdx]) { const pre = String(o.label || '').match(/^\+ [^—]+ — /); return (pre ? pre[0] : '') + om[o.modeIdx]; } }
   let t = cleanText(o.label || '');
+  if (o.card && enIsh(t)) { const pi = paraIt(String(o.label || '').replace(/^[^-]{1,60} - /, ''), o.card); if (pi) t = pi; }
   const n = o.card ? (o.card.tname || o.card.name || '') : '';
   if (n && t.startsWith(n + ' - ')) t = t.slice(n.length + 3);
   return t || n;
 }
 function renderAsk(q) {
-  if (q.card && q.card.tname && q.card.name && q.card.tname !== q.card.name) { const sw = t => t ? String(t).split(q.card.name).join(q.card.tname) : t; q.title = sw(q.title); q.message = sw(q.message); }
+  if (q.card && q.card.tname && q.card.name && q.card.tname !== q.card.name) { const sw = t => t ? swName(t, q.card.name, q.card.tname) : t; q.title = sw(q.title); q.message = sw(q.message); }
   const title = cleanText(q.title || q.message || 'Scegli');
   if (q.kind === 'buttons') {
     const card = q.card ? '<div class="ocards" id="acard"></div>' : '';
@@ -1363,7 +1403,8 @@ function renderAsk(q) {
   const isNum = o => /^\s*-?\d+\s*$/.test(o.label || '');
   const numeric = opts.length && opts.every((o, i) => isNum(o) || (i === opts.length - 1 && i > 0 && !o.card));
   const big = !allCards && opts.length > 30;
-  const optText = o => big && !o.card && o.player === undefined ? String(o.label || '') : cleanText(o.card ? (o.sa ? (isOrder ? (o.card.tname || o.card.name) + ': ' : '') + saLabel(o) : o.label && !/^\w[\w ,'-]* \(\d+\)$/.test(o.label) ? o.label : (o.card.tname || o.card.name)) : o.player !== undefined ? (o.player === myId ? 'Tu' : 'IA') : o.label);
+  const typeAsk = /\btip[oi]\b|\btype\b/i.test(title) && opts.some(o => !o.card && CTYPE[o.label]);
+  const optText = o => typeAsk && !o.card && CTYPE[o.label] ? CTYPE[o.label] + (big ? ' · ' + o.label : '') : big && !o.card && o.player === undefined ? String(o.label || '') : cleanText(o.card ? (o.sa ? (isOrder ? (o.card.tname || o.card.name) + ': ' : '') + saLabel(o) : o.label && !/^\w[\w ,'-]* \(\d+\)$/.test(o.label) ? o.label : (o.card.tname || o.card.name)) : o.player !== undefined ? (o.player === myId ? 'Tu' : 'IA') : o.label);
   const optBtn = i => { const o = opts[i]; return `<button class="opt" data-i="${i}">${numeric || big ? '' : o.sa && o.card && o.card.img ? '' : `<span class="n">${i + 1}</span>`}<span style="flex:1">${esc(optText(o))}</span></button>`; };
   const firstBottom = q.bottom || /vicino al fondo|closest to bottom/i.test(q.top || ''), toBottom = /fondo|bottom/i.test(q.title || '');
   let sub = info ? '' : isOrder ? (q.bottom ? 'Queste carte vanno in fondo al grimorio. Tocca le carte nell\'ordine che vuoi: la prima toccata finirà più in fondo, l\'ultima sarà la più vicina alla cima.' : firstBottom ? 'Tocca le carte nell\'ordine che vuoi: la prima toccata sarà la più in fondo.' : toBottom ? 'Tocca le carte nell\'ordine che vuoi: la prima toccata sarà la più vicina alla cima tra quelle messe in fondo.' : 'Tocca le carte nell\'ordine che vuoi: la prima toccata va in cima.') : max === 0 ? '' : numeric && max === 1 ? 'Scegli un valore' : min === max ? (max === 1 ? 'Scegline una' : `Scegline ${max}`) : max === 1 ? (min === 0 ? 'Scegline una (o nessuna)' : 'Scegline una') : `Da ${min} a ${max}`;
@@ -1373,7 +1414,7 @@ function renderAsk(q) {
   if (/Applica prima/i.test(q.top || '')) sub = max > 1 ? "Tocca gli effetti nell'ordine in cui applicarli: il primo toccato si applica per primo." : "Tocca l'effetto da applicare per primo.";
   openSheet(`<div class="sh-head"><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>
     ${q.reveal && q.reveal.length ? `<div class="sh-body" style="flex:0 1 auto;min-height:60px;max-height:${innerHeight < 600 ? 22 : 30}vh"><div class="ocards" id="rev"></div></div>` : ''}
-    ${big ? '<div style="padding:0 16px 6px"><input class="field" id="aq" placeholder="Cerca per nome (in inglese)…" autocomplete="off"></div>' : ''}
+    ${big ? `<div style="padding:0 16px 6px"><input class="field" id="aq" placeholder="${typeAsk ? 'Cerca tipo…' : 'Cerca per nome (in inglese)…'}" autocomplete="off"></div>` : ''}
     <div class="sh-body">${allCards ? '<div class="ocards" id="oc"></div>' : `<div class="opts" id="olist">${big ? '' : opts.map((_, i) => optBtn(i)).join('')}</div>`}</div>
     <div class="sh-foot">${!isOrder && min === 0 ? `<button class="btn b-ghost" id="anone">${max === 0 ? 'OK' : jumpS ? 'Annulla lancio' : 'Nessuno'}</button>` : ''}${max > 0 && !single ? `<button class="btn b-main" id="aok">${isOrder ? 'Conferma ordine' : 'Conferma'}</button>` : ''}${isOrder ? '<button class="btn b-ghost" id="akeep">Va bene così</button>' : ''}</div>`, {locked: true, tall: (allCards && opts.length > 4) || big});
   if (q.reveal) q.reveal.forEach(c => $('#rev').appendChild(cardEl(c, 70)));

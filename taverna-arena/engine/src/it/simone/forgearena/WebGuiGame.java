@@ -165,7 +165,7 @@ public class WebGuiGame extends AbstractGuiGame {
         s.addProperty("prompt", prompt);
         s.addProperty("selMax", getSelectionMax());
         s.addProperty("promptCard", promptCard);
-        try { CardView pcv = promptCard >= 0 ? cardsById.get(promptCard) : null; if (pcv != null && pcv.getCurrentState() != null) { s.addProperty("pcName", pcv.getCurrentState().getName()); s.addProperty("pcTname", pcv.getCurrentState().getTranslatedName()); } } catch (Throwable ignored) { }
+        try { CardView pcv = promptCard >= 0 ? cardsById.get(promptCard) : null; if (pcv != null && pcv.getCurrentState() != null) { s.addProperty("pcName", pcv.getCurrentState().getName()); s.addProperty("pcTname", pcv.getCurrentState().getTranslatedName()); String pcTr = forge.util.CardTranslation.getTranslatedOracle(pcv.getCurrentState().getName()); String pcEn = pcv.getCurrentState().getOracleText(); if (pcTr != null && !pcTr.isEmpty() && pcEn != null && !pcEn.isEmpty()) { s.addProperty("pcOrac", pcTr.replace("\\n", "\n")); s.addProperty("pcOracEn", pcEn); } } } catch (Throwable ignored) { }
         try { if (curPc != null && curPc.getGame().getDayTime() != null) s.addProperty("day", curPc.getGame().isDay() ? "day" : "night"); } catch (Throwable ignored) { }
         JsonObject b = new JsonObject();
         b.addProperty("l1", buttons[0]); b.addProperty("l2", buttons[1]);
@@ -294,15 +294,17 @@ public class WebGuiGame extends AbstractGuiGame {
             if (!j.has("fdHidden")) j.addProperty("set", st.getSetCode());
             j.addProperty("cost", st.getManaCost() == null || st.getManaCost().isNoCost() ? "" : st.getManaCost().toString());
             j.addProperty("type", ss.getType() == null ? "" : ss.getType().toString());
-            String txt = String.valueOf(c.getText()).replaceAll("(?s)\\s*Non ability features:.*$", "").trim();
+            String txt = String.valueOf(c.getText()).replaceAll("(?s)\\s*Non ability features:.*$", "").replaceAll("(?m)^\\s*Remembered:.*(\\r?\\n)?", "").trim();
             if (txt.isEmpty() && st.getOracleText() != null && !j.has("fdHidden")) txt = st.getOracleText();
             try {
                 String tr = forge.util.CardTranslation.getTranslatedOracle(st.getName());
                 String en = st.getOracleText();
                 if (tr != null && !tr.isEmpty() && !j.has("fdHidden")) {
                     if (en != null && !en.isEmpty() && txt.contains(en.trim())) txt = txt.replace(en.trim(), tr.replace("\\n", "\n"));
+                    else if (en != null && !en.isEmpty() && txt.replaceAll("\\s+", " ").contains(en.trim().replaceAll("\\s+", " "))) txt = txt.replaceAll("\\s+", " ").replace(en.trim().replaceAll("\\s+", " "), tr.replace("\\n", "\n"));
                     else if (txt.isEmpty()) txt = tr.replace("\\n", "\n");
                     j.addProperty("orac", tr.replace("\\n", "\n"));
+                    if (en != null && !en.isEmpty()) j.addProperty("oracEn", en);
                     // old one-paragraph modal texts ("Scegli due X; oppure Y"): Forge's shared cache can mix them up between cards
                     if (tr.contains("; oppure") && !c.isFaceDown()) txt = tr.replace("\\n", "\n");
                 }
