@@ -311,6 +311,21 @@ public class CardTranslation {
         String [] splitOracleText = oracleText.split("\\\\n");
         String [] splitTranslatedText = translatedText.split("\r\n\r\n");
 
+        // Italian prints a hybrid-mana reminder line the English oracle leaves out: drop it
+        if (splitTranslatedText.length == splitOracleText.length + 1 && splitTranslatedText[0].trim().startsWith("(")
+                && !splitOracleText[0].trim().startsWith("(")) {
+            splitTranslatedText = Arrays.copyOfRange(splitTranslatedText, 1, splitTranslatedText.length);
+        }
+        // Old modal cards: English "Choose one —" + "• mode" lines, Italian folds them into one
+        // paragraph joined by "; oppure". Pair the bullets with that paragraph's pieces.
+        if (splitTranslatedText.length < splitOracleText.length) {
+            List<Pair<String, String>> modal = modalMapping(faceName, translatedName, splitOracleText, splitTranslatedText);
+            if (modal != null) {
+                oracleMappings.put(translationKey, modal);
+                return;
+            }
+        }
+
         int offset = leadingLineOffset(splitOracleText, splitTranslatedText);
 
         for (int i = 0; i < splitOracleText.length; i++) {
@@ -330,6 +345,59 @@ public class CardTranslation {
         }
         oracleMappings.put(translationKey, mapping);
     }
+
+    private static List<Pair<String, String>> modalMapping(String faceName, String translatedName, String[] oracle, String[] translated) {
+        // group English lines: a "Choose ... —" header and its "• " lines count as one
+        List<List<Integer>> groups = new ArrayList<>();
+        for (int i = 0; i < oracle.length; i++) {
+            if (oracle[i].startsWith("•") && !groups.isEmpty()) {
+                List<Integer> g = groups.get(groups.size() - 1);
+                if (oracle[g.get(0)].trim().endsWith("—") || oracle[g.get(g.size() - 1)].startsWith("•")) {
+                    g.add(i);
+                    continue;
+                }
+            }
+            List<Integer> g = new ArrayList<>();
+            g.add(i);
+            groups.add(g);
+        }
+        if (groups.size() != translated.length || groups.size() == oracle.length) return null;
+        List<Pair<String, String>> mapping = new ArrayList<>();
+        for (int gi = 0; gi < groups.size(); gi++) {
+            List<Integer> g = groups.get(gi);
+            String tr = replaceCardName(languageSelected, translatedName, translated[gi]);
+            String[] pieces = null;
+            String head = tr;
+            if (g.size() > 1) {
+                String body = tr;
+                Matcher hm = MODAL_HEAD.matcher(tr);
+                if (hm.find()) {
+                    head = tr.substring(0, hm.end()).trim();
+                    body = tr.substring(hm.end()).trim();
+                }
+                String[] ps = body.split(";\\s*oppure\\s+");
+                if (ps.length == g.size() - 1) pieces = ps;
+            }
+            for (int k = 0; k < g.size(); k++) {
+                String toracle = replaceCardName("en-US", faceName, oracle[g.get(k)]);
+                if (!toracle.startsWith("(")) toracle = toracle.replaceAll("\\(.*\\)", "");
+                String t = tr;
+                if (pieces != null) {
+                    if (k == 0) {
+                        t = head;
+                    } else {
+                        String pc = pieces[k - 1].trim();
+                        if (!pc.endsWith(".")) pc = pc + ".";
+                        t = Character.toUpperCase(pc.charAt(0)) + pc.substring(1);
+                    }
+                }
+                mapping.add(Pair.of(toracle, t));
+            }
+        }
+        return mapping;
+    }
+
+    private static final Pattern MODAL_HEAD = Pattern.compile("^(Scegli (una|uno|una o entrambe|uno o entrambi|una o più|due)[^—:]*?(—|:|seguenti))\\s*");
 
     /**
      * Translated oracles routinely reach us a line short, having folded a leading keyword line
@@ -452,7 +520,7 @@ public class CardTranslation {
         String tc = tcompare.trim();
         for (int i = 0; i < mapping.size() && tc.length() > 12; i++) {
             String toracle = mapping.get(i).getLeft();
-            if (toracle != null && (toracle.contains(tc) || (toracle.length() > 12 && tc.contains(toracle)))) {
+            if (toracle != null && (toracle.contains(tc) || (toracle.length() > 12 && toracle.length() * 5 >= tc.length() * 4 && tc.contains(toracle)))) {
                 String translated = mapping.get(i).getRight();
                 return translated == null ? descText : translated;
             }

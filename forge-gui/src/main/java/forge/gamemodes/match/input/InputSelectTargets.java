@@ -64,6 +64,10 @@ public final class InputSelectTargets extends InputSyncronizedBase {
             targets.add(card);
             lastTarget = card;
         }
+        // players already chosen (a copy keeping its original target) count too
+        for (final Player p : sa.getTargets().getTargetPlayers()) {
+            targets.add(p);
+        }
 
         initialMin = numTargets != null ? numTargets : sa.getMinTargets();
         initialMax = numTargets != null ? numTargets : sa.getMaxTargets();
@@ -325,6 +329,7 @@ public final class InputSelectTargets extends InputSyncronizedBase {
                 return val;
             }
         }
+        replaceSingleTarget(card);
         addTarget(card);
         if (otherCardsToSelect != null) {
             for (final Card other : otherCardsToSelect) {
@@ -386,7 +391,16 @@ public final class InputSelectTargets extends InputSyncronizedBase {
                 return;
             }
         }
+        replaceSingleTarget(player);
         addTarget(player);
+    }
+
+    /** with one target allowed and one already chosen (a copy's preselected target), a new tap replaces it */
+    private void replaceSingleTarget(final GameEntity ge) {
+        final int max = numTargets != null ? numTargets : sa.getMaxTargets();
+        if (max == 1 && targets.size() == 1 && !targets.contains(ge) && divisionValues == null) {
+            removeTarget(targets.iterator().next());
+        }
     }
 
     public boolean selectPlayerForMacro(final Player player, final ITriggerEvent triggerEvent) {

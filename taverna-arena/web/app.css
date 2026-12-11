@@ -157,7 +157,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .pbar.me .pav{box-shadow:0 0 0 2.5px var(--panel),0 0 0 4.5px var(--acc)}
 .pbar .pi{flex:1;min-width:0}
 .pbar .pn{font-weight:800;font-size:14.5px;display:flex;gap:6px;align-items:center}
-.pbar .pz{display:flex;gap:6px;margin-top:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.pbar .pz::-webkit-scrollbar{display:none}@media (max-width:380px){.pbar .pz{gap:3px}}
+.pbar .pz{display:flex;gap:6px;margin-top:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.pbar .pz::-webkit-scrollbar{display:none}.pbar .pz>*{flex-shrink:0;white-space:nowrap}@media (max-width:380px){.pbar .pz{gap:3px}}
 .pbar .z{font-size:12px;font-weight:800;color:var(--muted);background:rgba(0,0,0,.25);border-radius:99px;padding:1px 7px}
 .pbar .z.btnz{color:var(--ink);background:var(--chip)}
 .pbar .mana{display:flex;gap:3px}

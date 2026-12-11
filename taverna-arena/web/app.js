@@ -400,7 +400,7 @@ $('#btnImport').onclick = () => { $('#impName').value = ''; $('#impText').value 
 const normName = n => String(n).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00c6/g, 'Ae').replace(/\u00e6/g, 'ae').replace(/\s+/g, ' ').trim();
 function parseList(text) {
   const out = []; let sec = '', blankAfterCards = false, newBlock = false, tail = [];
-  const lines = String(text).replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\u00AD\uFEFF]/g, '').split(/\r?\n/).map(l => l.trim().replace(/\*\*/g, '').replace(/^[-*•·]\s+/, '').replace(/^\d+[.)]\s+(?=\d+\s*x?\s)/i, '').replace(/^(\d+)[.)]\s+(?=[A-Za-z])/, (m, n) => /^\d+[.)]\s/.test(m) ? '1 ' : m).replace(/^#{2,}\s*/, '').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*(\(\d+\))\s*:\s*$/i, '$1 $2').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)(?:\s+-\s+|\s*[—–]\s*)(?=\S)/i, '$1: ').replace(/^x(\d+)\s+/i, '$1 ').replace(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\))\s*:$/, '$1'));
+  const lines = String(text).replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\u00AD\uFEFF]/g, '').split(/\r?\n/).map(l => l.trim().replace(/\*\*/g, '').replace(/^[-*•·]\s+/, '').replace(/^\d+[.)]\s+(?=\d+\s*x?\s)/i, '').replace(/^(\d+)[.)]\s+(?=[A-Za-z])/, (m, n) => /^\d+[.)]\s/.test(m) ? '1 ' : m).replace(/^#{2,}\s*/, '').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*(\(\d+\))\s*:\s*$/i, '$1 $2').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)(?:\s+-\s+|\s*[—–]\s*)(?=\S)/i, '$1: ').replace(/^(\d+)\s*×\s*/, '$1 ').replace(/^([A-Za-zÀ-ÿ"'].*?)\s+[x×](\d+)$/i, '$2 $1').replace(/^x(\d+)\s+/i, '$1 ').replace(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\))\s*:$/, '$1'));
   // a plain list of names (no quantities): one copy each
   const hasQty = lines.some(l => /^\s*\d+\s*x?\s*\S/i.test(l));
   let restoreSec = null;
@@ -413,6 +413,7 @@ function parseList(text) {
     if (!line) { if (out.length) { blankAfterCards = true; newBlock = true; } if (/COMMANDER|COMANDANT|COMPANION|COMPAGNO/.test(sec) && out.length) sec = ''; continue; }
     if (hasQty && !inl && line && !/^\d/.test(line) && !/^(\[|\/\/|#|SB:)/i.test(line) && !/[=]/.test(line) && !/MAYBEBOARD|CONSIDERING|METADATA|TOKENS?$/.test(sec) && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|compagno|deck|mazzo|main|mainboard|tokens?|pedine|about|name)\s*:?(\s*\(\d+\))?$/i.test(line) && !/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\)$/.test(line) && /^[A-Za-zÀ-ÿ"'(]/.test(line)) line = '1 ' + line;
     if (!hasQty && !inl && !/^(\[|\/\/|#)/.test(line) && !/^(commanders?|comandant[ei]|sideboard|maybeboard|companion|compagno|deck|mazzo|main|mainboard|tokens?|pedine)\s*:?$/i.test(line) && !/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\)$/.test(line)) line = '1 ' + line;
+    if (/^about$/i.test(line)) { sec = 'METADATA'; continue; }
     let sb = false;
     if (/^SB:\s*/i.test(line)) { line = line.replace(/^SB:\s*/i, ''); sb = true; }
     let h = null;
@@ -430,11 +431,14 @@ function parseList(text) {
     if (/maybeboard|sideboard|considering|\{noDeck\}|^tokens?\b/i.test(cats)) continue;
     let set = '', num = '';
     { const dp = rest.match(/^\[([A-Za-z0-9]{2,6})(?:#([\w★\-]+))?\]\s+(.+)$/); if (dp) { set = dp[1].toUpperCase(); num = dp[2] || ''; rest = dp[3]; } }
+    // a set written by its full name, "(Commander Legends)": not a code Forge knows, drop it
+    { const sn = rest.match(/^(.+?)\s+\(([A-Z][A-Za-z0-9:'’&,. -]{3,}\s[A-Za-z0-9:'’&,. -]+)\)$/); if (sn && !/^B\.F\.M\./.test(rest)) rest = sn[1]; }
     let mm = rest.match(/^(.*?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([\w★\-]+))?\s*$/);
     if (mm) { rest = mm[1]; set = mm[2].toUpperCase(); num = mm[3] || ''; }
     else if ((mm = rest.match(/^([^|]+)\|([A-Za-z0-9]{2,6})(?:\|\[([\w\-★]+)\])?/))) { rest = mm[1]; set = mm[2].toUpperCase(); num = mm[3] || ''; }
     rest = normName(rest.replace(/\s+\[[^\]]*\]\s*$/, '')).replace(/\s+\/\s+(?!\/)/, ' // ').replace(/^([^/]*[A-Za-z])\/([A-Za-z][^/]*)$/, '$1 // $2');
     const cmdr = cmdrTag || /COMMANDER|COMANDANTE/.test(sec) || /^commander/i.test(cats.split(/[,{]/)[0].trim());
+    if (cmdr && / \+ /.test(rest) && !set) { for (const part of rest.split(/\s+\+\s+/)) if (part.trim()) out.push({n: part.trim(), q: 1, cmdr: true, set: '', num: ''}); continue; }
     const entry = {n: rest, q: +m[1], cmdr, set, num};
     if (comp || /companion/i.test(cats)) entry.comp = true;
     else if (side && !cmdr) entry.side = true;
@@ -1162,9 +1166,10 @@ const E06_POST = [
 TXT.unshift(...E06_PRE); TXT.push(...E06_POST);
 
 /* round 5 extra rules */
+const T0 = {creature: ['creatura', 'f'], artifact: ['artefatto', 'm'], land: ['terra', 'f'], enchantment: ['incantesimo', 'm'], permanent: ['permanente', 'm'], token: ['pedina', 'f'], 'artifact, enchantment or token': ['artefatto, un incantesimo o una pedina', 'm'], 'artifact or creature': ['artefatto o una creatura', 'm'], creatura: ['creatura', 'f'], terra: ['terra', 'f'], artefatto: ['artefatto', 'm'], Gate: ['Cancello', 'm'], gate: ['Cancello', 'm']};
 const R5_PRE = [
   [/\bYou lose (\d+) life\./g, (m, n) => `Perdi ${n} ${n === '1' ? 'punto vita' : 'punti vita'}.`], [/\bYou gain (\d+) life\./g, (m, n) => `Guadagni ${n} ${n === '1' ? 'punto vita' : 'punti vita'}.`],
-  [/\bSeleziona una carta (another |other )?(white |blue |black |red |green |colorless )?([A-Za-z][\w-]*(?:, [a-z]+)*(?: or [a-z]+)?)( that shares a color with ([^]+?))?( that saddled it this turn)? da (sacrificare|scarificare|TAPpare)/g, (m, an, col, ty, sh, shn, sad, act) => { const T = {creature: ['creatura', 'f'], artifact: ['artefatto', 'm'], land: ['terra', 'f'], enchantment: ['incantesimo', 'm'], permanent: ['permanente', 'm'], token: ['pedina', 'f'], 'artifact, enchantment or token': ['artefatto, un incantesimo o una pedina', 'm'], 'artifact or creature': ['artefatto o una creatura', 'm']}; const C = {white: ['bianco', 'bianca'], blue: ['blu', 'blu'], black: ['nero', 'nera'], red: ['rosso', 'rossa'], green: ['verde', 'verde'], colorless: ['incolore', 'incolore']}; T.creatura = ['creatura', 'f']; T.terra = ['terra', 'f']; T.artefatto = ['artefatto', 'm']; const sub = !T[ty]; const t = T[ty] || [(typeof CTYPE !== 'undefined' && CTYPE[ty]) || ty, 'm']; const f = t[1] === 'f'; const art = sub ? (an ? 'un\'altra carta ' : 'una carta ') : an ? (f ? "un'altra " : 'un altro ') : (f ? 'una ' : 'un '); const c = col ? ' ' + C[col.trim()][f ? 1 : 0] : ''; return `Seleziona ${art}${t[0]}${c}${sh ? ' che condivide un colore con ' + shn : ''}${sad ? " che l'ha sellata in questo turno" : ''} da ${act === 'TAPpare' ? 'TAPpare' : 'sacrificare'}`; }],
+  [/\bSeleziona una carta (another |other )?(white |blue |black |red |green |colorless )?([A-Za-z][\w-]*(?:, [a-z]+)*(?: or [a-z]+)?)( that shares a color with ([^]+?))?( that saddled it this turn)? da (sacrificare|scarificare|TAPpare|tapapre|tappare)/gi, (m, an, col, ty, sh, shn, sad, act) => { if (col) col = col.toLowerCase(); if (T0[ty.toLowerCase()]) ty = ty.toLowerCase(); act = /^tap/i.test(act) ? 'TAPpare' : act; const T = T0; void {creature: ['creatura', 'f'], artifact: ['artefatto', 'm'], land: ['terra', 'f'], enchantment: ['incantesimo', 'm'], permanent: ['permanente', 'm'], token: ['pedina', 'f'], 'artifact, enchantment or token': ['artefatto, un incantesimo o una pedina', 'm'], 'artifact or creature': ['artefatto o una creatura', 'm']}; const C = {white: ['bianco', 'bianca'], blue: ['blu', 'blu'], black: ['nero', 'nera'], red: ['rosso', 'rossa'], green: ['verde', 'verde'], colorless: ['incolore', 'incolore']}; T.creatura = ['creatura', 'f']; T.terra = ['terra', 'f']; T.artefatto = ['artefatto', 'm']; const sub = !T[ty]; const t = T[ty] || [(typeof CTYPE !== 'undefined' && CTYPE[ty]) || ty, 'm']; const f = t[1] === 'f'; const art = sub ? (an ? 'un\'altra carta ' : 'una carta ') : an ? (f ? "un'altra " : 'un altro ') : (f ? 'una ' : 'un '); const c = col ? ' ' + C[col.trim()][f ? 1 : 0] : ''; return `Seleziona ${art}${t[0]}${c}${sh ? ' che condivide un colore con ' + shn : ''}${sad ? " che l'ha sellata in questo turno" : ''} da ${act === 'TAPpare' ? 'TAPpare' : 'sacrificare'}`; }],
   [/\bSeleziona una carta una creatura\b/g, 'Seleziona una creatura'],
   [/\bBargain – Sacrifice an artifact, enchantment or token\b/g, 'Patteggiare – Sacrifica un artefatto, un incantesimo o una pedina'], [/\bBargain\b/g, 'Patteggiare'],
   [/\bPromise Gift – Gift (?:something|an? [\w ]+)/g, 'Dono – prometti un dono'],
@@ -1187,7 +1192,7 @@ const R5_PRE = [
   [/^Choose (Quant[aeio])/, '$1'],
   [/\bcarta nonland\b/g, 'carta non terra'],
   [/\bAs (.+?) enters, choose a creature type\.?/g, 'Mentre $1 entra, scegli un tipo di creatura.'], [/\bAs (.+?) enters, choose a colou?r\.?/g, 'Mentre $1 entra, scegli un colore.'], [/\bAs (.+?) enters, choose a card type\.?/g, 'Mentre $1 entra, scegli un tipo di carta.'],
-  [/ - Copy ([^.]+)\.?$/g, ' - Copia $1.'], [/^Tap ([^.]+)\.$/g, 'TAPpa $1.'], [/ - Tap ([^.]+)\.$/g, ' - TAPpa $1.'],
+  [/ - Copy ([^.\n]+)\.?$/gm, ' - Copia $1.'], [/^Tap ([^.\n]+)\.$/gm, 'TAPpa $1.'], [/ - Tap ([^.\n]+)\.$/gm, ' - TAPpa $1.'],
   [/\. Destroy ([^.]+)\./g, '. Distruggi $1.'],
   [/\bWhen they do, exile the top card of their library\./g, 'Quando lo fa, esilia la prima carta del suo grimorio.'],
   [/\bPay (\d+) life:/g, 'Paga $1 punti vita:'], [/\bTap an untapped ([A-Z]\w+) you control:/g, 'TAPpa un $1 STAPpato che controlli:'],
@@ -1288,14 +1293,16 @@ function renderBar(el, p, mine) {
   const cmdr = mine ? gameMeta && gameMeta.myCmdr : gameMeta && gameMeta.aiCmdr;
   const mana = Object.entries(p.mana || {}).map(([k, v]) => `<button data-c="${k}" style="background:${MANA_CSS[k]}">${v}${k}</button>`).join('');
   const cd = Object.values(p.cmdDamage || {}).reduce((a, b) => Math.max(a, b), 0);
+  const pz0 = el.querySelector('.pz'), sl = pz0 ? pz0.scrollLeft : 0;
   el.innerHTML = `<div class="pav ${cmdr && cmdr.art ? '' : mine ? 'art-r' : 'art-g'}" style="${cmdr && cmdr.art ? `background-image:url('${cmdr.art}')` : ''}"></div>
    <div class="pi"><div class="pn">${p.prio ? '<span class="prio"></span>' : ''}${esc(mine ? 'Tu' : 'IA')} · ${esc(cmdrNames(mine) || p.name)}</div>
-   <div class="pz">${mine ? '' : (p.hand || []).some(c => !c.hidden) ? `<button class="z btnz" data-z="hand">✋ ${p.handN}</button>` : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span>${(p.library || []).length ? `<button class="z btnz${zmark(p.library)}" data-z="library">👁 ${p.library.length}</button>` : ''}<button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${Object.entries(p.counters || {}).map(([k, v]) => `<span class="z" title="${esc(CNT[k.toUpperCase()] || k.toLowerCase())}">${/poison/i.test(k) ? '☠ ' + v + '/10' : PCI[k.toUpperCase()] ? PCI[k.toUpperCase()] + v : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase())}</span>`).join('')}<span class="mana">${mana}</span></div></div>
+   <div class="pz">${mana ? `<span class="mana">${mana}</span>` : ''}${mine ? '' : (p.hand || []).some(c => !c.hidden) ? `<button class="z btnz" data-z="hand">✋ ${p.handN}</button>` : `<span class="z">✋ ${p.handN}</span>`}<span class="z">📚 ${p.lib}</span>${(p.library || []).length ? `<button class="z btnz${zmark(p.library)}" data-z="library">👁 ${p.library.length}</button>` : ''}<button class="z btnz${zmark(p.graveyard)}" data-z="graveyard">🪦 ${p.graveyard.length}</button>${p.exile.length ? `<button class="z btnz${zmark(p.exile)}" data-z="exile">✦ ${p.exile.length}</button>` : ''}${Object.entries(p.counters || {}).map(([k, v]) => `<span class="z" title="${esc(CNT[k.toUpperCase()] || k.toLowerCase())}">${/poison/i.test(k) ? '☠ ' + v + '/10' : PCI[k.toUpperCase()] ? PCI[k.toUpperCase()] + v : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase())}</span>`).join('')}</div></div>
    <div class="cmdz"></div><div class="life">${p.life}</div>`;
+  if (sl) { const pz1 = el.querySelector('.pz'); if (pz1) pz1.scrollLeft = sl; }
   // command zone (commander castable from there)
   const cz = el.querySelector('.cmdz');
   p.command.filter(c => !c.effect && !/'s (Adventure|Effect)$|\bEffect$/.test(c.name || '')).forEach(c => cz.appendChild(cardEl(c, 30)));
-  el.querySelectorAll('[data-z]').forEach(b => b.onclick = e => { e.stopPropagation(); zoneSheet(p, b.dataset.z, mine); });
+  el.querySelectorAll('[data-z]').forEach(b => b.onclick = e => { e.stopPropagation(); if (p.sel && !(p[b.dataset.z] || []).some(c => c.sel)) { act({a: 'player', id: p.id}); return; } zoneSheet(p, b.dataset.z, mine); });
   el.querySelectorAll('.mana button').forEach(b => b.onclick = e => { e.stopPropagation(); act({a: 'mana', color: MANA_BYTE[b.dataset.c]}); });
   el.onclick = () => { if (p.sel) act({a: 'player', id: p.id}); };
 }
@@ -1363,10 +1370,10 @@ function oldModes(txt) {
   if (!m || !/;\s*oppure\s/i.test(m[1])) return null;
   return m[1].split(/;\s*oppure\s+/i).map(x => x.split(/\s*•|\n/)[0].trim().replace(/^./, c => c.toUpperCase()).replace(/([^.])$/, '$1.'));
 }
-function saLabel(o) {
+function saLabel(o, noPara) {
   if (o.modeIdx !== undefined && o.card) { const om = oldModes(o.card.orac); if (om && om[o.modeIdx]) { const pre = String(o.label || '').match(/^\+ [^—]+ — /); return (pre ? pre[0] : '') + om[o.modeIdx]; } }
   let t = cleanText(o.label || '');
-  if (o.card && enIsh(t)) { const pi = paraIt(String(o.label || '').replace(/^[^-]{1,60} - /, ''), o.card); if (pi) t = pi; }
+  if (o.card && !noPara && enIsh(t)) { const pi = paraIt(String(o.label || '').replace(/^[^-]{1,60} - /, ''), o.card); if (pi) t = pi; }
   const n = o.card ? (o.card.tname || o.card.name || '') : '';
   if (n && t.startsWith(n + ' - ')) t = t.slice(n.length + 3);
   return t || n;
@@ -1438,7 +1445,9 @@ function renderAsk(q) {
   const numeric = opts.length && opts.every((o, i) => isNum(o) || (i === opts.length - 1 && i > 0 && !o.card));
   const big = !allCards && opts.length > 30;
   const typeAsk = /\btip[oi]\b|\btype\b/i.test(title) && opts.some(o => !o.card && CTYPE[o.label]);
-  const optText = o => typeAsk && !o.card && CTYPE[o.label] ? CTYPE[o.label] + (big ? ' · ' + o.label : '') : big && !o.card && o.player === undefined ? String(o.label || '') : cleanText(o.card ? (o.sa ? (isOrder ? (o.card.tname || o.card.name) + ': ' : '') + saLabel(o) : o.label && !/^\w[\w ,'-]* \(\d+\)$/.test(o.label) ? o.label : (o.card.tname || o.card.name)) : o.player !== undefined ? (o.player === myId ? 'Tu' : 'IA') : o.label);
+  // two options mapped to the same Italian paragraph say nothing about the difference: keep their own texts
+  const paraDup = (() => { const ls = opts.filter(o => o.sa && o.card).map(o => saLabel(o)); return ls.length > 1 && new Set(ls).size < ls.length; })();
+  const optText = o => typeAsk && !o.card && CTYPE[o.label] ? CTYPE[o.label] + (big ? ' · ' + o.label : '') : big && !o.card && o.player === undefined ? String(o.label || '') : cleanText(o.card ? (o.sa ? (isOrder ? (o.card.tname || o.card.name) + ': ' : '') + saLabel(o, paraDup) : o.label && !/^\w[\w ,'-]* \(\d+\)$/.test(o.label) ? o.label : (o.card.tname || o.card.name)) : o.player !== undefined ? (o.player === myId ? 'Tu' : 'IA') : o.label);
   const optBtn = i => { const o = opts[i]; return `<button class="opt" data-i="${i}">${numeric || big ? '' : o.sa && o.card && o.card.img ? '' : `<span class="n">${i + 1}</span>`}<span style="flex:1">${esc(optText(o))}</span></button>`; };
   const firstBottom = q.bottom || /vicino al fondo|closest to bottom/i.test(q.top || ''), toBottom = /fondo|bottom/i.test(q.title || '');
   let sub = info ? '' : isOrder ? (q.bottom ? 'Queste carte vanno in fondo al grimorio. Tocca le carte nell\'ordine che vuoi: la prima toccata finirà più in fondo, l\'ultima sarà la più vicina alla cima.' : firstBottom ? 'Tocca le carte nell\'ordine che vuoi: la prima toccata sarà la più in fondo.' : toBottom ? 'Tocca le carte nell\'ordine che vuoi: la prima toccata sarà la più vicina alla cima tra quelle messe in fondo.' : 'Tocca le carte nell\'ordine che vuoi: la prima toccata va in cima.') : max === 0 ? '' : numeric && max === 1 ? 'Scegli un valore' : min === max ? (max === 1 ? 'Scegline una' : `Scegline ${max}`) : max === 1 ? (min === 0 ? 'Scegline una (o nessuna)' : 'Scegline una') : `Da ${min} a ${max}`;
