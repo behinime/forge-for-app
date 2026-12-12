@@ -399,9 +399,21 @@ async function editionSheet(deck, card) {
 /* import */
 $('#btnImport').onclick = () => { $('#impName').value = ''; $('#impText').value = ''; $('#impMsg').textContent = ''; show('scrImport'); };
 const normName = n => String(n).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00c6/g, 'Ae').replace(/\u00e6/g, 'ae').replace(/\s+/g, ' ').trim();
+const csvSplit = l => { const r = []; let cur = '', q = false; for (const ch of String(l)) { if (ch === '"') q = !q; else if (ch === ',' && !q) { r.push(cur.trim()); cur = ''; } else cur += ch; } r.push(cur.trim()); return r; };
+// CSV exports (Deckbox, Moxfield…): "Count,Name,Edition…" header → plain lines
+function csvToList(text) {
+  const ls = String(text).split(/\r?\n/); const hi = ls.findIndex(l => l.trim());
+  if (hi < 0 || !/,/.test(ls[hi])) return text;
+  const hdr = csvSplit(ls[hi]).map(x => x.toLowerCase());
+  const qi = hdr.findIndex(h => /^(count|qty|quantity|quantit[àa])$/.test(h)), ni = hdr.findIndex(h => /^(name|card name|card|nome)$/.test(h));
+  if (qi < 0 || ni < 0) return text;
+  const ei = hdr.findIndex(h => /^(edition|edition code|set|set code|set_code)$/.test(h)), bi = hdr.findIndex(h => /^(board|section|category)$/.test(h));
+  return ls.slice(hi + 1).filter(l => l.trim()).map(l => { const c = csvSplit(l); const q = +c[qi] || 1, n = c[ni] || ''; if (!n) return ''; const e = ei >= 0 && /^[A-Za-z0-9]{2,6}$/.test(c[ei] || '') ? ` (${c[ei].toUpperCase()})` : ''; const b = bi >= 0 ? (c[bi] || '').toLowerCase() : ''; if (/maybe|consider|side/.test(b)) return ''; return (/command/.test(b) ? 'Commander: ' : '') + q + ' ' + n + e; }).filter(Boolean).join('\n');
+}
 function parseList(text) {
+  text = csvToList(text);
   const out = []; let sec = '', blankAfterCards = false, newBlock = false, tail = [];
-  const lines = String(text).replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\u00AD\uFEFF]/g, '').split(/\r?\n/).map(l => l.trim().replace(/\*\*/g, '').replace(/^[-*•·]\s+/, '').replace(/^\d+[.)]\s+(?=\d+\s*x?\s)/i, '').replace(/^(\d+)[.)]\s+(?=[A-Za-z])/, (m, n) => /^\d+[.)]\s/.test(m) ? '1 ' : m).replace(/^#{2,}\s*/, '').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*(\(\d+\))\s*:\s*$/i, '$1 $2').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)(?:\s+-\s+|\s*[—–]\s*)(?=\S)/i, '$1: ').replace(/^(\d+)\s*×\s*/, '$1 ').replace(/^(?!(?:commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*:)([A-Za-zÀ-ÿ"'].*?)\s+[x×]\s*(\d+)(?=\s+[(\[]|$)/i, '$2 $1').replace(/^x(\d+)\s+/i, '$1 ').replace(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\))\s*:$/, '$1'));
+  const lines = String(text).replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\u00AD\uFEFF]/g, '').split(/\r?\n/).map(l => l.trim().replace(/\*\*/g, '').replace(/^(\d+)\s*[-–]\s+(?=\S)/, '$1 ').replace(/^[-*•·]\s+/, '').replace(/^\d+[.)]\s+(?=\d+\s*x?\s)/i, '').replace(/^(\d+)[.)]\s+(?=[A-Za-z])/, (m, n) => /^\d+[.)]\s/.test(m) ? '1 ' : m).replace(/^#{2,}\s*/, '').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*(\(\d+\))\s*:\s*$/i, '$1 $2').replace(/^(commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)(?:\s+-\s+|\s*[—–]\s*)(?=\S)/i, '$1: ').replace(/^(\d+)\s*×\s*/, '$1 ').replace(/^(?!(?:commanders?|comandant[ei]|companion|compagno|deck|mazzo|sideboard)\s*:)([A-Za-zÀ-ÿ"'].*?)\s+[x×]\s*(\d+)(?=\s+[(\[]|$)/i, '$2 $1').replace(/^x(\d+)\s+/i, '$1 ').replace(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \/&-]*\s*\(\d+\))\s*:$/, '$1'));
   // a plain list of names (no quantities): one copy each
   const hasQty = lines.some(l => /^\s*\d+\s*x?\s*\S/i.test(l));
   let restoreSec = null;
@@ -426,9 +438,9 @@ function parseList(text) {
     const m = line.match(/^(\d+)(?:\s*x\s+|x(?=[A-Za-z])|\s+)(.+)$/i); if (!m) continue;
     const side = sb || /SIDEBOARD/.test(sec), comp = /COMPANION|COMPAGNO/.test(sec);
     let rest = m[2]; const cmdrTag = /\*CMDR\*|#\s*!Commander|\s\((commander|comandante)\)/i.test(rest); rest = rest.replace(/\s+\((commander|comandante)\)(?=\s|$)/i, '').trim();
-    rest = rest.replace(/\s*\^[^^]*\^/g, '').replace(/\s+\*[A-Z]+\*/gi, '').replace(/\s+#.*$/, '').trim();
+    rest = rest.replace(/\s*\^[^^]*\^/g, '').replace(/\s+\*[A-Z-]+\*/gi, '').replace(/\s+#.*$/, '').trim();
     let cats = ''; const cm = rest.match(/\s+\[([^\]]*)\]\s*$/);
-    if (cm) { cats = cm[1]; rest = rest.slice(0, cm.index).replace(/\s+\*[A-Z]+\*/gi, '').trim(); }
+    if (cm) { cats = cm[1]; rest = rest.slice(0, cm.index).replace(/\s+\*[A-Z-]+\*/gi, '').trim(); }
     if (/maybeboard|sideboard|considering|\{noDeck\}|^tokens?\b/i.test(cats)) continue;
     // "Commander: A + B" (each part may carry its own quantity and set): parse the parts as commander lines
     if ((cmdrTag || /COMMANDER|COMANDANTE/.test(sec)) && /\s\+\s/.test(rest) && !/^\+/.test(rest)) { for (let part of rest.split(/\s+\+\s+/)) if ((part = part.trim().replace(/^(?!\d)(.+?)\s+[x×]\s*(\d+)(?=\s+[(\[]|$)/i, '$2 $1'))) for (const e of parseList('Commander\n' + (/^\d/.test(part) ? '' : '1 ') + part)) out.push(Object.assign(e, {cmdr: true})); continue; }
@@ -580,7 +592,7 @@ function paraIt(t, card) {
   const tT = /\btarget\b/i.test(t), tE = /\b(each|all)\b/i.test(t);
   en.forEach((p, i) => { const ps = norm(p); if (!ps.size) return; if (en.length > 1 && tT !== /\btarget\b/i.test(p) && tE !== /\b(each|all)\b/i.test(p)) return; let hit = 0; for (const w of tw) if (ps.has(w)) hit++; let sc = 2 * hit / (tw.size + ps.size); if (en.length === 1 && tw.size >= 5) sc = Math.max(sc, hit / tw.size * 0.8); if (sc > bs) { second = bs; bs = sc; best = i; } else if (sc > second) second = sc; });
   if (best < 0 || bs < 0.45 || bs - second < 0.08) return null;
-  const r = it[best].replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const r = it[best].replace(/\s*\([^)]*\)\s*$/, '').trim().replace(/\bcosto di mana convertito\b/g, 'valore di mana');
   return r || null;
 }
 // an English sentence whose Italian paragraph is already in the text (a sub-ability repeated by Forge): drop it
@@ -620,7 +632,13 @@ function bindCard(el, c, group, zone) {
 }
 // card text for the zoom: English lines (Forge could not match them) become their Italian oracle paragraph
 function zoomTxt(c) {
+  const r = zoomTxt0(c);
+  return String(r).replace(/\s*\/\/\s*$/, '');
+}
+function zoomTxt0(c) {
   const t = cleanText(c.text || '');
+  // Sagas: Forge's text can lose chapter lines ("I, II, III, IV — …"): the oracle has them all
+  { const ch = x => (String(x).match(/^\(?[IVX]+(?:, [IVX]+)* —/gm) || []).length; if (c.orac && ch(c.orac) > ch(t)) return cleanText(c.orac); }
   if (!c.orac || !enIsh(t)) return t;
   let bad = false;
   const out = t.split(/\n+/).map(l => { if (!enIsh(l)) return l; const d = dropDupEn(l, c); if (d !== l && !enIsh(d)) return d; const pi = paraIt(l, c); if (pi) return pi; bad = true; return l; });
@@ -1198,6 +1216,29 @@ TXT.unshift(...E06_PRE); TXT.push(...E06_POST);
 /* round 5 extra rules */
 const T0 = {creature: ['creatura', 'f'], artifact: ['artefatto', 'm'], land: ['terra', 'f'], enchantment: ['incantesimo', 'm'], permanent: ['permanente', 'm'], token: ['pedina', 'f'], 'artifact, enchantment or token': ['artefatto, un incantesimo o una pedina', 'm'], 'artifact or creature': ['artefatto o una creatura', 'm'], creatura: ['creatura', 'f'], terra: ['terra', 'f'], artefatto: ['artefatto', 'm'], Gate: ['Cancello', 'm'], gate: ['Cancello', 'm']};
 const R5_PRE = [
+  // round 13 (v2.0)
+  [/\bThe selected card is not (?:a|an) player\./g, 'La carta scelta non è un giocatore.'], [/\bThe selected card is not (?:a|an) damage target\./g, 'La carta scelta non può ricevere danni.'], [/\bThe selected card is not [^.\n]+\./g, 'La carta scelta non è un bersaglio valido.'],
+  [/\bLa carta scelta is not (?:a|an) player\./g, 'La carta scelta non è un giocatore.'], [/\bLa carta scelta is not (?:a|an) damage target\./g, 'La carta scelta non può ricevere danni.'], [/\bLa carta scelta is not [^.\n]+\./g, 'La carta scelta non è un bersaglio valido.'],
+  [/\bWhich dungeon do you want to venture into\?/g, 'In quale dungeon vuoi avventurarti?'],
+  [/\b(Lost Mine of Phandelver|Tomb of Annihilation|Dungeon of the Mad Mage)\b/g, m => ({'Lost Mine of Phandelver': 'Miniera Perduta di Phandelver', 'Tomb of Annihilation': "Tomba dell'Annientamento", 'Dungeon of the Mad Mage': 'Dungeon del Mago Folle'})[m]],
+  [/(^|\(Porta a: |, |\d\s?|: )(Cave Entrance|Goblin Lair|Mine Tunnels|Storeroom|Dark Pool|Fungi Cavern|Temple of Dumathoin|Trapped Entry|Veils of Fear|Oubliette|Sandfall Cell|Cradle of the Death God|Yawning Portal|Dungeon Level|Goblin Bazaar|Twisted Caverns|Lost Level|Runestone Caverns|Muiral's Graveyard|Deep Mines|Mad Wizard's Lair)(?= —|,|\)|$)/gm, (m, a, r) => a + ({'Cave Entrance': 'Ingresso della Caverna', 'Goblin Lair': 'Tana dei Goblin', 'Mine Tunnels': 'Gallerie della Miniera', Storeroom: 'Magazzino', 'Dark Pool': 'Pozza Oscura', 'Fungi Cavern': 'Caverna dei Funghi', 'Temple of Dumathoin': 'Tempio di Dumathoin', 'Trapped Entry': 'Ingresso Trappola', 'Veils of Fear': 'Veli della Paura', Oubliette: 'Segreta', 'Sandfall Cell': 'Cella della Sabbia', 'Cradle of the Death God': 'Culla del Dio della Morte', 'Yawning Portal': 'Portale Spalancato', 'Dungeon Level': 'Livello del Dungeon', 'Goblin Bazaar': 'Bazar dei Goblin', 'Twisted Caverns': 'Caverne Contorte', 'Lost Level': 'Livello Perduto', 'Runestone Caverns': 'Caverne delle Rune', "Muiral's Graveyard": 'Cimitero di Muiral', 'Deep Mines': 'Miniere Profonde', "Mad Wizard's Lair": 'Covo del Mago Folle'})[r]],
+  [/\s*\[Room: [^\]]*\]/g, ''], [/\s*\[(?:Giocatore|Player): [^\]]*\]/g, ''],
+  [/\bEach opponent loses 1 life and you gain 1 life\./g, 'Ogni avversario perde 1 punto vita e tu guadagni 1 punto vita.'], [/\bTarget creature gets -4\/-0 until your next turn\./g, 'Una creatura bersaglio prende -4/-0 fino al tuo prossimo turno.'], [/\bPut a \+1\/\+1 counter on target creature\./g, 'Metti un segnalino +1/+1 su una creatura bersaglio.'],
+  [/\bEach player loses (\d+) life\./g, (m, n) => `Ogni giocatore perde ${n} punt${n === '1' ? 'o' : 'i'} vita.`], [/\bEach player loses 2 life unless they discard a card\./g, 'Ogni giocatore perde 2 punti vita a meno che non scarti una carta.'], [/\bDiscard a card and sacrifice an artifact, a creature, and a land\./g, 'Scarta una carta e sacrifica un artefatto, una creatura e una terra.'], [/\bEach player loses 2 life unless they sacrifice an artifact, a creature, or a land\./g, 'Ogni giocatore perde 2 punti vita a meno che non sacrifichi un artefatto, una creatura o una terra.'], [/\bCreate a 4\/4 black God Horror creature token with deathtouch\./g, 'Crea una pedina creatura Dio Orrore 4/4 nera con tocco letale.'],
+  [/\bTarget creature can't attack until your next turn\./g, 'Una creatura bersaglio non può attaccare fino al tuo prossimo turno.'], [/\bExile the top two cards of your library\. You may play them\./g, 'Esilia le prime due carte del tuo grimorio. Puoi giocarle.'], [/\bCreate two 1\/1 black Skeleton creature tokens\./g, 'Crea due pedine creatura Scheletro 1/1 nere.'], [/\bDraw three cards and reveal them\. You may cast one of them without paying its mana cost\./g, 'Pesca tre carte e rivelale. Puoi lanciarne una senza pagare il suo costo di mana.'],
+  [/\bSacrifice after ([IVX]+)\./g, 'Sacrifica dopo $1.'],
+  [/\bCrew (\d+) \(Tap any number of (?:other )?(?:untapped )?creatures you control with total power \1 or more: [^)]*\)/g, 'Manovrare $1 (TAPpa un qualsiasi numero di creature STAPpate che controlli con forza totale pari o superiore a $1: questo Veicolo diventa una creatura artefatto fino alla fine del turno.)'],
+  [/\b(?:Exile|Esilia) them at the beginning of the next cleanup step\./g, "Esiliale all'inizio della prossima sottofase di cancellazione."],
+  [/\bUnlock (?=[A-Z])/g, 'Sblocca '],
+  [/\bPartner with ([^(\n]+?) \((?:When|Quando) this creature (?:enters|entra), target player may put ([^.\n]+?) into their hand from their library, then shuffle\.\)/g, 'Partner con $1 (Quando questa creatura entra, un giocatore bersaglio può prendere $2 dal proprio grimorio e aggiungerlo alla propria mano, poi rimescola.)'], [/\bPartner with\b/g, 'Partner con'],
+  [/\b[Cc]reate a token that's a copy of target nontoken creature\b/g, 'crea una pedina che è una copia di una creatura non pedina bersaglio'], [/\b[Cc]reate a token that's a copy of target creature\b/g, 'crea una pedina che è una copia di una creatura bersaglio'],
+  [/\bEquip ((?:\{[^}]+\})+) \(\1: Attach to target creature you control\. Equip only as a sorcery\.\)/g, 'Equipaggiare $1 ($1: Assegna a una creatura bersaglio che controlli. Equipaggiare solo come una stregoneria.)'],
+  [/\bWhenever you cast a spell, this emblem\b/g, 'Ogniqualvolta lanci una magia, questo emblema'], [/\bthis emblem\b/g, 'questo emblema'],
+  [/\btwo times\b/g, 'due volte'], [/\bthree times\b/g, 'tre volte'], [/\bScegli one o più/g, 'Scegli uno o più'], [/\bIf this spell was kicked, instead that player discards (two|three) cards\./g, (m, n) => `Se è stato pagato il potenziamento, invece quel giocatore scarta ${n === 'two' ? 'due' : 'tre'} carte.`],
+  [/\b[Tt]arget player discards (two|three) cards\./g, (m, n) => `Un giocatore bersaglio scarta ${n === 'two' ? 'due' : 'tre'} carte.`], [/\binvece that player discards (two|three) cards\./g, (m, n) => `invece quel giocatore scarta ${n === 'two' ? 'due' : 'tre'} carte.`],
+  [/ to deal the damage to\b/g, ' a cui infliggere il danno'],
+  [/\bSTAPpa it\./g, 'STAPpa quella creatura.'], [/(^|\. )It prende\b/g, '$1Quella creatura prende'],
+  [/\bChoose a creature card in this player's graveyard\b/g, 'Scegli una carta creatura nel cimitero di questo giocatore'],
   [/^Menace$/gm, 'Minacciare'],
   [/(^|\(Porta a: |, |\d\s?)(Secret Entrance|Forge|Lost Well|Trap!|Arena|Stash|Archives|Catacombs|Throne of the Dead Three)(?= —|,|\))/gm, (m, a, r) => a + ({'Secret Entrance': 'Entrata Segreta', Forge: 'Forgia', 'Lost Well': 'Pozzo Perduto', 'Trap!': 'Trappola!', Arena: 'Arena', Stash: 'Nascondiglio', Archives: 'Archivi', Catacombs: 'Catacombe', 'Throne of the Dead Three': 'Trono dei Tre Morti'})[r]],
   [/\bSearch your library for a basic land card, reveal it, put it into your hand, then shuffle\./g, 'Cerca nel tuo grimorio una carta terra base, rivelala, aggiungila alla tua mano, poi rimescola.'], [/\bPut two \+1\/\+1 counters on target creature\./g, 'Metti due segnalini +1/+1 su una creatura bersaglio.'], [/\bTarget player loses 5 life\./g, 'Un giocatore bersaglio perde 5 punti vita.'], [/\bGoad target creature\./g, 'Provoca una creatura bersaglio.'], [/\bCreate a Treasure token\./g, 'Crea una pedina Tesoro.'], [/\bCreate a 4\/1 black Skeleton creature token with menace\./g, 'Crea una pedina creatura Scheletro 4/1 nera con minacciare.'], [/^Scry (\d+)\./gm, 'Profetizza $1.'], [/ — Scry (\d+)\./g, ' — Profetizza $1.'], [/ — Draw a card\./g, ' — Pesca una carta.'],
@@ -1205,7 +1246,7 @@ const R5_PRE = [
   [/\bWhich room do you want to venture into\?/g, 'In quale stanza vuoi avventurarti?'], [/\(Leads to: ([^)]*)\)/g, (m, x) => '(Porta a: ' + x.split(/, /).map(r => ({'Secret Entrance': 'Entrata Segreta', Forge: 'Forgia', 'Lost Well': 'Pozzo Perduto', 'Trap!': 'Trappola!', Stash: 'Nascondiglio', Archives: 'Archivi', Catacombs: 'Catacombe', 'Throne of the Dead Three': 'Trono dei Tre Morti'})[r] || r).join(', ') + ')'], [/\bUndercityDungeon\b/g, 'Sottocittà'],
   [/\b(?:[^\n]{2,60} - )?Cannot target this card \(must have different controllers\)/g, 'Non puoi scegliere questa carta: i bersagli devono avere controllori diversi'], [/\bCannot target this card \(mana value limit exceeded\)/g, 'Non puoi scegliere questa carta: supereresti il valore di mana massimo'], [/\bCannot target this card \(power limit exceeded\)/g, 'Non puoi scegliere questa carta: supereresti la forza massima'], [/\bCannot target this card \(must have same controller\)/g, 'Non puoi scegliere questa carta: i bersagli devono avere lo stesso controllore'], [/\bCannot target this card \(must have different names\)/g, 'Non puoi scegliere questa carta: i bersagli devono avere nomi diversi'], [/\bCannot target this card \(must have different mana values\)/g, 'Non puoi scegliere questa carta: servono valori di mana diversi'], [/\bCannot target this card[^\n]*/g, 'Non puoi scegliere questa carta come bersaglio'], [/\bCannot target this player[^\n]*/g, 'Non puoi scegliere questo giocatore come bersaglio'], [/\bThe selected card\b/g, 'La carta scelta'],
   [/\bTap an untapped ([A-Z]\w+) you control\b/g, (m, t) => 'TAPpa un ' + ((typeof CTYPE !== 'undefined' && CTYPE[t]) || t) + ' STAPpato che controlli'], [/\bSacrifice a land\b/g, 'Sacrifica una terra'], [/\beach nonland permanent\b/g, 'ogni permanente non terra'], [/\binvece that creature prende\b/g, 'invece quella creatura prende'], [/^Exile ([^.\n]+)\.$/gm, 'Esilia $1.'], [/ Exile ([^.\n]+)\.$/gm, ' Esilia $1.'], [/\bQuante volte paghi il multikicker\b/g, 'Quante volte paghi il multipotenziamento'],
-  [/\bDeals (\d+) damage to each creature\./g, 'Infligge $1 danni divisi tra le creature dell\'avversario bersaglio.'],
+  [/\bDeals (\d+) damage to each creature\./g, 'Infligge $1 danni a ogni creatura.'],
   [/\bon each valid permanent\b/g, 'su ogni creatura che controlli'], [/\bsu each valid permanent\b/g, 'su ogni creatura che controlli'], [/\s*Tu puts a \+1\/\+1 counter on\.\s*/g, ' '],
   [/\buna pedina Pedina /g, 'una pedina '], [/\bpedine Pedina /g, 'pedine '], [/\bcrea a Pedina /g, 'crea una Pedina '], [/\bcrea a ([A-Z])/g, 'crea una $1'],
   [/\bsegnalini arrowhead\b/g, 'segnalini punta di freccia'], [/\bsegnalini brick\b/g, 'segnalini mattone'], [/\b1 segnalini\b/g, '1 segnalino'],
@@ -1362,10 +1403,11 @@ const R5_PRE = [
   [/\bIl valore dell'effetto di (.+?) per (?:IA|Tu) è (?:IA|Tu) sceglie la Pila (\d+):/g, "Per $1 l'IA ha scelto la pila $2:"],
 ];
 const R5_POST = [
+  [/\bCreate (una|un|due|tre|quattro|cinque) pedin/g, 'Crea $1 pedin'], [/[ \t]+-[ \t]*$/gm, ''], [/^[ \t]*-[ \t]*$/gm, ''],
   [/([a-zà-ù]) (Profetizzi \d|Peschi una carta\.)/g, '$1. $2'],
   [/\b1 punti vita\b/g, '1 punto vita'], [/(^|[^\d])1 danni\b/g, '$11 danno'],
   [/\bTarget creature prende\b/g, 'Una creatura bersaglio prende'], [/([a-zà-ù)])\.([A-Z])/g, '$1. $2'], [/\b(Sacrifica|Esilia) a creature you control\b/g, '$1 una creatura che controlli'],
-  [/\bSeleziona (fino a )?(\d+) (\w+)\/i per sacrifica\.?/g, (m, u, n, t) => { const w = /^creature?$/i.test(t) ? ['creatura', 'creature'] : /^(artifact|artefatt)/i.test(t) ? ['artefatto', 'artefatti'] : /^(land|terr)/i.test(t) ? ['terra', 'terre'] : ['permanente', 'permanenti']; return `Scegli ${u ? 'fino a ' : ''}${n === '1' ? (u ? '1 ' : 'un') + (u ? w[0] : (w[0] === 'terra' || w[0] === 'creatura' ? 'a ' : ' ') + w[0]) : n + ' ' + w[1]} da sacrificare.`; }],
+  [/\bSeleziona (fino a )?(\d+) (\w+)\/i per sacrifica\.?/g, (m, u, n, t) => { const w = /^creature?$/i.test(t) ? ['creatura', 'creature'] : /^(artifact|artefatt)/i.test(t) ? ['artefatto', 'artefatti'] : /^(land|terr)/i.test(t) ? ['terra', 'terre'] : /^(treasure|tesor)/i.test(t) ? ['Tesoro', 'Tesori'] : ['permanente', 'permanenti']; return `Scegli ${u ? 'fino a ' : ''}${n === '1' ? (u ? '1 ' : 'un') + (u ? w[0] : (w[0] === 'terra' || w[0] === 'creatura' ? 'a ' : ' ') + w[0]) : n + ' ' + w[1]} da sacrificare.`; }],
   [/\bSeleziona altre (\d+) land da scartare/g, (m, n) => `Scegli ${n === '1' ? 'una terra' : n + ' terre'} da scartare`],
   [/\bdal tuo mano\b/g, 'dalla tua mano'], [/\btipo di basic land\b/g, 'tipo di terra base'],
   [/\b(crea|crei|creates?|Crei|Crea|Create) (a|an|one|two|three|four|five|six|\d+) (?:(\d+\/\d+) )?((?:colorless|white|blue|black|red|green)(?:(?:,| and) (?:white|blue|black|red|green))* )?([A-Z]\w+(?: [A-Z]\w+)?) (?:creature |artifact )?(?:Token )?tokens?\b/g, (m, v, n, pt, col, ty) => { const N = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6}[n] || +n; const NW = ['', 'una', 'due', 'tre', 'quattro', 'cinque', 'sei'][N] || N; const TY = {Map: 'Mappa', Treasure: 'Tesoro', Food: 'Cibo', Clue: 'Indizio', Blood: 'Sangue', Snake: 'Serpente', Soldier: 'Soldato', Goblin: 'Goblin', Zombie: 'Zombie', Spirit: 'Spirito', Saproling: 'Saprolingio', Elf: 'Elfo', Warrior: 'Guerriero', Human: 'Umano', Thopter: 'Tottero', Construct: 'Costrutto', Insect: 'Insetto', Bird: 'Uccello', Cat: 'Felino', Wolf: 'Lupo', Beast: 'Bestia', Servo: 'Servitore', Germ: 'Germe', Powerstone: 'Pietra del Potere', Incubator: 'Incubatrice', Junk: 'Rottame'}; const t = TY[ty] || (typeof CTYPE !== 'undefined' && CTYPE[ty]) || ty; const vb = /^(crei|Crei)$/.test(v) ? (v === 'Crei' ? 'Crei' : 'crei') : /^C/.test(v) ? 'Crea' : 'crea'; return `${vb} ${NW} pedin${N === 1 ? 'a' : 'e'} ${t}${pt ? ' ' + pt : ''}`; }],
@@ -1393,7 +1435,11 @@ function renderBar(el, p, mine) {
    <div class="cmdz"></div><div class="life">${p.life}</div>`;
   // command zone (commander castable from there)
   const cz = el.querySelector('.cmdz');
-  p.command.filter(c => !c.effect && !/'s (Adventure|Effect)$|\bEffect$/.test(c.name || '')).forEach(c => cz.appendChild(cardEl(c, 30)));
+  { const seen = {}; p.command.filter(c => !c.effect && !/'s (Adventure|Effect)$|\bEffect$/.test(c.name || '')).forEach(c => {
+    // identical emblems become one card with a ×N badge
+    const k = /^Emblem/i.test(c.name || '') && !c.sel && !c.act ? c.name + '|' + (c.text || '') : null;
+    if (k && seen[k]) { seen[k].n++; seen[k].el.classList.add('xn'); seen[k].el.dataset.n = '×' + seen[k].n; return; }
+    const e = cardEl(c, 30); cz.appendChild(e); if (k) seen[k] = {n: 1, el: e}; }); }
   if (sl && !(mana && /Paga|Pay/.test((G && G.prompt) || ''))) { const pz1 = el.querySelector('.pz'); if (pz1) pz1.scrollLeft = sl; }
   el.querySelectorAll('[data-z]').forEach(b => b.onclick = e => { e.stopPropagation(); if (p.sel && !(p[b.dataset.z] || []).some(c => c.sel)) { act({a: 'player', id: p.id}); return; } zoneSheet(p, b.dataset.z, mine); });
   el.querySelectorAll('.mana button').forEach(b => b.onclick = e => { e.stopPropagation(); if (p.sel && !/Paga|Pay/.test((G && G.prompt) || '')) { act({a: 'player', id: p.id}); return; } if (!mine) return; act({a: 'mana', color: MANA_BYTE[b.dataset.c]}); });

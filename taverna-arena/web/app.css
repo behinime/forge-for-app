@@ -278,3 +278,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .toast.compact{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .mdot::after{inset:-10px}
 #deckColorsClr{min-height:36px;padding:8px 10px}
+/* v2.0: many emblems/partners in the command zone must not squeeze the bar; empty toast fully hidden */
+.pbar .cmdz{flex-shrink:1;min-width:0;max-width:40%;overflow-x:auto;scrollbar-width:none}
+.pbar .cmdz::-webkit-scrollbar{display:none}
+.pbar .cmdz>*{flex-shrink:0}
+.pbar .pi{min-width:104px}
+.pbar .life{flex-shrink:0}
+.pbar .cmdz .xn{position:relative}
+.pbar .cmdz .xn::after{content:attr(data-n);position:absolute;right:-2px;bottom:-2px;background:var(--acc);color:#000;font:700 10px/1 sans-serif;padding:2px 3px;border-radius:6px}
+.toast{visibility:hidden}
+.toast.on{visibility:visible}

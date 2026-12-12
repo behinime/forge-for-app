@@ -100,6 +100,28 @@ public final class InputSelectTargets extends InputSyncronizedBase {
         return new Selection(new ArrayList<>(CardView.getCollection(choices)), initialMin, initialMax, offered, chosen, List.of());
     }
 
+    private void refreshButtons() {
+        if (divisionValues != null && !divisionValues.isEmpty() && sa.getMinTargets() == 0 && sa.getTargets().size() == 0) {
+            // extra logic for Divided with min targets = 0, should only work if num targets are 0 too
+            getController().getGui().updateButtons(getOwner(), true, true, false);
+        } else if (!sa.isMinTargetChosen() || (numTargets != null && targets.size() != numTargets) || (divisionValues != null && !divisionValues.isEmpty())) {
+            // If reached Minimum targets, enable OK button
+            if (mandatory && tgt.hasCandidates(sa)) {
+                // Player has to click on a target
+                getController().getGui().updateButtons(getOwner(), false, false, false);
+            } else {
+                getController().getGui().updateButtons(getOwner(), false, true, false);
+            }
+        } else {
+            if (mandatory && tgt.hasCandidates(sa)) {
+                // Player has to click on a target or ok
+                getController().getGui().updateButtons(getOwner(), true, false, true);
+            } else {
+                getController().getGui().updateButtons(getOwner(), true, true, true);
+            }
+        }
+    }
+
     @Override
     public void showMessage() {
         // Display targeting card in cardDetailPane in case it's not obviously visible.
@@ -148,25 +170,7 @@ public final class InputSelectTargets extends InputSyncronizedBase {
         message = TextUtil.fastReplace(message, "NICKNAME", Lang.getInstance().getNickName(name));
         showMessage(message, sa.getView());
 
-        if (divisionValues != null && !divisionValues.isEmpty() && sa.getMinTargets() == 0 && sa.getTargets().size() == 0) {
-            // extra logic for Divided with min targets = 0, should only work if num targets are 0 too
-            getController().getGui().updateButtons(getOwner(), true, true, false);
-        } else if (!sa.isMinTargetChosen() || (numTargets != null && targets.size() != numTargets) || (divisionValues != null && !divisionValues.isEmpty())) {
-            // If reached Minimum targets, enable OK button
-            if (mandatory && tgt.hasCandidates(sa)) {
-                // Player has to click on a target
-                getController().getGui().updateButtons(getOwner(), false, false, false);
-            } else {
-                getController().getGui().updateButtons(getOwner(), false, true, false);
-            }
-        } else {
-            if (mandatory && tgt.hasCandidates(sa)) {
-                // Player has to click on a target or ok
-                getController().getGui().updateButtons(getOwner(), true, false, true);
-            } else {
-                getController().getGui().updateButtons(getOwner(), true, true, true);
-            }
-        }
+        refreshButtons();
     }
 
     @Override
@@ -187,15 +191,19 @@ public final class InputSelectTargets extends InputSyncronizedBase {
         // checks that link targets (different controllers, total mana value…) judge the new set; put it back if refused
         final int max = numTargets != null ? numTargets : sa.getMaxTargets();
         GameEntity swapped = null;
+        List<GameEntity> before = null;
         if (max >= 1 && targets.size() >= max && !targets.contains(card) && divisionValues == null) {
+            before = new ArrayList<>(targets);
             swapped = targets.iterator().next();
             removeTarget(swapped);
         }
         final boolean r = onCardSelectedInner(card, otherCardsToSelect, triggerEvent);
         if (swapped != null && !targets.contains(card) && !targets.contains(swapped)) {
-            sa.getTargets().add(swapped);
-            targets.add(swapped);
+            // refused: put the targets back in their original order (the next swap must take the same one out)
+            for (GameEntity ge : before) { targets.remove(ge); sa.getTargets().remove(ge); }
+            for (GameEntity ge : before) { sa.getTargets().add(ge); targets.add(ge); }
             showSelection();
+            refreshButtons();
         }
         return r;
     }

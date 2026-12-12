@@ -43,6 +43,12 @@ public class WebGuiGame extends AbstractGuiGame {
         public int getY() { return 0; }
     };
 
+    private static final ITriggerEvent RIGHT = new ITriggerEvent() {
+        public int getButton() { return 3; }
+        public int getX() { return 0; }
+        public int getY() { return 0; }
+    };
+
     private final Transport out;
     private final Map<Integer, CompletableFuture<JsonElement>> pending = new ConcurrentHashMap<>();
     private final AtomicInteger seq = new AtomicInteger();
@@ -312,6 +318,12 @@ public class WebGuiGame extends AbstractGuiGame {
                 String tt = forge.util.CardTranslation.getTranslatedType(st.getName(), "");
                 if (tt != null && !tt.isEmpty() && !j.has("fdHidden")) j.addProperty("ttype", tt);
             } catch (Throwable ignored) { }
+            try {
+                if (st.getName() != null && st.getName().startsWith("Emblem — ")) {
+                    String et = forge.util.CardTranslation.getEmblemText(st.getName());
+                    if (et != null) { txt = et; j.addProperty("orac", et); }
+                }
+            } catch (Throwable ignored) { }
             txt = txt.replace("Tu's Commander", "Comandante tuo").replace("IA's Commander", "Comandante dell'IA");
             j.addProperty("text", txt);
             if (ss.isCreature()) { j.addProperty("pow", ss.getPower()); j.addProperty("tou", ss.getToughness()); }
@@ -413,7 +425,18 @@ public class WebGuiGame extends AbstractGuiGame {
             switch (kind) {
                 case "card": {
                     CardView c = cardsById.get(a.get("id").getAsInt());
-                    if (c != null) gc.selectCard(c, null, TAP);
+                    if (c == null) break;
+                    if (gc instanceof forge.player.PlayerControllerHuman pch
+                            && pch.getInputProxy().getInput() instanceof forge.gamemodes.match.input.InputAttack ia
+                            && ia.isBandingTap(c)) {
+                        int k = showOptionDialog("Questa creatura sta attaccando. Cosa vuoi fare?", "Banda",
+                                null, java.util.List.of("Ritira dall'attacco", "Scegli o forma una banda", "Annulla"), 0);
+                        if (k == 0) gc.selectCard(c, null, RIGHT);
+                        else if (k == 1) gc.selectCard(c, null, TAP);
+                        else pushState();
+                        break;
+                    }
+                    gc.selectCard(c, null, TAP);
                     break;
                 }
                 case "player": {
@@ -997,7 +1020,7 @@ public class WebGuiGame extends AbstractGuiGame {
         String[] t = tr.split("\\r?\\n\\r?\\n|\\\\n"), e = en.trim().split("(?:\\\\n|\\r?\\n)+");
         if (t.length >= e.length) return tr;
         java.util.List<String> parts = new java.util.ArrayList<>();
-        for (String x : t) parts.addAll(java.util.Arrays.asList(x.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])")));
+        for (String x : t) parts.addAll(java.util.Arrays.asList(x.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])|(?<=\\.\\))(?=[A-ZÈÀ{])|(?<=\\.\")(?=[A-ZÈÀ][a-zà-ù])")));
         return parts.size() == e.length && t.length < parts.size() ? String.join("\\n", parts) : tr;
     }
 }

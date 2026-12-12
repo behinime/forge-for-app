@@ -68,11 +68,35 @@ public class CardTranslation {
         String[] parts = tr.split(" // ");
         for (String p : parts) if (p.equals(name)) return p;
         if (side >= 0 && side < parts.length) return parts[side];
+        // ask the card database which side this half is ("Bustle" is the right half of "Hustle // Bustle")
+        try {
+            forge.StaticData sd = forge.StaticData.instance();
+            if (sd != null && parts.length == 2) {
+                forge.card.CardRules r = sd.getCommonCards().getRules(name, true);
+                if (r != null && r.getOtherPart() != null) {
+                    if (name.equalsIgnoreCase(r.getMainPart().getName())) return parts[0];
+                    if (name.equalsIgnoreCase(r.getOtherPart().getName())) return parts[1];
+                }
+            }
+        } catch (Throwable ignored) { }
         // the other half's own translation tells which part is not this one
         for (int i = 0; i < parts.length; i++) {
             if (translatednames.containsValue(parts[i]) && parts.length == 2) return parts[1 - i];
         }
         return parts[0];
+    }
+
+    /** "Emblem — Chandra, Torch of Defiance": the quoted text of the emblem in the planeswalker's Italian oracle */
+    public static String getEmblemText(String emblemName) {
+        if (emblemName == null || !emblemName.startsWith("Emblem — ")) return null;
+        String pw = emblemName.substring(9).replaceAll("\\([^()]*\\)", "").trim();
+        String key = translatedoracles.containsKey(pw) ? pw : null;
+        if (key == null) for (String k : translatedoracles.keySet()) if (k.equalsIgnoreCase(pw)) { key = k; break; }
+        if (key == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("emblema con [\"“«](.+?)[\"”»](?:\\.|$|\\s)", java.util.regex.Pattern.DOTALL).matcher(translatedoracles.get(key));
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) { if (sb.length() > 0) sb.append("\n"); sb.append(m.group(1).trim()); }
+        return sb.length() == 0 ? null : sb.toString();
     }
 
     public static String getTranslatedName(String name) {
@@ -209,7 +233,13 @@ public class CardTranslation {
             } else if (finalname.startsWith("Emblem — ")) {
                 String []s = finalname.split(" — ");
                 try {
-                    fname = translatednames.get(s[1].endsWith(" ") ? s[1].substring(0, s[1].lastIndexOf(" ")) : s[1]);
+                    String pw = s[1].endsWith(" ") ? s[1].substring(0, s[1].lastIndexOf(" ")) : s[1];
+                    fname = translatednames.get(pw);
+                    if (fname == null || fname.isEmpty()) {
+                        // Forge capitalises every word ("Liliana Of The Dark Realms"): match ignoring case
+                        for (Map.Entry<String, String> e : translatednames.entrySet())
+                            if (e.getKey().equalsIgnoreCase(pw)) { fname = e.getValue(); break; }
+                    }
                     if (fname == null || fname.isEmpty())
                         fname = finalname;
                     else {
@@ -345,7 +375,7 @@ public class CardTranslation {
         if (splitTranslatedText.length < splitOracleText.length) {
             List<String> parts = new ArrayList<>();
             for (String t : splitTranslatedText) {
-                parts.addAll(Arrays.asList(t.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])")));
+                parts.addAll(Arrays.asList(t.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])|(?<=\\.\\))(?=[A-ZÈÀ{])|(?<=\\.\")(?=[A-ZÈÀ][a-zà-ù])")));
             }
             if (parts.size() == splitOracleText.length) {
                 splitTranslatedText = parts.toArray(new String[0]);
@@ -555,7 +585,7 @@ public class CardTranslation {
                 String toracle = mapping.get(i).getLeft();
                 if (toracle == null) continue;
                 String on = toracle.trim().replaceAll("\\s+", " ");
-                if (on.length() > 12 && on.length() < tn.length() && tn.contains(on)) {
+                if (on.length() >= 10 && on.length() < tn.length() && tn.contains(on)) {
                     if (mapping.get(i).getRight() == null) { ok = false; break; }
                     if (joined.length() > 0) joined.append(" ");
                     joined.append(mapping.get(i).getRight().trim());
