@@ -183,6 +183,24 @@ public final class InputSelectTargets extends InputSyncronizedBase {
 
     @Override
     protected boolean onCardSelected(final Card card, final List<Card> otherCardsToSelect, final ITriggerEvent triggerEvent) {
+        // at the maximum (a copy starting with its original targets): take the earliest target out first, so the
+        // checks that link targets (different controllers, total mana value…) judge the new set; put it back if refused
+        final int max = numTargets != null ? numTargets : sa.getMaxTargets();
+        GameEntity swapped = null;
+        if (max >= 1 && targets.size() >= max && !targets.contains(card) && divisionValues == null) {
+            swapped = targets.iterator().next();
+            removeTarget(swapped);
+        }
+        final boolean r = onCardSelectedInner(card, otherCardsToSelect, triggerEvent);
+        if (swapped != null && !targets.contains(card) && !targets.contains(swapped)) {
+            sa.getTargets().add(swapped);
+            targets.add(swapped);
+            showSelection();
+        }
+        return r;
+    }
+
+    private boolean onCardSelectedInner(final Card card, final List<Card> otherCardsToSelect, final ITriggerEvent triggerEvent) {
         if (targets.contains(card)) {
             removeTarget(card);
             return false;

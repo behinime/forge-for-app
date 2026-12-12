@@ -62,14 +62,29 @@ public class CardTranslation {
         }
     }
 
+    /** some half names translate to the whole pair ("Commit" -> "Commit // Memory"): keep only this half */
+    private static String halfOf(String name, String tr, int side) {
+        if (tr == null || !tr.contains(" // ") || name.contains(" // ")) return tr;
+        String[] parts = tr.split(" // ");
+        for (String p : parts) if (p.equals(name)) return p;
+        if (side >= 0 && side < parts.length) return parts[side];
+        // the other half's own translation tells which part is not this one
+        for (int i = 0; i < parts.length; i++) {
+            if (translatednames.containsValue(parts[i]) && parts.length == 2) return parts[1 - i];
+        }
+        return parts[0];
+    }
+
     public static String getTranslatedName(String name) {
         if (needsTranslation()) {
             if (name.contains(" // ")) {
                 int splitIndex = name.indexOf(" // ");
                 String leftname = name.substring(0, splitIndex);
                 String rightname = name.substring(splitIndex + 4);
-                return translatednames.getOrDefault(leftname, leftname) + " // " + translatednames.getOrDefault(rightname, rightname);
+                return halfOf(leftname, translatednames.getOrDefault(leftname, leftname), 0) + " // " + halfOf(rightname, translatednames.getOrDefault(rightname, rightname), 1);
             }
+            String whole = translatednames.get(name);
+            if (whole != null && whole.contains(" // ")) return halfOf(name, whole, -1);
             try {
                 if (name.endsWith(" Token")) {
                     return translateTokenName(name);
@@ -330,7 +345,7 @@ public class CardTranslation {
         if (splitTranslatedText.length < splitOracleText.length) {
             List<String> parts = new ArrayList<>();
             for (String t : splitTranslatedText) {
-                parts.addAll(Arrays.asList(t.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])")));
+                parts.addAll(Arrays.asList(t.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])")));
             }
             if (parts.size() == splitOracleText.length) {
                 splitTranslatedText = parts.toArray(new String[0]);

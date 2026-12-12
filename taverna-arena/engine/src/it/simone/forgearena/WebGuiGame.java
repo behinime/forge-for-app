@@ -344,7 +344,7 @@ public class WebGuiGame extends AbstractGuiGame {
         if (c.isPhasedOut()) j.addProperty("phased", true);
         j.addProperty("sick", c.isSick());
         j.addProperty("token", c.isToken());
-        if (c.isImmutable() || c.getZone() == ZoneType.Command && !c.isCommander() && !c.isEmblem() && c.getCurrentState() != null && c.getCurrentState().getType().isEmpty()) j.addProperty("effect", true);
+        if ((c.isImmutable() && !c.isEmblem()) || c.getZone() == ZoneType.Command && !c.isCommander() && !c.isEmblem() && c.getCurrentState() != null && c.getCurrentState().getType().isEmpty()) j.addProperty("effect", true);
         j.addProperty("cmdr", c.isCommander());
         j.addProperty("dmg", c.getDamage());
         j.add("counters", counters(c.getCounters()));
@@ -997,7 +997,7 @@ public class WebGuiGame extends AbstractGuiGame {
         String[] t = tr.split("\\r?\\n\\r?\\n|\\\\n"), e = en.trim().split("(?:\\\\n|\\r?\\n)+");
         if (t.length >= e.length) return tr;
         java.util.List<String> parts = new java.util.ArrayList<>();
-        for (String x : t) parts.addAll(java.util.Arrays.asList(x.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])")));
+        for (String x : t) parts.addAll(java.util.Arrays.asList(x.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])")));
         return parts.size() == e.length && t.length < parts.size() ? String.join("\\n", parts) : tr;
     }
 }
