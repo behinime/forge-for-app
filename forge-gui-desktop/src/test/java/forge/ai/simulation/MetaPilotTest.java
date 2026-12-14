@@ -66,7 +66,7 @@ public class MetaPilotTest extends FlatMcTestBase {
         commander("Aragorn, King of Gondor");
         put("Plateau", 2, ai, ZoneType.Battlefield);
         put("Volcanic Island", 2, ai, ZoneType.Battlefield);
-        put("Savannah Lions", 2, opp, ZoneType.Battlefield);
+        put("Savannah Lions", 3, opp, ZoneType.Battlefield);
         at(PhaseType.MAIN1, ai);
         AssertJUnit.assertEquals("nothing", hostOf(MetaPilot.sureCast(ai, plays())));
         put("Mother of Runes", 2, ai, ZoneType.Battlefield);

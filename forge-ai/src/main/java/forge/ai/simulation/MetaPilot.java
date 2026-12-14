@@ -37,7 +37,7 @@ public final class MetaPilot {
     public enum Cast {
         /** As soon as it can be paid, while the tax is at most {2}. */
         ON_CURVE,
-        /** When the opponent's creatures do not outnumber the AI's (Aragorn's monarch must be kept). */
+        /** When the AI is not clearly behind on the board, or has a fifth land (Aragorn's monarch must be kept). */
         STABLE_BOARD,
         /** The rollouts decide. */
         FREE
@@ -145,7 +145,12 @@ public final class MetaPilot {
             for (final Player o : ai.getOpponents()) {
                 theirs += o.getCreaturesInPlay().size();
             }
-            if (theirs > mine && theirs > 1) {
+            int lands = 0;
+            for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+                lands += c.isLand() ? 1 : 0;
+            }
+            // behind on the board and without the fifth land (the commander and one cheap answer): clear the board first
+            if (theirs > mine + 1 && lands < 5) {
                 return null;
             }
         }
