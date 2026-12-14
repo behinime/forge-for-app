@@ -1522,6 +1522,9 @@ public class AiAttackController {
                 aiAggression = 0;
             } // stay at home to block
 
+            // Oswald Fiddlebender's stax deck: with the opponent locked out of spells the damage is what wins
+            aiAggression = Math.max(aiAggression, forge.ai.simulation.OswaldPilot.lockAggression(ai));
+
             if ( LOG_AI_ATTACKS )
                 System.out.println(aiAggression + " = ai aggression");
 

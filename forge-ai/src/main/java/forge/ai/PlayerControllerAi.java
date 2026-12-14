@@ -2150,6 +2150,10 @@ public class PlayerControllerAi extends PlayerController {
 
     @Override
     public List<OptionalCostValue> chooseOptionalCosts(SpellAbility chosen, List<OptionalCostValue> optionalCostValues) {
+        final List<OptionalCostValue> pilot = forge.ai.simulation.OswaldPilot.optionalCosts(player, chosen, optionalCostValues);
+        if (pilot != null) {
+            return pilot;
+        }
         return SpellApiToAi.Converter.get(chosen).chooseOptionalCosts(player, chosen, optionalCostValues);
     }
 

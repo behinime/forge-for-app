@@ -316,7 +316,44 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
-        return castScepter(ai, all);
+        sa = castScepter(ai, all);
+        if (sa != null) {
+            return sa;
+        }
+        return dumpUnderBridge(ai, all);
+    }
+
+    /**
+     * Ensnaring Bridge against a board of small creatures: the hand is emptied (cheapest permanents first) so that
+     * their power is above the number of cards in it. Orim's Chant and Silence stay for the Scepter and the kill.
+     */
+    static SpellAbility dumpUnderBridge(final Player ai, final List<SpellAbility> all) {
+        if (mine(ai, "Ensnaring Bridge") == null) {
+            return null;
+        }
+        final int hand = ai.getCardsIn(ZoneType.Hand).size();
+        boolean threat = false;
+        for (final Card c : opponent(ai).getCreaturesInPlay()) {
+            threat |= c.getNetPower() > 0 && c.getNetPower() <= hand;
+        }
+        if (!threat) {
+            return null;
+        }
+        SpellAbility best = null;
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || !h.isPermanent()
+                    || CHANT.equals(h.getName()) || SILENCE.equals(h.getName()) || vetoed(ai, sa)) {
+                continue;
+            }
+            if ((best == null || h.getCMC() < best.getHostCard().getCMC()) && playable(ai, sa)) {
+                best = sa;
+            }
+        }
+        if (best != null) {
+            log(ai, "empties the hand under Ensnaring Bridge: " + best.getHostCard().getName());
+        }
+        return best;
     }
 
     private static final Map<Game, Integer> STATUS_TURN = Collections.synchronizedMap(new WeakHashMap<>());
@@ -546,7 +583,7 @@ public final class OswaldPilot {
         if (SERVANT.equals(n) || GRINDSTONE.equals(n) && have(ai, SERVANT)) {
             return Integer.MAX_VALUE;
         }
-        if (SCEPTER.equals(n) && !c.getImprintedCards().isEmpty()) {
+        if (SCEPTER.equals(n) && (!c.getImprintedCards().isEmpty() || inHand(ai, CHANT) != null || inHand(ai, SILENCE) != null)) {
             return Integer.MAX_VALUE;
         }
         if (COMBAT_LOCKS.contains(n) || SYMMETRIC_LOCKS.contains(n)) {
@@ -664,7 +701,7 @@ public final class OswaldPilot {
         for (final SpellAbility sa : all) {
             final Card h = sa == null ? null : sa.getHostCard();
             if (h == null || !sa.isSpell() || !h.isArtifact() || h.isLand() || !h.isInZone(ZoneType.Hand) || h.getCMC() > 2
-                    || h.getCMC() + 1 > mana) {
+                    || h.getCMC() + 1 > mana || vetoed(ai, sa)) {
                 continue;
             }
             int goal = 0;
@@ -790,15 +827,70 @@ public final class OswaldPilot {
         if (lockSpell && !(ph.is(PhaseType.UPKEEP) && !ph.isPlayerTurn(ai))) {
             return null;
         }
-        if (!lockSpell) {
-            return null; // removal under the Scepter: left to the rest of the AI for now
+        if (!lockSpell && !removalTime(ai, ph)) {
+            return null;
         }
         final SpellAbility act = abilityOf(all, scepter, ApiType.Play);
         if (act != null && playable(ai, act)) {
-            log(ai, "Scepter: " + imprint + " in the opponent's upkeep");
+            log(ai, "Scepter: " + imprint + (lockSpell ? " in the opponent's upkeep" : " on a dangerous creature"));
             return act;
         }
         return null;
+    }
+
+    /**
+     * Swords to Plowshares or Path to Exile under the Scepter: on an attacker that hurts in the opponent's combat, or in
+     * the own main phase on a creature with 3 or more power or the opponent's commander when it does something.
+     */
+    static boolean removalTime(final Player ai, final PhaseHandler ph) {
+        final Player o = opponent(ai);
+        if (!ph.isPlayerTurn(ai) && ph.is(PhaseType.COMBAT_DECLARE_ATTACKERS) && ai.getGame().getCombat() != null) {
+            for (final Card a : ai.getGame().getCombat().getAttackers()) {
+                if (a.getNetPower() >= 2 || a.isCommander()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (ph.isPlayerTurn(ai) && ph.is(PhaseType.MAIN1)) {
+            for (final Card c : o.getCreaturesInPlay()) {
+                if (c.getNetPower() >= 3 || c.isCommander() && (c.getNetPower() >= 2 || !c.getSpellAbilities().isEmpty()
+                        && c.getSpellAbilities().stream().anyMatch(SpellAbility::isActivatedAbility))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** How hard the pilot attacks: with Orim's Chant or Silence under the Scepter the opponent is locked out. */
+    public static int lockAggression(final Player ai) {
+        if (!active(ai)) {
+            return 0;
+        }
+        final Card scepter = mine(ai, SCEPTER);
+        if (scepter == null || scepter.getImprintedCards().isEmpty()) {
+            return 0;
+        }
+        final String imprint = scepter.getImprintedCards().get(0).getName();
+        if (CHANT.equals(imprint)) {
+            return 5; // kicked in their upkeep: no spells and no attacks, nothing to hold back for
+        }
+        return SILENCE.equals(imprint) ? 4 : 0;
+    }
+
+    /** The kicker of Orim's Chant (no attacks) when the opponent's creatures hurt; null for any other choice. */
+    public static List<forge.game.spellability.OptionalCostValue> optionalCosts(final Player ai, final SpellAbility sa,
+            final List<forge.game.spellability.OptionalCostValue> options) {
+        if (!active(ai) || sa == null || sa.getHostCard() == null || !CHANT.equals(sa.getHostCard().getName())) {
+            return null;
+        }
+        final List<forge.game.spellability.OptionalCostValue> out = new ArrayList<>();
+        if (kickChant(ai) && forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false) >= 1) {
+            out.addAll(options);
+            log(ai, "kicks Orim's Chant");
+        }
+        return out;
     }
 
     /** Orim's Chant copied from the Scepter is kicked when the opponent's creatures hurt. */
@@ -810,7 +902,7 @@ public final class OswaldPilot {
         for (final Card c : opponent(ai).getCreaturesInPlay()) {
             power += Math.max(0, c.getNetPower());
         }
-        return power >= 3;
+        return power >= 2;
     }
 
     // ------------------------------------------------------------------------------------ what not to play

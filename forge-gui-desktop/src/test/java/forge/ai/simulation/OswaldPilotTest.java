@@ -246,4 +246,39 @@ public class OswaldPilotTest extends FlatMcTestBase {
         }
         AssertJUnit.assertTrue(OswaldPilot.keepHand(ai, good, 0));
     }
+
+    @Test
+    public void theScepterWithSwordsHitsABigCreatureInTheOwnMainPhase() {
+        aggroOpponent();
+        final Card scepter = put("Isochron Scepter", ai, ZoneType.Battlefield);
+        final Card swords = put("Swords to Plowshares", ai, ZoneType.Exile);
+        scepter.addImprintedCard(swords);
+        swords.setExiledWith(scepter);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertFalse("Isochron Scepter".equals(hostOf(OswaldPilot.sureCast(ai, plays()))));
+        put("Craw Wurm", opp, ZoneType.Battlefield);
+        AssertJUnit.assertEquals("Isochron Scepter", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void orimsChantIsKickedWhenTheOpponentsCreaturesHurt() {
+        aggroOpponent();
+        final Card chant = put("Orim's Chant", ai, ZoneType.Hand);
+        final SpellAbility sa = chant.getFirstSpellAbility();
+        final List<forge.game.spellability.OptionalCostValue> options = forge.game.GameActionUtil.getOptionalCostValues(sa);
+        AssertJUnit.assertTrue(OswaldPilot.optionalCosts(ai, sa, options).isEmpty());
+        put("Goblin Guide", 2, opp, ZoneType.Battlefield);
+        AssertJUnit.assertEquals(options.size(), OswaldPilot.optionalCosts(ai, sa, options).size());
+        AssertJUnit.assertFalse(options.isEmpty());
+    }
+
+    @Test
+    public void withChantUnderTheScepterThePilotAttacksAllOut() {
+        aggroOpponent();
+        AssertJUnit.assertEquals(0, OswaldPilot.lockAggression(ai));
+        final Card scepter = put("Isochron Scepter", ai, ZoneType.Battlefield);
+        final Card chant = put("Orim's Chant", ai, ZoneType.Exile);
+        scepter.addImprintedCard(chant);
+        AssertJUnit.assertEquals(5, OswaldPilot.lockAggression(ai));
+    }
 }
