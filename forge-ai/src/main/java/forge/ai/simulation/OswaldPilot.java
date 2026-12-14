@@ -61,7 +61,7 @@ public final class OswaldPilot {
             "Trinisphere"));
     static final Set<String> COMBAT_LOCKS = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Moat"));
     static final Set<String> PROTECTION = new HashSet<>(Arrays.asList("Giver of Runes", ABOLISHER, "Lavaspur Boots",
-            "Ranger-Captain of Eos", "Defense Grid"));
+            "Ranger-Captain of Eos", "Defense Grid", "Mother of Runes", "Benevolent Bodyguard", "Lightning Greaves"));
     static final Set<String> CHEAP_FODDER = new HashSet<>(Arrays.asList("Clue", "Servo", "Tormod's Crypt", "Shield Sphere",
             "Phyrexian Walker", "Codex Shredder", "Ichor Wellspring", "Servo Schematic", "Arcum's Astrolabe"));
 
@@ -95,6 +95,8 @@ public final class OswaldPilot {
     /** What the opponent's list is about, read once per game from all of its cards (the metagame lists are known). */
     static final class Opp {
         int counters, burn, creatures, cheapCreatures, artifactHate, graveyard;
+        /** Creatures come out of the library (Muxus, Goblin Grandee): Grafdigger's Cage stops them. */
+        boolean fromLibrary;
         String mainColor;
 
         boolean counterDeck() {
@@ -111,6 +113,11 @@ public final class OswaldPilot {
 
         boolean hate() {
             return counterDeck() || artifactHate >= 2;
+        }
+
+        /** Hard control (Atraxa, Uro): many counters, few creatures. Pressure without spells and the Scepter beat it. */
+        boolean controlDeck() {
+            return counterDeck() && creatures <= 14;
         }
 
         boolean graveyardDeck() {
@@ -150,6 +157,9 @@ public final class OswaldPilot {
                 if (c.getCMC() <= 2) {
                     p.cheapCreatures++;
                 }
+            }
+            if ("Muxus, Goblin Grandee".equals(c.getName())) {
+                p.fromLibrary = true;
             }
             if (c.hasKeyword(Keyword.ESCAPE)) {
                 p.graveyard++;
@@ -445,6 +455,10 @@ public final class OswaldPilot {
                 log(ai, "protects " + cast + " with " + guard.getHostCard().getName());
                 return guard;
             }
+            final SpellAbility grid = defenseGridFirst(ai, all, opp);
+            if (grid != null) {
+                return grid;
+            }
         }
         log(ai, "casts combo piece " + cast);
         return s;
@@ -466,14 +480,22 @@ public final class OswaldPilot {
         if (osw == null || !playable(ai, osw)) {
             return null;
         }
-        if ((opp.burnDeck() || opp.hate()) && mine(ai, "Giver of Runes") == null && mine(ai, ABOLISHER) == null) {
-            for (final String guard : Arrays.asList("Giver of Runes", ABOLISHER)) {
+        if ((opp.burnDeck() || opp.hate()) && mine(ai, "Giver of Runes") == null && mine(ai, ABOLISHER) == null
+                && mine(ai, "Mother of Runes") == null) {
+            for (final String guard : Arrays.asList("Giver of Runes", "Mother of Runes", ABOLISHER)) {
                 final SpellAbility g = spellOf(all, guard);
                 if (g != null && playable(ai, g)) {
                     log(ai, guard + " before Oswald");
                     return g;
                 }
             }
+        }
+        final SpellAbility grid = defenseGridFirst(ai, all, opp);
+        if (grid != null) {
+            return grid;
+        }
+        if (softCounterRisk(ai, opp, osw)) {
+            return null; // Force Spike, Mana Tithe, Daze: one more land first
         }
         log(ai, "casts Oswald");
         return osw;
@@ -482,7 +504,7 @@ public final class OswaldPilot {
     /** Lavaspur Boots on Oswald: ward against removal and haste to climb the chain at once. */
     static SpellAbility equipBoots(final Player ai, final List<SpellAbility> all) {
         final Card oswald = mine(ai, OSWALD);
-        final Card boots = mine(ai, "Lavaspur Boots");
+        final Card boots = mine(ai, "Lavaspur Boots") != null ? mine(ai, "Lavaspur Boots") : mine(ai, "Lightning Greaves");
         if (oswald == null || boots == null || oswald.equals(boots.getEquipping())) {
             return null;
         }
@@ -490,13 +512,56 @@ public final class OswaldPilot {
             if (sa != null && boots.equals(sa.getHostCard()) && sa.isEquip()) {
                 sa.resetTargets();
                 if (sa.canTarget(oswald) && sa.getTargets().add(oswald) && playable(ai, sa)) {
-                    log(ai, "equips Lavaspur Boots to Oswald");
+                    log(ai, "equips " + boots.getName() + " to Oswald");
                     return sa;
                 }
                 sa.resetTargets();
             }
         }
         return null;
+    }
+
+    /** Against counterspells: Defense Grid before the key spells, when it is not in play yet. */
+    static SpellAbility defenseGridFirst(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        if (!opp.counterDeck() || mine(ai, "Defense Grid") != null || mine(ai, ABOLISHER) != null) {
+            return null;
+        }
+        final SpellAbility grid = spellOf(all, "Defense Grid");
+        if (grid != null && playable(ai, grid)) {
+            log(ai, "Defense Grid before the key spells");
+            return grid;
+        }
+        return null;
+    }
+
+    /**
+     * Against a tempo deck with soft counters (Force Spike, Mana Tithe, Daze, Mana Leak) a key spell waits for one spare
+     * mana while the opponent holds mana up, in the first turns only: later the soft counters are dead cards.
+     */
+    static boolean softCounterRisk(final Player ai, final Opp opp, final SpellAbility sa) {
+        if (!opp.counterDeck() || mine(ai, ABOLISHER) != null || mine(ai, "Defense Grid") != null || opponentCantCast(ai)) {
+            return false;
+        }
+        final long lands = ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count();
+        if (lands >= 4) {
+            return false;
+        }
+        boolean open = false;
+        for (final Card c : opponent(ai).getCardsIn(ZoneType.Battlefield)) {
+            open |= c.isLand() && !c.isTapped();
+        }
+        return open && forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false)
+                < sa.getPayCosts().getTotalMana().getCMC() + 1;
+    }
+
+    /** The opponent's commander hits hard (Atraxa, Aragorn): Ensnaring Bridge and the removal are kept for it. */
+    static boolean bigCommander(final Player ai) {
+        for (final Card c : opponent(ai).getCommanders()) {
+            if (c.getNetPower() >= 4 || c.getBasePower() >= 4) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------------------------ the artifact chain
@@ -517,7 +582,7 @@ public final class OswaldPilot {
                     return 0;
                 }
                 if (inHand(ai, CHANT) != null || inHand(ai, SILENCE) != null) {
-                    return 70;
+                    return opp.controlDeck() ? 90 : 70; // the lock is what beats hard control
                 }
                 return inHand(ai, "Swords to Plowshares") != null || inHand(ai, "Path to Exile") != null ? 40 : 10;
             case "Lavaspur Boots":
@@ -525,21 +590,33 @@ public final class OswaldPilot {
             case "Pithing Needle":
                 return 30;
             case "Ensnaring Bridge":
-                return opp.swarmOrAggro() || oppCreatures >= 2 ? 75 : 25;
+                return opp.swarmOrAggro() || oppCreatures >= 2 ? 75 : bigCommander(ai) ? 65 : 25;
             case "Tangle Wire":
                 return opp.swarmOrAggro() && !opp.burnDeck() ? 60 : 0;
             case "Winter Orb":
             case "Static Orb":
                 return opp.swarmOrAggro() && !opp.burnDeck() ? 45 : 0;
             case "Trinisphere":
-                return opp.swarmOrAggro() && !opp.burnDeck() ? 50 : opp.counterDeck() ? 35 : 0;
+                return opp.swarmOrAggro() && !opp.burnDeck() ? 50 : opp.controlDeck() ? 50 : opp.counterDeck() ? 35 : 0;
             case "Grafdigger's Cage":
+                return opp.fromLibrary ? 70 : opp.graveyardDeck() ? 55 : 5;
             case "Soulless Jailer":
                 return opp.graveyardDeck() ? 55 : 5;
+            case "Moat":
+                return opp.swarmOrAggro() ? 85 : oppCreatures >= 2 ? 50 : 15;
+            case "Blind Obedience":
+                return opp.swarmOrAggro() ? 35 : 15;
+            case "Parallax Wave":
+                return oppCreatures >= 2 ? 40 : 15;
+            case "Portable Hole":
+            case "Glass Casket":
+                return oppCreatures > 0 ? 45 : 10;
+            case "Lightning Greaves":
+                return mine(ai, OSWALD) != null && mine(ai, "Lavaspur Boots") == null ? 50 : 15;
             case "Tormod's Crypt":
                 return opp.graveyardDeck() ? 35 : 5;
             case "Defense Grid":
-                return opp.counterDeck() && (servant || grind) ? 60 : opp.counterDeck() ? 30 : 5;
+                return opp.counterDeck() && (servant || grind) ? 60 : opp.counterDeck() ? 40 : 5;
             case "Ethersworn Canonist":
                 return opp.counterDeck() ? 35 : 25;
             case "Palantír of Orthanc":
@@ -561,11 +638,11 @@ public final class OswaldPilot {
             case "Disruptor Flute":
                 return 20;
             case "Walking Ballista":
-                return 20;
+                return opp.swarmOrAggro() ? 35 : 20;
             case "Relic Barrier":
                 return 15;
             case "Hope of Ghirapur":
-                return opp.counterDeck() ? 25 : 10;
+                return opp.controlDeck() ? 45 : opp.counterDeck() ? 30 : 10;
             default:
                 return c.isCreature() ? 15 : 10;
         }
@@ -589,7 +666,8 @@ public final class OswaldPilot {
         if (COMBAT_LOCKS.contains(n) || SYMMETRIC_LOCKS.contains(n)) {
             return opp.swarmOrAggro() || !opponent(ai).getCreaturesInPlay().isEmpty() ? Integer.MAX_VALUE : 30;
         }
-        if ("Lavaspur Boots".equals(n) && mine(ai, OSWALD) != null || "Defense Grid".equals(n) && opp.counterDeck()) {
+        if (("Lavaspur Boots".equals(n) || "Lightning Greaves".equals(n)) && mine(ai, OSWALD) != null
+                || "Defense Grid".equals(n) && opp.counterDeck()) {
             return Integer.MAX_VALUE;
         }
         if (("Dusk Rose Reliquary".equals(n) || "Skyclave Apparition".equals(n)) && holdsExiled(ai, c)) {
@@ -1015,7 +1093,8 @@ public final class OswaldPilot {
         final boolean act = kept.stream().anyMatch(OswaldPilot::action);
         final boolean keep;
         if (size >= 7) {
-            keep = lands >= 2 && lands <= 4 && white && act;
+            // three or four lands with white are a keep on their own; two lands need a play for Oswald
+            keep = white && (lands == 3 || lands == 4 || lands == 2 && act);
         } else if (size == 6) {
             keep = lands >= 2 && white;
         } else {
