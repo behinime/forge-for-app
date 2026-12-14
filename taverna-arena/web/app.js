@@ -563,6 +563,7 @@ function cardEl(c, w, opt = {}) {
   if (c.counters) for (const [k, v] of Object.entries(c.counters)) { if (c.pw && /^loyal/i.test(k)) continue; bd.push(`<span class="bd">${k === 'P1P1' || k === '+1/+1' ? '+' + v : k === 'M1M1' || k === '-1/-1' ? '−' + v : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase().slice(0, 5))}</span>`); }
   if (c.attTo) { const an = /Nothing|^</.test(c.attToName || '') ? '' : c.attToName || ''; bd.push(`<span class="bd att">⚔${an ? ' ' + esc(an) : ''}</span>`); }
   if (c.phased) bd.push('<span class="bd fd">fuori fase</span>');
+  if (c.ringBearer) bd.push('<span class="bd">💍 Portatore</span>');
   if (c.blocks && c.blocks.length) bd.push(`<span class="bd blk">🛡 ${esc(c.blocks.map(id => nameById[id] || '').join(', '))}</span>`);
   if (c.dmg) bd.push(`<span class="bd dmg">−${c.dmg}</span>`);
   if (bd.length) el.insertAdjacentHTML('beforeend', `<div class="badges">${bd.join('')}</div>`);
@@ -602,7 +603,7 @@ function dropDupEn(t, card) {
   if (parts.length < 2) return t;
   const ns = x => String(x).replace(/\s+/g, ' ').trim().replace(/\.$/, '').toLowerCase();
   const itIn = ns(t).includes(ns(card.orac)), enAll = ns(card.oracEn || '');
-  const keep = parts.filter(p => { if (!enIsh(p)) return true; if (itIn && ns(p).length > 15 && enAll.includes(ns(p))) return false; const pi = paraIt(p, card); if (!pi) return true; const core = pi.replace(/[.\s]+$/, '').slice(-40); return !String(t).includes(core); });
+  const keep = parts.filter(p => { if (!enIsh(p)) return true; if (itIn && ns(p).length > 15 && enAll.includes(ns(p))) return false; const pi = paraIt(p, card); if (!pi) return true; const pc = pi.replace(/[.\s]+$/, ''); return !(String(t).includes(pc.slice(-40)) && String(t).includes(pc.slice(0, 40))); });
   return keep.length && keep.length < parts.length ? keep.join(' ') : t;
 }
 const swName = (t, en, it) => String(t).replace(new RegExp('(?<![\\wÀ-ÿ])' + en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\wÀ-ÿ])', 'g'), () => it);
@@ -655,6 +656,7 @@ function openZoom(c) {
 function zoomExtra(c) {
   const x = [];
   if (c.facedown) x.push(c.fdHidden ? "<i>Carta a faccia in giù dell'IA: non puoi vedere cos'è.</i>" : '<i>Carta a faccia in giù: solo tu la vedi.</i>');
+  if (c.room) x.push('Stanza attuale: <b>' + esc(cleanText(c.room)) + '</b>');
   if (c.named) x.push('Carta nominata: <b>' + esc(c.named) + '</b>');
   if (c.chosenType) x.push('Tipo scelto: <b>' + esc(c.chosenType) + '</b>');
   if (c.chosenColors) x.push('Colore scelto: <b>' + esc(itColors(c.chosenColors)) + '</b>');
@@ -802,6 +804,7 @@ function renderGame() {
   if ((b.optPay || unlessCost) && l2 && !pendingAsk) { l2 = 'Non pagare'; $('#pmsg').textContent = $('#pmsg').textContent + (b.optPay && !e1 ? ' Non hai abbastanza mana: tocca "Non pagare".' : unlessCost ? ' Il pagamento è facoltativo: paga oppure tocca "Non pagare".' : ` Il pagamento è facoltativo: paga con le terre${l1 ? ' o con "' + cleanText(l1) + '"' : ''}, oppure tocca "Non pagare".`); }
   else if (!pendingAsk && (G.stack || []).some(x => x.sel) && !G.players.some(pl => pl.sel || ['hand', 'battlefield', 'graveyard', 'exile', 'command'].some(z => (pl[z] || []).some(c => c.sel)))) $('#pmsg').textContent = $('#pmsg').textContent.replace(/([^.!?])$/, '$1.') + ' Tocca nella pila (sopra) la magia o abilità bersaglio.';
   if (b.noAuto && !pendingAsk) $('#pmsg').textContent += ' Tocca le terre una alla volta per pagare.';
+  else if (!pendingAsk && /^Auto$/i.test(String(l1 || '').trim()) && !e1 && /Paga|Pay/.test(G.prompt || '')) $('#pmsg').textContent += ' Il mana disponibile non basta per pagare in automatico: tocca le terre a mano oppure Annulla.';
   if (pendingAsk) $('#pmsg').textContent = 'Rispondi alla domanda qui sotto.';
   setBtn($('#b1'), l1, e1, () => { const before = G && G.prompt, isAuto = /^Auto$/i.test(String(l1 || '').trim()); act({a: 'ok'}); if (isAuto) setTimeout(() => { if (G && G.prompt === before && /Paga|Pay/.test(before || '')) toast('Il mana disponibile non basta per pagare in automatico: tocca le terre a mano oppure Annulla.', 3800); }, 1500); });
   setBtn($('#b2'), l2, b.e2, () => act({a: b.undo ? 'endturn' : 'cancel'}));
@@ -1216,12 +1219,38 @@ TXT.unshift(...E06_PRE); TXT.push(...E06_POST);
 /* round 5 extra rules */
 const T0 = {creature: ['creatura', 'f'], artifact: ['artefatto', 'm'], land: ['terra', 'f'], enchantment: ['incantesimo', 'm'], permanent: ['permanente', 'm'], token: ['pedina', 'f'], 'artifact, enchantment or token': ['artefatto, un incantesimo o una pedina', 'm'], 'artifact or creature': ['artefatto o una creatura', 'm'], creatura: ['creatura', 'f'], terra: ['terra', 'f'], artefatto: ['artefatto', 'm'], Gate: ['Cancello', 'm'], gate: ['Cancello', 'm']};
 const R5_PRE = [
+  // round 14 (v2.2)
+  [/\s*\[(?:Attaccante|Attacker|Numero di bloccanti|Numero di attaccanti|Bloccante|Blocker|Fase|Phase|Giocatore|Player|Room)[^\[\]]*(?:\[[^\]]*\][^\[\]]*)*\]/g, ''],
+  [/\b(IA|Tu) mills (one|two|three|four|five|six|seven|eight|nine|ten|\d+) cards\./g, (m, w, n) => `${w === 'Tu' ? 'Macini' : "L'IA macina"} ${({one: 'una', two: 'due', three: 'tre', four: 'quattro', five: 'cinque', six: 'sei', seven: 'sette', eight: 'otto', nine: 'nove', ten: 'dieci'})[n] || n} carte.`],
+  [/\bmacina (one|two|three|four|five|six|seven|eight|nine|ten) carte\b/g, (m, n) => 'macina ' + ({one: 'una', two: 'due', three: 'tre', four: 'quattro', five: 'cinque', six: 'sei', seven: 'sette', eight: 'otto', nine: 'nove', ten: 'dieci'})[n] + ' carte'],
+  [/\bScry (\d+), then draw a card\./g, 'Profetizza $1, poi pesca una carta.'], [/\bCloned by: /g, 'Copia creata da: '], [/^Regenerate (.+)\.$/gm, 'Rigenera $1.'],
+  [/\buna creature card\b/g, 'una carta creatura'], [/\buna card\b/g, 'una carta'], [/\bpedina Pedina\b/g, 'pedina'],
+  [/\bsu an? creature you control\b/g, 'su una creatura che controlli'], [/\bsu an? artifact you control\b/g, 'su un artefatto che controlli'], [/\bsu an? permanent you control\b/g, 'su un permanente che controlli'],
+  [/\bcarta enchanted creature\b/g, 'creatura incantata'], [/\bcarta Elemental\b/g, 'carta Elementale'],
+  [/\bTu chooses a card\./g, 'Scegli una carta.'], [/\bIA chooses a card\./g, "L'IA sceglie una carta."], [/\bTu chooses a colou?r\./g, 'Scegli un colore.'], [/\bIA chooses a colou?r\./g, "L'IA sceglie un colore."],
+  [/\bTu reveals a card from their hand\./g, 'Riveli una carta dalla tua mano.'], [/\bIA reveals a card from their hand\./g, "L'IA rivela una carta dalla sua mano."],
+  [/\bL'anello tenta Tu\./g, "L'Anello ti tenta."], [/\bL'anello tenta (?:IA|L'IA)\./g, "L'Anello tenta l'IA."], [/\bScegli il tuo anello\b/gi, "Scegli il tuo Portatore dell'Anello"], [/\bThe Ring tempts you\./g, "L'Anello ti tenta."],
+  [/\bSeparate all cards (Tu|IA) controls into two piles\./g, (m, w) => w === 'Tu' ? 'Separa in due pile tutte le carte che controlli.' : "Separa in due pile tutte le carte controllate dall'IA."],
+  [/\bSeparate all creature cards (Tu|IA) controls into two piles\./g, (m, w) => w === 'Tu' ? 'Separa in due pile tutte le creature che controlli.' : "Separa in due pile tutte le creature controllate dall'IA."],
+  [/\bSTAPpa all valid cards\./g, 'STAPpa tutte le carte valide.'],
+  [/\b(Fa tornare|Fai tornare) target nonland permanent\b/g, '$1 un permanente non terra bersaglio'], [/\btarget nonland permanent\b/g, 'un permanente non terra bersaglio'],
+  [/\bExile an? (\w+);(\w+) card from your graveyard\b/g, (m, a, b) => `Esilia una carta ${({Instant: 'istantaneo', Sorcery: 'stregoneria', Creature: 'creatura', Artifact: 'artefatto', Enchantment: 'incantesimo', Land: 'terra'})[a] || a} o ${({Instant: 'istantaneo', Sorcery: 'stregoneria', Creature: 'creatura', Artifact: 'artefatto', Enchantment: 'incantesimo', Land: 'terra'})[b] || b} dal tuo cimitero`],
+  [/\battaccare come branco\b/g, 'attaccare in banda'], [/\babilità "branco"/g, 'abilità "banda"'], [/\bbranco\b/g, 'banda'],
+  [/\b(?:Undercity|Sottocittà) - /g, 'Sottocittà - '], [/(^|\(Porta a: |, | - )Archive(?= —|,|\)|$)/gm, '$1Archivi'],
+  [/You can't enter this dungeon unless you "venture into Undercity\."/g, 'Non puoi entrare in questo dungeon a meno che non ti "avventuri nella Sottocittà".'],
+  [/\bDeals X damage to each creature without flying and each player\./g, 'Infligge X danni a ogni creatura senza volare e a ogni giocatore.'], [/\bDeals (\d+) damage to each creature without flying and each player\./g, 'Infligge $1 danni a ogni creatura senza volare e a ogni giocatore.'], [/\bDeals (X|\d+) damage to each creature with flying and each player\./g, 'Infligge $1 danni a ogni creatura con volare e a ogni giocatore.'],
+  [/\bcreature without flying\b/g, 'creatura senza volare'],
+  [/\bTu takes an extra turn after this one\./g, 'Effettui un turno extra dopo questo.'], [/\bIA takes an extra turn after this one\./g, "L'IA effettua un turno extra dopo questo."],
+  [/\bCrei a token that's a copy of ([^.]+?)\./g, 'Crei una pedina che è una copia di $1.'], [/\bSacrifica (it|them) all'inizio/g, (m, x) => (x === 'it' ? 'Sacrificala' : 'Sacrificale') + " all'inizio"],
+  [/\b(Tu|IA) gains control of ([^.]+?)\./g, (m, w, x) => w === 'Tu' ? `Prendi il controllo di ${x}.` : `L'IA prende il controllo di ${x}.`],
+  [/\bWhenever a creature deals combat damage to you, its controller becomes the monarch\./g, 'Ogniqualvolta una creatura ti infligge danno da combattimento, il suo controllore diventa il monarca.'], [/\bAt the beginning of your end step, draw a card\./g, 'All\'inizio della tua sottofase finale, pesca una carta.'],
+  [/\bWhenever you take the initiative and at the beginning of your upkeep, venture into Undercity\./g, "Ogniqualvolta prendi l'iniziativa e all'inizio del tuo mantenimento, avventurati nella Sottocittà."],
   // round 13 (v2.0)
   [/\bThe selected card is not (?:a|an) player\./g, 'La carta scelta non è un giocatore.'], [/\bThe selected card is not (?:a|an) damage target\./g, 'La carta scelta non può ricevere danni.'], [/\bThe selected card is not [^.\n]+\./g, 'La carta scelta non è un bersaglio valido.'],
   [/\bLa carta scelta is not (?:a|an) player\./g, 'La carta scelta non è un giocatore.'], [/\bLa carta scelta is not (?:a|an) damage target\./g, 'La carta scelta non può ricevere danni.'], [/\bLa carta scelta is not [^.\n]+\./g, 'La carta scelta non è un bersaglio valido.'],
   [/\bWhich dungeon do you want to venture into\?/g, 'In quale dungeon vuoi avventurarti?'],
   [/\b(Lost Mine of Phandelver|Tomb of Annihilation|Dungeon of the Mad Mage)\b/g, m => ({'Lost Mine of Phandelver': 'Miniera Perduta di Phandelver', 'Tomb of Annihilation': "Tomba dell'Annientamento", 'Dungeon of the Mad Mage': 'Dungeon del Mago Folle'})[m]],
-  [/(^|\(Porta a: |, |\d\s?|: )(Cave Entrance|Goblin Lair|Mine Tunnels|Storeroom|Dark Pool|Fungi Cavern|Temple of Dumathoin|Trapped Entry|Veils of Fear|Oubliette|Sandfall Cell|Cradle of the Death God|Yawning Portal|Dungeon Level|Goblin Bazaar|Twisted Caverns|Lost Level|Runestone Caverns|Muiral's Graveyard|Deep Mines|Mad Wizard's Lair)(?= —|,|\)|$)/gm, (m, a, r) => a + ({'Cave Entrance': 'Ingresso della Caverna', 'Goblin Lair': 'Tana dei Goblin', 'Mine Tunnels': 'Gallerie della Miniera', Storeroom: 'Magazzino', 'Dark Pool': 'Pozza Oscura', 'Fungi Cavern': 'Caverna dei Funghi', 'Temple of Dumathoin': 'Tempio di Dumathoin', 'Trapped Entry': 'Ingresso Trappola', 'Veils of Fear': 'Veli della Paura', Oubliette: 'Segreta', 'Sandfall Cell': 'Cella della Sabbia', 'Cradle of the Death God': 'Culla del Dio della Morte', 'Yawning Portal': 'Portale Spalancato', 'Dungeon Level': 'Livello del Dungeon', 'Goblin Bazaar': 'Bazar dei Goblin', 'Twisted Caverns': 'Caverne Contorte', 'Lost Level': 'Livello Perduto', 'Runestone Caverns': 'Caverne delle Rune', "Muiral's Graveyard": 'Cimitero di Muiral', 'Deep Mines': 'Miniere Profonde', "Mad Wizard's Lair": 'Covo del Mago Folle'})[r]],
+  [/(^|\(Porta a: |, |\d\s?|: | - )(Cave Entrance|Goblin Lair|Mine Tunnels|Storeroom|Dark Pool|Fungi Cavern|Temple of Dumathoin|Trapped Entry|Veils of Fear|Oubliette|Sandfall Cell|Cradle of the Death God|Yawning Portal|Dungeon Level|Goblin Bazaar|Twisted Caverns|Lost Level|Runestone Caverns|Muiral's Graveyard|Deep Mines|Mad Wizard's Lair)(?= —|,|\)|$)/gm, (m, a, r) => a + ({'Cave Entrance': 'Ingresso della Caverna', 'Goblin Lair': 'Tana dei Goblin', 'Mine Tunnels': 'Gallerie della Miniera', Storeroom: 'Magazzino', 'Dark Pool': 'Pozza Oscura', 'Fungi Cavern': 'Caverna dei Funghi', 'Temple of Dumathoin': 'Tempio di Dumathoin', 'Trapped Entry': 'Ingresso Trappola', 'Veils of Fear': 'Veli della Paura', Oubliette: 'Segreta', 'Sandfall Cell': 'Cella della Sabbia', 'Cradle of the Death God': 'Culla del Dio della Morte', 'Yawning Portal': 'Portale Spalancato', 'Dungeon Level': 'Livello del Dungeon', 'Goblin Bazaar': 'Bazar dei Goblin', 'Twisted Caverns': 'Caverne Contorte', 'Lost Level': 'Livello Perduto', 'Runestone Caverns': 'Caverne delle Rune', "Muiral's Graveyard": 'Cimitero di Muiral', 'Deep Mines': 'Miniere Profonde', "Mad Wizard's Lair": 'Covo del Mago Folle'})[r]],
   [/\s*\[Room: [^\]]*\]/g, ''], [/\s*\[(?:Giocatore|Player): [^\]]*\]/g, ''],
   [/\bEach opponent loses 1 life and you gain 1 life\./g, 'Ogni avversario perde 1 punto vita e tu guadagni 1 punto vita.'], [/\bTarget creature gets -4\/-0 until your next turn\./g, 'Una creatura bersaglio prende -4/-0 fino al tuo prossimo turno.'], [/\bPut a \+1\/\+1 counter on target creature\./g, 'Metti un segnalino +1/+1 su una creatura bersaglio.'],
   [/\bEach player loses (\d+) life\./g, (m, n) => `Ogni giocatore perde ${n} punt${n === '1' ? 'o' : 'i'} vita.`], [/\bEach player loses 2 life unless they discard a card\./g, 'Ogni giocatore perde 2 punti vita a meno che non scarti una carta.'], [/\bDiscard a card and sacrifice an artifact, a creature, and a land\./g, 'Scarta una carta e sacrifica un artefatto, una creatura e una terra.'], [/\bEach player loses 2 life unless they sacrifice an artifact, a creature, or a land\./g, 'Ogni giocatore perde 2 punti vita a meno che non sacrifichi un artefatto, una creatura o una terra.'], [/\bCreate a 4\/4 black God Horror creature token with deathtouch\./g, 'Crea una pedina creatura Dio Orrore 4/4 nera con tocco letale.'],
@@ -1240,7 +1269,7 @@ const R5_PRE = [
   [/\bSTAPpa it\./g, 'STAPpa quella creatura.'], [/(^|\. )It prende\b/g, '$1Quella creatura prende'],
   [/\bChoose a creature card in this player's graveyard\b/g, 'Scegli una carta creatura nel cimitero di questo giocatore'],
   [/^Menace$/gm, 'Minacciare'],
-  [/(^|\(Porta a: |, |\d\s?)(Secret Entrance|Forge|Lost Well|Trap!|Arena|Stash|Archives|Catacombs|Throne of the Dead Three)(?= —|,|\))/gm, (m, a, r) => a + ({'Secret Entrance': 'Entrata Segreta', Forge: 'Forgia', 'Lost Well': 'Pozzo Perduto', 'Trap!': 'Trappola!', Arena: 'Arena', Stash: 'Nascondiglio', Archives: 'Archivi', Catacombs: 'Catacombe', 'Throne of the Dead Three': 'Trono dei Tre Morti'})[r]],
+  [/(^|\(Porta a: |, |\d\s?| - )(Secret Entrance|Forge|Lost Well|Trap!|Arena|Stash|Archives|Archive|Catacombs|Throne of the Dead Three)(?= —|,|\)|$)/gm, (m, a, r) => a + ({Archive: 'Archivi', 'Secret Entrance': 'Entrata Segreta', Forge: 'Forgia', 'Lost Well': 'Pozzo Perduto', 'Trap!': 'Trappola!', Arena: 'Arena', Stash: 'Nascondiglio', Archives: 'Archivi', Catacombs: 'Catacombe', 'Throne of the Dead Three': 'Trono dei Tre Morti'})[r]],
   [/\bSearch your library for a basic land card, reveal it, put it into your hand, then shuffle\./g, 'Cerca nel tuo grimorio una carta terra base, rivelala, aggiungila alla tua mano, poi rimescola.'], [/\bPut two \+1\/\+1 counters on target creature\./g, 'Metti due segnalini +1/+1 su una creatura bersaglio.'], [/\bTarget player loses 5 life\./g, 'Un giocatore bersaglio perde 5 punti vita.'], [/\bGoad target creature\./g, 'Provoca una creatura bersaglio.'], [/\bCreate a Treasure token\./g, 'Crea una pedina Tesoro.'], [/\bCreate a 4\/1 black Skeleton creature token with menace\./g, 'Crea una pedina creatura Scheletro 4/1 nera con minacciare.'], [/^Scry (\d+)\./gm, 'Profetizza $1.'], [/ — Scry (\d+)\./g, ' — Profetizza $1.'], [/ — Draw a card\./g, ' — Pesca una carta.'],
   // round 12 b
   [/\bWhich room do you want to venture into\?/g, 'In quale stanza vuoi avventurarti?'], [/\(Leads to: ([^)]*)\)/g, (m, x) => '(Porta a: ' + x.split(/, /).map(r => ({'Secret Entrance': 'Entrata Segreta', Forge: 'Forgia', 'Lost Well': 'Pozzo Perduto', 'Trap!': 'Trappola!', Stash: 'Nascondiglio', Archives: 'Archivi', Catacombs: 'Catacombe', 'Throne of the Dead Three': 'Trono dei Tre Morti'})[r] || r).join(', ') + ')'], [/\bUndercityDungeon\b/g, 'Sottocittà'],
@@ -1439,7 +1468,9 @@ function renderBar(el, p, mine) {
     // identical emblems become one card with a ×N badge
     const k = /^Emblem/i.test(c.name || '') && !c.sel && !c.act ? c.name + '|' + (c.text || '') : null;
     if (k && seen[k]) { seen[k].n++; seen[k].el.classList.add('xn'); seen[k].el.dataset.n = '×' + seen[k].n; return; }
-    const e = cardEl(c, 30); cz.appendChild(e); if (k) seen[k] = {n: 1, el: e}; }); }
+    const DN = {'Lost Mine of Phandelver': 'Miniera Perduta di Phandelver', 'Tomb of Annihilation': "Tomba dell'Annientamento", 'Dungeon of the Mad Mage': 'Dungeon del Mago Folle', Undercity: 'Sottocittà'}; if (DN[c.tname || c.name]) c = Object.assign({}, c, {tname: DN[c.tname || c.name]});
+    const e = cardEl(c, 30); cz.appendChild(e); if (k) seen[k] = {n: 1, el: e};
+    if (!c.sel && !c.act) e.addEventListener('click', ev => { ev.stopPropagation(); ev.stopImmediatePropagation(); if (p.sel) act({a: 'player', id: p.id}); else openZoom(c); }, true); }); }
   if (sl && !(mana && /Paga|Pay/.test((G && G.prompt) || ''))) { const pz1 = el.querySelector('.pz'); if (pz1) pz1.scrollLeft = sl; }
   el.querySelectorAll('[data-z]').forEach(b => b.onclick = e => { e.stopPropagation(); if (p.sel && !(p[b.dataset.z] || []).some(c => c.sel)) { act({a: 'player', id: p.id}); return; } zoneSheet(p, b.dataset.z, mine); });
   el.querySelectorAll('.mana button').forEach(b => b.onclick = e => { e.stopPropagation(); if (p.sel && !/Paga|Pay/.test((G && G.prompt) || '')) { act({a: 'player', id: p.id}); return; } if (!mine) return; act({a: 'mana', color: MANA_BYTE[b.dataset.c]}); });
