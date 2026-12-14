@@ -419,7 +419,7 @@ public class WebGuiGame extends AbstractGuiGame {
             }
         } catch (Throwable ignored) { }
         j.addProperty("auto", getActionableStrength(c) > 1);
-        j.addProperty("hi", (curInput instanceof forge.gamemodes.match.input.InputSelectCardsForConvokeOrImprovise ? false : isHighlighted(c)) || x[1]);
+        j.addProperty("hi", (curInput instanceof forge.gamemodes.match.input.InputSelectCardsForConvokeOrImprovise || curInput instanceof forge.player.HumanCostDecision.InputSelectCardToRemoveCounter ? false : isHighlighted(c)) || x[1]);
         return j;
     }
 
