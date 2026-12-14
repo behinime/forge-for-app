@@ -2450,6 +2450,7 @@ public class AiController {
             saList.removeIf(spellAbility -> forge.ai.simulation.OswaldPilot.vetoed(player, spellAbility));
         }
         // the decks of the Duel Commander metagame cast their commander when their guides say (on curve, or on a stable board)
+        saList.removeIf(spellAbility -> forge.ai.simulation.MetaPilot.vetoed(player, spellAbility));
         final SpellAbility meta = forge.ai.simulation.MetaPilot.sureCast(player, saList);
         if (meta != null) {
             return meta;

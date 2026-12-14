@@ -203,7 +203,8 @@ public final class MetaPilot {
         }
         final forge.game.card.CardCollection theirs = new forge.game.card.CardCollection();
         for (final Card c : options) {
-            if (c.getController() != null && c.getController().isOpponentOf(ai)) {
+            // a creature with a replacement effect of its own is left alone: the rules engine can loop on the exchanged text
+            if (c.getController() != null && c.getController().isOpponentOf(ai) && c.getReplacementEffects().isEmpty()) {
                 if (c.isCommander()) {
                     return c;
                 }
@@ -214,7 +215,27 @@ public final class MetaPilot {
     }
 
     public static boolean deadpoolHasTarget(final Player ai) {
-        return ai != null && !opposingCreatures(ai).isEmpty();
+        return ai != null && !opposingCreatures(ai).isEmpty() && !deadpoolRecast(ai);
+    }
+
+    /** Deadpool has been cast before in this game: his text may already be on another creature. */
+    private static boolean deadpoolRecast(final Player ai) {
+        for (final Card c : ai.getCommanders()) {
+            if (DEADPOOL.equals(c.getName()) && ai.getCommanderCast(c) > 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Deadpool is cast once from the command zone. Cast again after an exchange, his exchanged text box sends the rules
+     * engine into an endless loop of replacement effects, so the second cast is not offered.
+     */
+    public static boolean vetoed(final Player ai, final SpellAbility sa) {
+        final Card h = sa == null ? null : sa.getHostCard();
+        return h != null && sa.isSpell() && DEADPOOL.equals(h.getName()) && h.isInZone(ZoneType.Command)
+                && ai.getCommanderCast(h) >= 1;
     }
 
     private static boolean hasLandInHand(final Player ai) {

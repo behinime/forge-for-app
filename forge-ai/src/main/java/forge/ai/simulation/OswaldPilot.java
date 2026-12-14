@@ -394,6 +394,9 @@ public final class OswaldPilot {
         final boolean scepterLock = scepter != null && !scepter.getImprintedCards().isEmpty()
                 && (CHANT.equals(scepter.getImprintedCards().get(0).getName())
                         || SILENCE.equals(scepter.getImprintedCards().get(0).getName()));
+        if (("Winter Orb".equals(name) || "Static Orb".equals(name)) && !barrier && have(ai, SERVANT) && have(ai, GRINDSTONE)) {
+            return false; // both halves of the kill are at hand: the mana goes to Grindstone, not under an Orb
+        }
         switch (name) {
             case "Winter Orb":
                 return barrier && boardHeld(ai) || mine(ai, OSWALD) != null && boardHeld(ai)
