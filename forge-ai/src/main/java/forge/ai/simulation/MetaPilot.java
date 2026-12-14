@@ -1,0 +1,228 @@
+package forge.ai.simulation;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import forge.ai.ComputerUtilMana;
+import forge.game.Game;
+import forge.game.card.Card;
+import forge.game.phase.PhaseHandler;
+import forge.game.phase.PhaseType;
+import forge.game.player.Player;
+import forge.game.spellability.SpellAbility;
+import forge.game.zone.ZoneType;
+
+/**
+ * What the decks of the Duel Commander metagame are about, by commander: the archetype the lists really play (99
+ * singleton cards with a dozen counterspells read as control to the counters of {@link DeckPlan#classify}, even when
+ * the deck is Aragorn's tempo or Light-Paws's Voltron) and when the commander is cast.
+ * <p>
+ * The sources are the published guides of the format and the tournament lists themselves:
+ * <ul>
+ * <li>decks built around a cheap commander cast it on curve (Phelia, Cloud, Light-Paws, Tifa on turn two, Slimefoot and
+ * Squee on turn two or three after a mana creature, the Goblin and Dwarf commanders, Terra, Grist, Glarb);</li>
+ * <li>Aragorn, King of Gondor is resolved on a stable board, with the early turns spent clearing it, and then the
+ * monarch is defended;</li>
+ * <li>the control and big mana commanders (Atraxa, Uro, Tasigur, Phlage, Raph and Mikey, Lier) are left to the
+ * rollouts: their turn depends on the game.</li>
+ * </ul>
+ * Everything else (which spell, which target, attacks and blocks) stays with the rollouts and the deck plan.
+ */
+public final class MetaPilot {
+    private MetaPilot() {
+    }
+
+    /** When the commander is cast. */
+    public enum Cast {
+        /** As soon as it can be paid, while the tax is at most {2}. */
+        ON_CURVE,
+        /** When the AI is not clearly behind on the board, or has a fifth land (Aragorn's monarch must be kept). */
+        STABLE_BOARD,
+        /** The rollouts decide. */
+        FREE
+    }
+
+    /** One deck of the metagame. */
+    public static final class Deck {
+        public final DeckPlan.Archetype archetype;
+        public final Cast cast;
+
+        Deck(final DeckPlan.Archetype archetype, final Cast cast) {
+            this.archetype = archetype;
+            this.cast = cast;
+        }
+    }
+
+    private static final Map<String, Deck> DECKS = new HashMap<>();
+
+    private static void deck(final String commander, final DeckPlan.Archetype archetype, final Cast cast) {
+        DECKS.put(commander, new Deck(archetype, cast));
+    }
+
+    static {
+        final DeckPlan.Archetype aggro = DeckPlan.Archetype.AGGRO;
+        final DeckPlan.Archetype mid = DeckPlan.Archetype.MIDRANGE;
+        final DeckPlan.Archetype control = DeckPlan.Archetype.CONTROL;
+        // null keeps what the deck's own reading says (combo, ramp, lands)
+        deck("Aragorn, King of Gondor", mid, Cast.STABLE_BOARD);
+        deck("Phelia, Exuberant Shepherd", aggro, Cast.ON_CURVE);
+        deck("Slimefoot and Squee", mid, Cast.ON_CURVE);
+        deck("Deadpool, Trading Card", mid, Cast.ON_CURVE);
+        deck("Terra, Magical Adept", null, Cast.ON_CURVE);
+        deck("Brigid, Clachan's Heart", aggro, Cast.ON_CURVE);
+        deck("Cloud, Midgar Mercenary", aggro, Cast.ON_CURVE);
+        deck("Atraxa, Grand Unifier", control, Cast.FREE);
+        deck("Quintorius, History Chaser", mid, Cast.ON_CURVE);
+        deck("Tifa Lockhart", aggro, Cast.ON_CURVE);
+        deck("Light-Paws, Emperor's Voice", aggro, Cast.ON_CURVE);
+        deck("Satya, Aetherflux Genius", aggro, Cast.ON_CURVE);
+        deck("Yoshimaru, Ever Faithful", aggro, Cast.ON_CURVE);
+        deck("Kraum, Ludevic's Opus", aggro, Cast.FREE);
+        deck("Aerid Konstrari", mid, Cast.ON_CURVE);
+        deck("Glarb, Calamity's Augur", null, Cast.ON_CURVE);
+        deck("Tasigur, the Golden Fang", control, Cast.FREE);
+        deck("Raph & Mikey, Troublemakers", null, Cast.FREE);
+        deck("Emry, Lurker of the Loch", null, Cast.ON_CURVE);
+        deck("Nissa, Resurgent Animist", null, Cast.ON_CURVE);
+        deck("Azusa, Lost but Seeking", null, Cast.ON_CURVE);
+        deck("Grist, the Hunger Tide", null, Cast.ON_CURVE);
+        deck("Uro, Titan of Nature's Wrath", control, Cast.FREE);
+        deck("Zurgo Bellstriker", aggro, Cast.FREE);
+        deck("Aminatou, the Fateshifter", null, Cast.ON_CURVE);
+        deck("Aang, Swift Savior", mid, Cast.FREE);
+        deck("Phlage, Titan of Fire's Fury", mid, Cast.FREE);
+        deck("Asmoranomardicadaistinaculdacar", mid, Cast.FREE);
+        deck("Magda, Brazen Outlaw", aggro, Cast.ON_CURVE);
+        deck("Muxus, Goblin Grandee", null, Cast.ON_CURVE);
+        deck("Krenko, Mob Boss", aggro, Cast.ON_CURVE);
+        deck("The Great Goblin", aggro, Cast.ON_CURVE);
+        deck("Geist of Saint Traft", aggro, Cast.ON_CURVE);
+        deck("Lier, Disciple of the Drowned", null, Cast.FREE);
+        deck("Toph, Greatest Earthbender", aggro, Cast.ON_CURVE);
+    }
+
+    /** The metagame deck of the player, by its commander (the first one that is known), or null. */
+    public static Deck of(final Player player) {
+        if (player == null) {
+            return null;
+        }
+        for (final Card c : player.getCommanders()) {
+            final Deck d = DECKS.get(c.getName());
+            if (d != null) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    /** The archetype the guides give the deck, or null when the deck's own reading stands. */
+    public static DeckPlan.Archetype archetype(final Player player) {
+        final Deck d = of(player);
+        return d == null ? null : d.archetype;
+    }
+
+    /**
+     * The commander, when its deck casts it now: in the AI's own main phase with an empty stack, from the command zone,
+     * while the tax is at most {2} (after that the game has changed and the rollouts decide).
+     */
+    public static SpellAbility sureCast(final Player ai, final List<SpellAbility> all) {
+        if (ai == null || all == null || all.isEmpty() || OswaldPilot.active(ai)) {
+            return null;
+        }
+        final Deck deck = of(ai);
+        if (deck == null || deck.cast == Cast.FREE) {
+            return null;
+        }
+        final Game game = ai.getGame();
+        final PhaseHandler ph = game.getPhaseHandler();
+        if (!game.getStack().isEmpty() || !ph.isPlayerTurn(ai) || !(ph.is(PhaseType.MAIN1) || ph.is(PhaseType.MAIN2))) {
+            return null;
+        }
+        if (deck.cast == Cast.STABLE_BOARD) {
+            final int mine = ai.getCreaturesInPlay().size();
+            int theirs = 0;
+            for (final Player o : ai.getOpponents()) {
+                theirs += o.getCreaturesInPlay().size();
+            }
+            int lands = 0;
+            for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+                lands += c.isLand() ? 1 : 0;
+            }
+            // behind on the board and without the fifth land (the commander and one cheap answer): clear the board first
+            if (theirs > mine + 1 && lands < 5) {
+                return null;
+            }
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h != null && DEADPOOL.equals(h.getName()) && opposingCreatures(ai).isEmpty()) {
+                continue; // without a creature to hand his text box to, Deadpool costs his own controller 3 life a turn
+            }
+            if (h == null || !sa.isSpell() || !ai.getCommanders().contains(h) || !h.isInZone(ZoneType.Command)
+                    || !DECKS.containsKey(h.getName()) || DECKS.get(h.getName()).cast == Cast.FREE) {
+                continue;
+            }
+            if (ai.getCommanderCast(h) > 1 || sa.isDash()) {
+                continue;
+            }
+            // a land drop first: the commander is not a reason to skip it
+            if (ph.is(PhaseType.MAIN1) && ai.getLandsPlayedThisTurn() == 0 && hasLandInHand(ai)) {
+                return null;
+            }
+            sa.setActivatingPlayer(ai);
+            if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                if (System.getProperty("oswald.log") != null && !game.isSimulationCopy()) {
+                    System.out.println("[Meta] T" + ph.getTurn() + " " + ai.getName() + " casts the commander " + h.getName() + " on curve");
+                }
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    public static final String DEADPOOL = "Deadpool, Trading Card";
+
+    private static forge.game.card.CardCollection opposingCreatures(final Player ai) {
+        final forge.game.card.CardCollection all = new forge.game.card.CardCollection();
+        for (final Player o : ai.getOpponents()) {
+            all.addAll(o.getCreaturesInPlay());
+        }
+        return all;
+    }
+
+    /**
+     * Deadpool, Trading Card: the text box goes to an opposing creature, which then costs its controller 3 life at each
+     * upkeep, and Deadpool takes that creature's text. The opposing commander first (the deck across is built on its
+     * text), then the best opposing creature. Null when the card is another one, or nothing opposing can be chosen.
+     */
+    public static Card deadpoolExchange(final Player ai, final SpellAbility sa, final Iterable<Card> options) {
+        if (ai == null || sa == null || sa.getHostCard() == null || !DEADPOOL.equals(sa.getHostCard().getName())
+                || options == null) {
+            return null;
+        }
+        final forge.game.card.CardCollection theirs = new forge.game.card.CardCollection();
+        for (final Card c : options) {
+            if (c.getController() != null && c.getController().isOpponentOf(ai)) {
+                if (c.isCommander()) {
+                    return c;
+                }
+                theirs.add(c);
+            }
+        }
+        return theirs.isEmpty() ? null : forge.ai.ComputerUtilCard.getBestCreatureAI(theirs);
+    }
+
+    public static boolean deadpoolHasTarget(final Player ai) {
+        return ai != null && !opposingCreatures(ai).isEmpty();
+    }
+
+    private static boolean hasLandInHand(final Player ai) {
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            if (c.isLand()) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

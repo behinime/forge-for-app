@@ -1,0 +1,297 @@
+package forge.ai.simulation;
+
+import java.util.List;
+
+import org.testng.AssertJUnit;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+
+import com.google.common.collect.Lists;
+
+import forge.ai.ComputerUtilAbility;
+import forge.game.ability.ApiType;
+import forge.game.card.Card;
+import forge.game.card.CardCollection;
+import forge.game.phase.PhaseType;
+import forge.game.spellability.SpellAbility;
+import forge.game.zone.ZoneType;
+
+/**
+ * Fixed game situations for the Oswald Fiddlebender pilot, each with one right play (the lines of the deck's owner):
+ * the kill when it is there, protection first against counters, the chain toward the missing piece, Orim's Chant under
+ * the Scepter in the opponent's upkeep, the locks only against swarm, never Grindstone without Painter's Servant.
+ */
+public class OswaldPilotTest extends FlatMcTestBase {
+
+    private Card oswald;
+
+    @BeforeMethod
+    public void setUp() {
+        setUpGame();
+        oswald = put(OswaldPilot.OSWALD, ai, ZoneType.Battlefield);
+        oswald.setSickness(false);
+        ai.addCommander(oswald);
+        put("Snow-Covered Plains", 4, ai, ZoneType.Battlefield);
+        put("Snow-Covered Plains", 20, ai, ZoneType.Library);
+    }
+
+    private void aggroOpponent() {
+        put("Goblin Guide", 25, opp, ZoneType.Library);
+        put("Mountain", 15, opp, ZoneType.Library);
+    }
+
+    private void counterOpponent() {
+        put("Counterspell", 10, opp, ZoneType.Library);
+        put("Island", 20, opp, ZoneType.Library);
+        put("Brainstorm", 10, opp, ZoneType.Library);
+    }
+
+    private List<SpellAbility> plays() {
+        final CardCollection cards = new CardCollection();
+        cards.addAll(ai.getCardsIn(ZoneType.Battlefield));
+        cards.addAll(ai.getCardsIn(ZoneType.Hand));
+        cards.addAll(ai.getCardsIn(ZoneType.Command));
+        return Lists.newArrayList(ComputerUtilAbility.getSpellAbilities(cards, ai));
+    }
+
+    private String hostOf(final SpellAbility sa) {
+        return sa == null ? "nothing" : sa.getHostCard().getName();
+    }
+
+    @Test
+    public void theKillIsActivatedWhenServantAndGrindstoneAreInPlay() {
+        aggroOpponent();
+        at(PhaseType.MAIN1, ai);
+        put("Painter's Servant", ai, ZoneType.Battlefield).setSickness(false);
+        put("Grindstone", ai, ZoneType.Battlefield);
+        final SpellAbility sa = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Grindstone", hostOf(sa));
+        AssertJUnit.assertEquals(ApiType.Repeat, sa.getApi());
+        AssertJUnit.assertTrue(sa.getTargets().contains(opp));
+    }
+
+    @Test
+    public void againstCountersSilenceComesBeforeTheKill() {
+        counterOpponent();
+        put("Island", 2, opp, ZoneType.Battlefield); // the opponent holds mana up
+        put("Snow-Covered Plains", 2, ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        put("Painter's Servant", ai, ZoneType.Battlefield);
+        put("Grindstone", ai, ZoneType.Battlefield);
+        put("Silence", ai, ZoneType.Hand);
+        AssertJUnit.assertEquals("Silence", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void againstCountersGrandAbolisherComesBeforeTheLastPiece() {
+        counterOpponent();
+        put("Island", 2, opp, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        put("Grindstone", ai, ZoneType.Battlefield);
+        put("Painter's Servant", ai, ZoneType.Hand);
+        put("Grand Abolisher", ai, ZoneType.Hand);
+        AssertJUnit.assertEquals("Grand Abolisher", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void oswaldFetchesGrindstoneWhenServantIsInPlay() {
+        aggroOpponent();
+        at(PhaseType.MAIN1, ai);
+        put("Painter's Servant", ai, ZoneType.Battlefield);
+        put("Shield Sphere", ai, ZoneType.Battlefield);
+        final Card grind = put("Grindstone", ai, ZoneType.Library);
+        put("Pithing Needle", ai, ZoneType.Library);
+        final SpellAbility sa = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals(OswaldPilot.OSWALD, hostOf(sa));
+        final CardCollection options = new CardCollection();
+        options.add(put("Pithing Needle", ai, ZoneType.Library));
+        options.add(grind);
+        AssertJUnit.assertEquals(grind, OswaldPilot.pick(ai, sa, ZoneType.Battlefield, Lists.newArrayList(ZoneType.Library), options));
+    }
+
+    @Test
+    public void oswaldFetchesServantWhenGrindstoneIsInPlay() {
+        aggroOpponent();
+        at(PhaseType.MAIN1, ai);
+        put("Grindstone", ai, ZoneType.Battlefield);
+        put("Expedition Map", ai, ZoneType.Battlefield);
+        final Card servant = put("Painter's Servant", ai, ZoneType.Library);
+        put("Isochron Scepter", ai, ZoneType.Library);
+        final SpellAbility sa = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals(OswaldPilot.OSWALD, hostOf(sa));
+        final CardCollection options = new CardCollection();
+        options.add(put("Isochron Scepter", ai, ZoneType.Library));
+        options.add(servant);
+        AssertJUnit.assertEquals(servant, OswaldPilot.pick(ai, sa, ZoneType.Battlefield, Lists.newArrayList(ZoneType.Library), options));
+    }
+
+    @Test
+    public void oswaldNeverSacrificesPainterServant() {
+        aggroOpponent();
+        at(PhaseType.MAIN1, ai);
+        put("Painter's Servant", ai, ZoneType.Battlefield);
+        put("Ensnaring Bridge", ai, ZoneType.Library);
+        put("Tangle Wire", ai, ZoneType.Library);
+        AssertJUnit.assertEquals("nothing", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void withOrimsChantInHandOswaldFetchesTheScepter() {
+        counterOpponent();
+        at(PhaseType.MAIN1, ai);
+        put("Orim's Chant", ai, ZoneType.Hand);
+        put("Codex Shredder", ai, ZoneType.Battlefield);
+        final Card scepter = put("Isochron Scepter", ai, ZoneType.Library);
+        put("Reckoner Bankbuster", ai, ZoneType.Library);
+        final SpellAbility sa = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals(OswaldPilot.OSWALD, hostOf(sa));
+        final CardCollection options = new CardCollection();
+        options.add(put("Reckoner Bankbuster", ai, ZoneType.Library));
+        options.add(scepter);
+        AssertJUnit.assertEquals(scepter, OswaldPilot.pick(ai, sa, ZoneType.Battlefield, Lists.newArrayList(ZoneType.Library), options));
+    }
+
+    @Test
+    public void theScepterTakesOrimsChantFirst() {
+        counterOpponent();
+        final Card scepter = put("Isochron Scepter", ai, ZoneType.Battlefield);
+        final CardCollection hand = new CardCollection();
+        hand.add(put("Swords to Plowshares", ai, ZoneType.Hand));
+        hand.add(put("Silence", ai, ZoneType.Hand));
+        final Card chant = put("Orim's Chant", ai, ZoneType.Hand);
+        hand.add(chant);
+        AssertJUnit.assertEquals(chant, OswaldPilot.pick(ai, scepter.getFirstSpellAbility(), ZoneType.Exile,
+                Lists.newArrayList(ZoneType.Hand), hand));
+    }
+
+    @Test
+    public void theScepterIsActivatedInTheOpponentsUpkeepOnly() {
+        counterOpponent();
+        final Card scepter = put("Isochron Scepter", ai, ZoneType.Battlefield);
+        final Card chant = put("Orim's Chant", ai, ZoneType.Exile);
+        scepter.addImprintedCard(chant);
+        chant.addExiledCard(scepter);
+        chant.setExiledWith(scepter);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertFalse("Isochron Scepter".equals(hostOf(OswaldPilot.sureCast(ai, plays()))));
+        at(PhaseType.UPKEEP, opp);
+        AssertJUnit.assertEquals("Isochron Scepter", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void againstSwarmOswaldFetchesEnsnaringBridge() {
+        aggroOpponent();
+        put("Goblin Guide", 3, opp, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        put("Reckoner Bankbuster", ai, ZoneType.Battlefield);
+        final Card bridge = put("Ensnaring Bridge", ai, ZoneType.Library);
+        put("Palantír of Orthanc", ai, ZoneType.Library);
+        final SpellAbility sa = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals(OswaldPilot.OSWALD, hostOf(sa));
+        final CardCollection options = new CardCollection();
+        options.add(put("Palantír of Orthanc", ai, ZoneType.Library));
+        options.add(bridge);
+        AssertJUnit.assertEquals(bridge, OswaldPilot.pick(ai, sa, ZoneType.Battlefield, Lists.newArrayList(ZoneType.Library), options));
+    }
+
+    @Test
+    public void winterOrbIsNotCastAgainstControl() {
+        counterOpponent();
+        final Card orb = put("Winter Orb", ai, ZoneType.Hand);
+        AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, orb.getFirstSpellAbility()));
+    }
+
+    @Test
+    public void winterOrbIsCastAgainstSwarm() {
+        aggroOpponent();
+        final Card orb = put("Winter Orb", ai, ZoneType.Hand);
+        AssertJUnit.assertFalse(OswaldPilot.vetoed(ai, orb.getFirstSpellAbility()));
+    }
+
+    @Test
+    public void grindstoneIsNeverActivatedWithoutServant() {
+        aggroOpponent();
+        final Card grind = put("Grindstone", ai, ZoneType.Battlefield);
+        SpellAbility act = null;
+        for (final SpellAbility sa : grind.getSpellAbilities()) {
+            if (sa.isAbility()) {
+                act = sa;
+            }
+        }
+        AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, act));
+    }
+
+    @Test
+    public void painterServantNamesTheOpponentsColour() {
+        counterOpponent();
+        AssertJUnit.assertEquals("blue", OswaldPilot.servantColor(ai,
+                Lists.newArrayList("white", "blue", "black", "red", "green")));
+    }
+
+    @Test
+    public void aOneLandHandIsMulliganedAndAGoodHandIsKept() {
+        aggroOpponent();
+        final CardCollection bad = new CardCollection();
+        bad.add(put("Snow-Covered Plains", ai, ZoneType.Library));
+        for (final String n : new String[]{"Moat", "Winter Orb", "Grand Abolisher", "Swords to Plowshares", "Mystic Forge", "Solitude"}) {
+            bad.add(put(n, ai, ZoneType.Library));
+        }
+        AssertJUnit.assertFalse(OswaldPilot.keepHand(ai, bad, 0));
+        final CardCollection good = new CardCollection();
+        good.add(put("Snow-Covered Plains", ai, ZoneType.Library));
+        good.add(put("Ancient Den", ai, ZoneType.Library));
+        good.add(put("Urza's Saga", ai, ZoneType.Library));
+        for (final String n : new String[]{"Shield Sphere", "Painter's Servant", "Swords to Plowshares", "Moat"}) {
+            good.add(put(n, ai, ZoneType.Library));
+        }
+        AssertJUnit.assertTrue(OswaldPilot.keepHand(ai, good, 0));
+    }
+
+    @Test
+    public void theScepterWithSwordsHitsABigCreatureInTheOwnMainPhase() {
+        aggroOpponent();
+        final Card scepter = put("Isochron Scepter", ai, ZoneType.Battlefield);
+        final Card swords = put("Swords to Plowshares", ai, ZoneType.Exile);
+        scepter.addImprintedCard(swords);
+        swords.setExiledWith(scepter);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertFalse("Isochron Scepter".equals(hostOf(OswaldPilot.sureCast(ai, plays()))));
+        put("Craw Wurm", opp, ZoneType.Battlefield);
+        AssertJUnit.assertEquals("Isochron Scepter", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void orimsChantIsKickedWhenTheOpponentsCreaturesHurt() {
+        aggroOpponent();
+        final Card chant = put("Orim's Chant", ai, ZoneType.Hand);
+        final SpellAbility sa = chant.getFirstSpellAbility();
+        final List<forge.game.spellability.OptionalCostValue> options = forge.game.GameActionUtil.getOptionalCostValues(sa);
+        AssertJUnit.assertTrue(OswaldPilot.optionalCosts(ai, sa, options).isEmpty());
+        put("Goblin Guide", 2, opp, ZoneType.Battlefield);
+        AssertJUnit.assertEquals(options.size(), OswaldPilot.optionalCosts(ai, sa, options).size());
+        AssertJUnit.assertFalse(options.isEmpty());
+    }
+
+    @Test
+    public void withChantUnderTheScepterThePilotAttacksAllOut() {
+        aggroOpponent();
+        AssertJUnit.assertEquals(0, OswaldPilot.lockAggression(ai));
+        final Card scepter = put("Isochron Scepter", ai, ZoneType.Battlefield);
+        final Card chant = put("Orim's Chant", ai, ZoneType.Exile);
+        scepter.addImprintedCard(chant);
+        AssertJUnit.assertEquals(5, OswaldPilot.lockAggression(ai));
+    }
+
+    @Test
+    public void againstRemovalDecksHasteForOswaldIsWorthMore() {
+        put("Swords to Plowshares", 6, opp, ZoneType.Library);
+        put("Lightning Bolt", 6, opp, ZoneType.Library);
+        put("Island", 20, opp, ZoneType.Library);
+        final OswaldPilot.Opp profile = OswaldPilot.opp(ai);
+        AssertJUnit.assertTrue(profile.removalDeck());
+        final Card greaves = put("Lightning Greaves", ai, ZoneType.Library);
+        final Card needle = put("Pithing Needle", ai, ZoneType.Library);
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, greaves, profile) > OswaldPilot.want(ai, needle, profile));
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, greaves, profile) >= 60);
+    }
+}

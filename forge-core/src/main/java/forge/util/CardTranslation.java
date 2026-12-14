@@ -62,14 +62,53 @@ public class CardTranslation {
         }
     }
 
+    /** some half names translate to the whole pair ("Commit" -> "Commit // Memory"): keep only this half */
+    private static String halfOf(String name, String tr, int side) {
+        if (tr == null || !tr.contains(" // ") || name.contains(" // ")) return tr;
+        String[] parts = tr.split(" // ");
+        for (String p : parts) if (p.equals(name)) return p;
+        if (side >= 0 && side < parts.length) return parts[side];
+        // ask the card database which side this half is ("Bustle" is the right half of "Hustle // Bustle")
+        try {
+            forge.StaticData sd = forge.StaticData.instance();
+            if (sd != null && parts.length == 2) {
+                forge.card.CardRules r = sd.getCommonCards().getRules(name, true);
+                if (r != null && r.getOtherPart() != null) {
+                    if (name.equalsIgnoreCase(r.getMainPart().getName())) return parts[0];
+                    if (name.equalsIgnoreCase(r.getOtherPart().getName())) return parts[1];
+                }
+            }
+        } catch (Throwable ignored) { }
+        // the other half's own translation tells which part is not this one
+        for (int i = 0; i < parts.length; i++) {
+            if (translatednames.containsValue(parts[i]) && parts.length == 2) return parts[1 - i];
+        }
+        return parts[0];
+    }
+
+    /** "Emblem — Chandra, Torch of Defiance": the quoted text of the emblem in the planeswalker's Italian oracle */
+    public static String getEmblemText(String emblemName) {
+        if (emblemName == null || !emblemName.startsWith("Emblem — ")) return null;
+        String pw = emblemName.substring(9).replaceAll("\\([^()]*\\)", "").trim();
+        String key = translatedoracles.containsKey(pw) ? pw : null;
+        if (key == null) for (String k : translatedoracles.keySet()) if (k.equalsIgnoreCase(pw)) { key = k; break; }
+        if (key == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("emblema con [\"“«](.+?)[\"”»](?:\\.|$|\\s)", java.util.regex.Pattern.DOTALL).matcher(translatedoracles.get(key));
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) { if (sb.length() > 0) sb.append("\n"); sb.append(m.group(1).trim()); }
+        return sb.length() == 0 ? null : sb.toString();
+    }
+
     public static String getTranslatedName(String name) {
         if (needsTranslation()) {
             if (name.contains(" // ")) {
                 int splitIndex = name.indexOf(" // ");
                 String leftname = name.substring(0, splitIndex);
                 String rightname = name.substring(splitIndex + 4);
-                return translatednames.getOrDefault(leftname, leftname) + " // " + translatednames.getOrDefault(rightname, rightname);
+                return halfOf(leftname, translatednames.getOrDefault(leftname, leftname), 0) + " // " + halfOf(rightname, translatednames.getOrDefault(rightname, rightname), 1);
             }
+            String whole = translatednames.get(name);
+            if (whole != null && whole.contains(" // ")) return halfOf(name, whole, -1);
             try {
                 if (name.endsWith(" Token")) {
                     return translateTokenName(name);
@@ -194,7 +233,13 @@ public class CardTranslation {
             } else if (finalname.startsWith("Emblem — ")) {
                 String []s = finalname.split(" — ");
                 try {
-                    fname = translatednames.get(s[1].endsWith(" ") ? s[1].substring(0, s[1].lastIndexOf(" ")) : s[1]);
+                    String pw = s[1].endsWith(" ") ? s[1].substring(0, s[1].lastIndexOf(" ")) : s[1];
+                    fname = translatednames.get(pw);
+                    if (fname == null || fname.isEmpty()) {
+                        // Forge capitalises every word ("Liliana Of The Dark Realms"): match ignoring case
+                        for (Map.Entry<String, String> e : translatednames.entrySet())
+                            if (e.getKey().equalsIgnoreCase(pw)) { fname = e.getValue(); break; }
+                    }
                     if (fname == null || fname.isEmpty())
                         fname = finalname;
                     else {
@@ -311,6 +356,32 @@ public class CardTranslation {
         String [] splitOracleText = oracleText.split("\\\\n");
         String [] splitTranslatedText = translatedText.split("\r\n\r\n");
 
+        // Italian prints a hybrid-mana reminder line the English oracle leaves out: drop it
+        if (splitTranslatedText.length == splitOracleText.length + 1 && splitTranslatedText[0].trim().startsWith("(")
+                && !splitOracleText[0].trim().startsWith("(")) {
+            splitTranslatedText = Arrays.copyOfRange(splitTranslatedText, 1, splitTranslatedText.length);
+        }
+        // Old modal cards: English "Choose one —" + "• mode" lines, Italian folds them into one
+        // paragraph joined by "; oppure". Pair the bullets with that paragraph's pieces.
+        if (splitTranslatedText.length < splitOracleText.length) {
+            List<Pair<String, String>> modal = modalMapping(faceName, translatedName, splitOracleText, splitTranslatedText);
+            if (modal != null) {
+                oracleMappings.put(translationKey, modal);
+                return;
+            }
+        }
+
+        // some Italian oracles have their paragraphs glued together ("RapiditàOgniqualvolta…"): split them back
+        if (splitTranslatedText.length < splitOracleText.length) {
+            List<String> parts = new ArrayList<>();
+            for (String t : splitTranslatedText) {
+                parts.addAll(Arrays.asList(t.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])|(?<=\\.\\))(?=[A-ZÈÀ{])|(?<=\\.\")(?=[A-ZÈÀ][a-zà-ù])|(?<=[.)\"])(?=[-−+]\\d+:)|(?<=[.)\"])(?=[-−+]X:)")));
+            }
+            if (parts.size() == splitOracleText.length) {
+                splitTranslatedText = parts.toArray(new String[0]);
+            }
+        }
+
         int offset = leadingLineOffset(splitOracleText, splitTranslatedText);
 
         for (int i = 0; i < splitOracleText.length; i++) {
@@ -330,6 +401,59 @@ public class CardTranslation {
         }
         oracleMappings.put(translationKey, mapping);
     }
+
+    private static List<Pair<String, String>> modalMapping(String faceName, String translatedName, String[] oracle, String[] translated) {
+        // group English lines: a "Choose ... —" header and its "• " lines count as one
+        List<List<Integer>> groups = new ArrayList<>();
+        for (int i = 0; i < oracle.length; i++) {
+            if (oracle[i].startsWith("•") && !groups.isEmpty()) {
+                List<Integer> g = groups.get(groups.size() - 1);
+                if (oracle[g.get(0)].trim().endsWith("—") || oracle[g.get(g.size() - 1)].startsWith("•")) {
+                    g.add(i);
+                    continue;
+                }
+            }
+            List<Integer> g = new ArrayList<>();
+            g.add(i);
+            groups.add(g);
+        }
+        if (groups.size() != translated.length || groups.size() == oracle.length) return null;
+        List<Pair<String, String>> mapping = new ArrayList<>();
+        for (int gi = 0; gi < groups.size(); gi++) {
+            List<Integer> g = groups.get(gi);
+            String tr = replaceCardName(languageSelected, translatedName, translated[gi]);
+            String[] pieces = null;
+            String head = tr;
+            if (g.size() > 1) {
+                String body = tr;
+                Matcher hm = MODAL_HEAD.matcher(tr);
+                if (hm.find()) {
+                    head = tr.substring(0, hm.end()).trim();
+                    body = tr.substring(hm.end()).trim();
+                }
+                String[] ps = body.split(";\\s*oppure\\s+");
+                if (ps.length == g.size() - 1) pieces = ps;
+            }
+            for (int k = 0; k < g.size(); k++) {
+                String toracle = replaceCardName("en-US", faceName, oracle[g.get(k)]);
+                if (!toracle.startsWith("(")) toracle = toracle.replaceAll("\\(.*\\)", "");
+                String t = tr;
+                if (pieces != null) {
+                    if (k == 0) {
+                        t = head;
+                    } else {
+                        String pc = pieces[k - 1].trim();
+                        if (!pc.endsWith(".")) pc = pc + ".";
+                        t = Character.toUpperCase(pc.charAt(0)) + pc.substring(1);
+                    }
+                }
+                mapping.add(Pair.of(toracle, t));
+            }
+        }
+        return mapping;
+    }
+
+    private static final Pattern MODAL_HEAD = Pattern.compile("^(Scegli (una|uno|una o entrambe|uno o entrambi|una o più|due)[^—:]*?(—|:|seguenti))\\s*");
 
     /**
      * Translated oracles routinely reach us a line short, having folded a leading keyword line
@@ -426,7 +550,10 @@ public class CardTranslation {
         if (mapping == null) {
             // no mapping of its own - a clone that took a different name, say - so fall back to
             // whatever another card already worked out for this exact text
-            return sharedCache.getOrDefault(descText, descText);
+            String shared = sharedCache.get(descText);
+            // another card's whole one-paragraph text (old modal cards) is not a translation of this line
+            if (shared == null || shared.length() > descText.length() * 2 + 20 || shared.contains("; oppure")) return descText;
+            return shared;
         }
         String result = descText;
         if (!mapping.isEmpty()) {
@@ -445,8 +572,71 @@ public class CardTranslation {
         // Use Levenshtein Distance to find matching oracle text and replace it with translated text
         int candidateIndex = mapping.size();
         int minDistance = tcompare.length();
+        // an oracle line that contains the whole text (or is contained in it) wins over a merely similar line
+        String tc = tcompare.trim();
+        // a description made of two or more whole oracle lines ("deals 3 damage… / Morbid — … instead"):
+        // join their translations rather than keep only one of them
+        {
+            String tn = tc.replaceAll("\\s+", " ");
+            StringBuilder joined = new StringBuilder();
+            int hits = 0;
+            boolean ok = true;
+            for (int i = 0; i < mapping.size(); i++) {
+                String toracle = mapping.get(i).getLeft();
+                if (toracle == null) continue;
+                String on = toracle.trim().replaceAll("\\s+", " ");
+                if (on.length() >= 10 && on.length() < tn.length() && tn.contains(on)) {
+                    if (mapping.get(i).getRight() == null) { ok = false; break; }
+                    if (joined.length() > 0) joined.append(" ");
+                    joined.append(mapping.get(i).getRight().trim());
+                    hits++;
+                }
+            }
+            if (ok && hits >= 2) return joined.toString();
+        }
+        for (int i = 0; i < mapping.size() && tc.length() > 12; i++) {
+            String toracle = mapping.get(i).getLeft();
+            if (toracle != null && (toracle.contains(tc) || (toracle.length() > 12 && toracle.length() * 5 >= tc.length() * 4 && tc.contains(toracle)))) {
+                String translated = mapping.get(i).getRight();
+                return translated == null ? descText : translated;
+            }
+        }
+        // a description that holds one whole oracle line plus text of its own (targets filled in, a
+        // sub-ability's text): translate that line in place and keep the rest - unless the whole text is
+        // itself close to one oracle line (that line's translation is then the better answer)
+        {
+            boolean closeLine = false;
+            for (int i = 0; i < mapping.size() && !closeLine; i++) {
+                String toracle = mapping.get(i).getLeft();
+                if (toracle == null) continue;
+                int th = Math.max(4, Math.min(toracle.length(), tcompare.length()) / 6);
+                if (StringUtils.getLevenshteinDistance(toracle.trim(), tc, th) != -1) closeLine = true;
+            }
+            String part = descText;
+            boolean changed = false;
+            for (int i = 0; i < mapping.size() && !closeLine; i++) {
+                String toracle = mapping.get(i).getLeft();
+                String tr = mapping.get(i).getRight();
+                if (toracle == null || tr == null) continue;
+                String on = toracle.trim().replaceAll("\\.$", "");
+                int at = part.indexOf(on);
+                if (on.length() > 24 && on.length() * 5 < tc.length() * 4 && at >= 0) {
+                    // a line quoted inside another ability ("have \"{T}: Add…\"") is not that line
+                    if (at > 0 && part.charAt(at - 1) == '"') continue;
+                    String it = tr.trim().replaceAll("\\s*\\([^()]*\\)", "").replaceAll("\\.$", "");
+                    String after = part.substring(at + on.length()).replaceFirst("^\\.?\\s*\\([^()]*\\)\\.?", ".");
+                    part = part.substring(0, at) + it + after;
+                    changed = true;
+                }
+            }
+            if (changed) return part;
+        }
+        final boolean tTarget = tc.toLowerCase().contains("target"), tEach = tc.toLowerCase().matches("(?s).*\\b(each|all)\\b.*");
         for (int i = 0; i < mapping.size(); i++) {
             String toracle = mapping.get(i).getLeft();
+            String lo = toracle == null ? "" : toracle.toLowerCase();
+            // "return target X" and "return each X" are different abilities, however close the words
+            if (tTarget != lo.contains("target") && tEach != lo.matches("(?s).*\\b(each|all)\\b.*")) continue;
             int threshold = Math.min(toracle.length(), tcompare.length()) / 3;
             int distance = StringUtils.getLevenshteinDistance(toracle, tcompare, threshold);
             if (distance != -1 && distance < minDistance) {

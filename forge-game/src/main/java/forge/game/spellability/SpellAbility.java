@@ -151,6 +151,8 @@ public abstract class SpellAbility extends CardTraitBase implements ISpellAbilit
     private final Supplier<List<String>> pipsToReduce = Suppliers.memoize(ArrayList::new);
     private List<AbilitySub> chosenList = null;
     private final Supplier<CardCollection> tappedForConvoke = Suppliers.memoize(CardCollection::new);
+    /** cards tapped for improvise/waterbend: only untapped again when the cast is rolled back */
+    private final Supplier<CardCollection> tappedForOtherCost = Suppliers.memoize(CardCollection::new);
     private Card sacrificedAsOffering;
     private Card sacrificedAsEmerge;
     private Integer maxWaterbend;
@@ -1625,6 +1627,9 @@ public abstract class SpellAbility extends CardTraitBase implements ISpellAbilit
     }
     public void clearTappedForConvoke() {
         tappedForConvoke.get().clear();
+    }
+    public CardCollection getTappedForOtherCost() {
+        return tappedForOtherCost.get();
     }
 
     public boolean isEmerge() {

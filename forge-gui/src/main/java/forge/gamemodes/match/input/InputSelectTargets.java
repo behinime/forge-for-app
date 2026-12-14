@@ -31,7 +31,7 @@ import java.util.function.Predicate;
 public final class InputSelectTargets extends InputSyncronizedBase {
     private final List<Card> choices;
     // some cards can be targeted several times (eg: distribute damage as you choose)
-    private final Set<GameEntity> targets = Sets.newHashSet();
+    private final Set<GameEntity> targets = Sets.newLinkedHashSet();
     private final TargetRestrictions tgt;
     private final SpellAbility sa;
     private final Integer numTargets;
@@ -64,6 +64,10 @@ public final class InputSelectTargets extends InputSyncronizedBase {
             targets.add(card);
             lastTarget = card;
         }
+        // players already chosen (a copy keeping its original target) count too
+        for (final Player p : sa.getTargets().getTargetPlayers()) {
+            targets.add(p);
+        }
 
         initialMin = numTargets != null ? numTargets : sa.getMinTargets();
         initialMax = numTargets != null ? numTargets : sa.getMaxTargets();
@@ -94,6 +98,28 @@ public final class InputSelectTargets extends InputSyncronizedBase {
             }
         }
         return new Selection(new ArrayList<>(CardView.getCollection(choices)), initialMin, initialMax, offered, chosen, List.of());
+    }
+
+    private void refreshButtons() {
+        if (divisionValues != null && !divisionValues.isEmpty() && sa.getMinTargets() == 0 && sa.getTargets().size() == 0) {
+            // extra logic for Divided with min targets = 0, should only work if num targets are 0 too
+            getController().getGui().updateButtons(getOwner(), true, true, false);
+        } else if (!sa.isMinTargetChosen() || (numTargets != null && targets.size() != numTargets) || (divisionValues != null && !divisionValues.isEmpty())) {
+            // If reached Minimum targets, enable OK button
+            if (mandatory && tgt.hasCandidates(sa)) {
+                // Player has to click on a target
+                getController().getGui().updateButtons(getOwner(), false, false, false);
+            } else {
+                getController().getGui().updateButtons(getOwner(), false, true, false);
+            }
+        } else {
+            if (mandatory && tgt.hasCandidates(sa)) {
+                // Player has to click on a target or ok
+                getController().getGui().updateButtons(getOwner(), true, false, true);
+            } else {
+                getController().getGui().updateButtons(getOwner(), true, true, true);
+            }
+        }
     }
 
     @Override
@@ -134,7 +160,7 @@ public final class InputSelectTargets extends InputSyncronizedBase {
 
         final int maxTargets = Objects.requireNonNullElse(numTargets, sa.getMaxTargets());
         final int targeted = sa.getTargets().size();
-        if (maxTargets > 1) {
+        if (maxTargets > 1 && maxTargets > targeted) {
             sb.append(TextUtil.concatNoSpace("\n(", String.valueOf(maxTargets - targeted), " more can be targeted)"));
         }
 
@@ -144,25 +170,7 @@ public final class InputSelectTargets extends InputSyncronizedBase {
         message = TextUtil.fastReplace(message, "NICKNAME", Lang.getInstance().getNickName(name));
         showMessage(message, sa.getView());
 
-        if (divisionValues != null && !divisionValues.isEmpty() && sa.getMinTargets() == 0 && sa.getTargets().size() == 0) {
-            // extra logic for Divided with min targets = 0, should only work if num targets are 0 too
-            getController().getGui().updateButtons(getOwner(), true, true, false);
-        } else if (!sa.isMinTargetChosen() || (numTargets != null && targets.size() != numTargets) || (divisionValues != null && !divisionValues.isEmpty())) {
-            // If reached Minimum targets, enable OK button
-            if (mandatory && tgt.hasCandidates(sa)) {
-                // Player has to click on a target
-                getController().getGui().updateButtons(getOwner(), false, false, false);
-            } else {
-                getController().getGui().updateButtons(getOwner(), false, true, false);
-            }
-        } else {
-            if (mandatory && tgt.hasCandidates(sa)) {
-                // Player has to click on a target or ok
-                getController().getGui().updateButtons(getOwner(), true, false, true);
-            } else {
-                getController().getGui().updateButtons(getOwner(), true, true, true);
-            }
-        }
+        refreshButtons();
     }
 
     @Override
@@ -179,6 +187,28 @@ public final class InputSelectTargets extends InputSyncronizedBase {
 
     @Override
     protected boolean onCardSelected(final Card card, final List<Card> otherCardsToSelect, final ITriggerEvent triggerEvent) {
+        // at the maximum (a copy starting with its original targets): take the earliest target out first, so the
+        // checks that link targets (different controllers, total mana value…) judge the new set; put it back if refused
+        final int max = numTargets != null ? numTargets : sa.getMaxTargets();
+        GameEntity swapped = null;
+        List<GameEntity> before = null;
+        if (max >= 1 && targets.size() >= max && !targets.contains(card) && divisionValues == null) {
+            before = new ArrayList<>(targets);
+            swapped = targets.iterator().next();
+            removeTarget(swapped);
+        }
+        final boolean r = onCardSelectedInner(card, otherCardsToSelect, triggerEvent);
+        if (swapped != null && !targets.contains(card) && !targets.contains(swapped)) {
+            // refused: put the targets back in their original order (the next swap must take the same one out)
+            for (GameEntity ge : before) { targets.remove(ge); sa.getTargets().remove(ge); }
+            for (GameEntity ge : before) { sa.getTargets().add(ge); targets.add(ge); }
+            showSelection();
+            refreshButtons();
+        }
+        return r;
+    }
+
+    private boolean onCardSelectedInner(final Card card, final List<Card> otherCardsToSelect, final ITriggerEvent triggerEvent) {
         if (targets.contains(card)) {
             removeTarget(card);
             return false;
@@ -325,6 +355,7 @@ public final class InputSelectTargets extends InputSyncronizedBase {
                 return val;
             }
         }
+        replaceSingleTarget(card);
         addTarget(card);
         if (otherCardsToSelect != null) {
             for (final Card other : otherCardsToSelect) {
@@ -386,7 +417,17 @@ public final class InputSelectTargets extends InputSyncronizedBase {
                 return;
             }
         }
+        replaceSingleTarget(player);
         addTarget(player);
+    }
+
+    /** with one target allowed and one already chosen (a copy's preselected target), a new tap replaces it */
+    private void replaceSingleTarget(final GameEntity ge) {
+        final int max = numTargets != null ? numTargets : sa.getMaxTargets();
+        // at the maximum (a copy starting with its original targets), a new tap swaps out the earliest chosen one
+        if (max >= 1 && targets.size() >= max && !targets.contains(ge) && divisionValues == null) {
+            removeTarget(targets.iterator().next());
+        }
     }
 
     public boolean selectPlayerForMacro(final Player player, final ITriggerEvent triggerEvent) {

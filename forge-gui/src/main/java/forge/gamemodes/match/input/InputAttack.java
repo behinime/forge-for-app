@@ -67,6 +67,13 @@ public class InputAttack extends InputSyncronizedBase {
     // why the last selected creature(s) couldn't be declared as attacker, shown with the prompt
     private String rejectionReason = null;
 
+    /** a tap on this attacker is ambiguous (remove it, or pick/join a band) only while banding is possible */
+    public boolean isBandingTap(forge.game.card.CardView cv) {
+        if (!potentialBanding || cv == null) return false;
+        for (Card c : combat.getAttackers()) if (c.getId() == cv.getId()) return true;
+        return false;
+    }
+
     public InputAttack(PlayerControllerHuman controller, Player attacks0, Combat combat0) {
         super(controller);
         playerAttacks = attacks0;
@@ -229,6 +236,7 @@ public class InputAttack extends InputSyncronizedBase {
                 }
                 else {
                     validAction = false;
+                    rejectionReason = forge.util.Localizer.getInstance().getMessageorUseDefault("lblCantJoinBand", "Questa creatura non può unirsi a quella banda (solo una creatura senza banda per banda).");
                 }
             } else {
                 //if banding not possible, just undeclare attacker

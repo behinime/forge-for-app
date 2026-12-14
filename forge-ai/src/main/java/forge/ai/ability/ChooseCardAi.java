@@ -174,6 +174,10 @@ public class ChooseCardAi extends SpellAbilityAi {
             logic = logic.replace("NotSelf", "");
         }
         Card choice = null;
+        if (forge.ai.simulation.MetaPilot.DEADPOOL.equals(host.getName())) {
+            // Deadpool, Trading Card hands his drawback to an opposing creature, or keeps his text
+            return forge.ai.simulation.MetaPilot.deadpoolExchange(ai, sa, options);
+        }
         if (logic.isEmpty()) {
             // Base Logic is choose "best"
             choice = ComputerUtilCard.getBestAI(options);

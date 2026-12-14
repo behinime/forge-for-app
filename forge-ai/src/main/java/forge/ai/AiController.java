@@ -2441,6 +2441,20 @@ public class AiController {
             }
         }
 
+        // Oswald Fiddlebender's stax deck: its own pilot (the kill, the artifact chain, the Scepter) before anything else
+        final SpellAbility oswald = forge.ai.simulation.OswaldPilot.sureCast(player, saList);
+        if (oswald != null) {
+            return oswald;
+        }
+        if (forge.ai.simulation.OswaldPilot.active(player)) {
+            saList.removeIf(spellAbility -> forge.ai.simulation.OswaldPilot.vetoed(player, spellAbility));
+        }
+        // the decks of the Duel Commander metagame cast their commander when their guides say (on curve, or on a stable board)
+        final SpellAbility meta = forge.ai.simulation.MetaPilot.sureCast(player, saList);
+        if (meta != null) {
+            return meta;
+        }
+
         // pieces of the deck's combos stay in the list even when the script says AI:RemoveDeck:All:
         // Flat MC compares them with rollouts, the heuristics still decide for every other card
         // Every other card marked AI:RemoveDeck:All stays in the list too, for Flat MC alone: see isFlatMcOnlyPlay
@@ -3574,6 +3588,11 @@ public class AiController {
      * @return true, if successful
      */
     public final boolean aiShouldRun(final CardTraitBase effect, final SpellAbility sa, final Card host, final GameEntity affected) {
+        if (host != null && forge.ai.simulation.MetaPilot.DEADPOOL.equals(host.getName())
+                && effect instanceof forge.game.replacement.ReplacementEffect) {
+            // Deadpool, Trading Card: the exchange is the point of the card whenever an opposing creature can take his text
+            return forge.ai.simulation.MetaPilot.deadpoolHasTarget(player);
+        }
         if (effect.hasParam("AILogic") && effect.getParam("AILogic").equalsIgnoreCase("ProtectFriendly")) {
             final Player controller = host.getController();
             if (affected instanceof Player) {
@@ -4031,6 +4050,10 @@ public class AiController {
         }
 
         if (decider == player && sa.getApi() != ApiType.Learn) {
+            final Card piloted = forge.ai.simulation.OswaldPilot.pick(player, sa, destination, origin, fetchList);
+            if (piloted != null) {
+                return piloted;
+            }
             // the win card of a cheating spell, the creature to put into the graveyard: what the deck is built for
             final Card tinkered = flatMonteCarloActive() && destination == ZoneType.Battlefield && origin.contains(ZoneType.Library)
                     ? VaultLoop.tinkerPick(player, fetchList) : null; // Tinker: the vault or its key, whatever the deck's plan

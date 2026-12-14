@@ -337,6 +337,7 @@ public class CostAdjustment {
         if (creatures && !artifacts) {
             sa.clearTappedForConvoke();
         }
+        else sa.getTappedForOtherCost().clear();
 
         CardCollectionView untappedCards = CardLists.filter(payer.getCardsIn(ZoneType.Battlefield),
                 CardPredicates.CAN_TAP);
@@ -365,6 +366,7 @@ public class CostAdjustment {
             if (creatures && !artifacts) {
                 sa.addTappedForConvoke(c);
             }
+            else if (!test) sa.getTappedForOtherCost().add(c);
             cost.decreaseShard(conv.getValue(), 1);
             if (!test) {
                 if (c.tap(sa, payer)) tapped.add(c);

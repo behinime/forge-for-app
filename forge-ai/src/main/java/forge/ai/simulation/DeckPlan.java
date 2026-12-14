@@ -152,6 +152,9 @@ public final class DeckPlan {
         if (plan == null) {
             plan = read(s, player);
             KNOWN.put(key, plan);
+            if (System.getProperty("deckplan.log") != null) {
+                System.out.println("[DeckPlan] " + player.getName() + " " + player.getCommanders() + ": " + plan.describe());
+            }
         }
         return plan;
     }
@@ -179,6 +182,11 @@ public final class DeckPlan {
         if (arch == Archetype.MIDRANGE && cmd.archetypeHint() != null) {
             // 99 singleton cards never look like aggro or control to the counters of classify: the commander says
             arch = cmd.archetypeHint();
+        }
+        final Archetype meta = MetaPilot.archetype(player);
+        if (meta != null && arch != Archetype.COMBO) {
+            // a deck of the Duel Commander metagame: the archetype its guides and lists give it
+            arch = meta;
         }
         return of(arch).withScan(combos).withCommander(cmd);
     }
