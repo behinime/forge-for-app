@@ -94,7 +94,7 @@ public final class OswaldPilot {
 
     /** What the opponent's list is about, read once per game from all of its cards (the metagame lists are known). */
     static final class Opp {
-        int counters, burn, creatures, cheapCreatures, artifactHate, graveyard;
+        int counters, burn, creatures, cheapCreatures, artifactHate, graveyard, removal;
         /** Creatures come out of the library (Muxus, Goblin Grandee): Grafdigger's Cage stops them. */
         boolean fromLibrary;
         String mainColor;
@@ -105,6 +105,11 @@ public final class OswaldPilot {
 
         boolean burnDeck() {
             return burn >= 4;
+        }
+
+        /** Tasigur, Aragorn, Phelia: Oswald rarely survives a turn without haste or a guard. */
+        boolean removalDeck() {
+            return removal >= 9;
         }
 
         boolean swarmOrAggro() {
@@ -127,8 +132,9 @@ public final class OswaldPilot {
         @Override
         public String toString() {
             return "counters=" + counters + " burn=" + burn + " creatures=" + creatures + " cheap=" + cheapCreatures
-                    + " artifactHate=" + artifactHate + " graveyard=" + graveyard + " color=" + mainColor
-                    + (swarmOrAggro() ? " SWARM/AGGRO" : "") + (burnDeck() ? " BURN" : "") + (counterDeck() ? " COUNTERS" : "");
+                    + " artifactHate=" + artifactHate + " graveyard=" + graveyard + " removal=" + removal + " color=" + mainColor
+                    + (swarmOrAggro() ? " SWARM/AGGRO" : "") + (burnDeck() ? " BURN" : "") + (counterDeck() ? " COUNTERS" : "")
+                    + (removalDeck() ? " REMOVAL" : "");
         }
     }
 
@@ -164,13 +170,22 @@ public final class OswaldPilot {
             if (c.hasKeyword(Keyword.ESCAPE)) {
                 p.graveyard++;
             }
-            boolean counter = false, damage = false, artifact = false;
+            boolean counter = false, damage = false, artifact = false, kills = false;
             for (final SpellAbility sa : c.getSpellAbilities()) {
                 for (SpellAbility s = sa; s != null; s = s.getSubAbility()) {
                     if (s.getApi() == ApiType.Counter) {
                         counter = true;
                     } else if (s.getApi() == ApiType.DealDamage && (c.isInstant() || c.isSorcery())) {
                         damage = true;
+                        kills = true;
+                    } else if ((s.getApi() == ApiType.Destroy || s.getApi() == ApiType.ChangeZone)
+                            && (c.isInstant() || c.isSorcery()) && s.usesTargeting()
+                            && (s.getParamOrDefault("ValidTgts", "").contains("Creature")
+                                    || s.getParamOrDefault("ValidTgts", "").contains("Permanent"))) {
+                        kills = true;
+                    } else if ((s.getApi() == ApiType.DestroyAll || s.getApi() == ApiType.DamageAll
+                            || s.getApi() == ApiType.Sacrifice) && (c.isInstant() || c.isSorcery())) {
+                        kills = true;
                     } else if ((s.getApi() == ApiType.Destroy || s.getApi() == ApiType.ChangeZone || s.getApi() == ApiType.Sacrifice)
                             && s.getParamOrDefault("ValidTgts", "").contains("Artifact")) {
                         artifact = true;
@@ -180,6 +195,7 @@ public final class OswaldPilot {
             p.counters += counter ? 1 : 0;
             p.burn += damage ? 1 : 0;
             p.artifactHate += artifact ? 1 : 0;
+            p.removal += kills ? 1 : 0;
         }
         p.mainColor = ComputerUtilCard.getMostProminentColor(nonland);
         OPP.put(ai.getGame(), p);
@@ -480,7 +496,7 @@ public final class OswaldPilot {
         if (osw == null || !playable(ai, osw)) {
             return null;
         }
-        if ((opp.burnDeck() || opp.hate()) && mine(ai, "Giver of Runes") == null && mine(ai, ABOLISHER) == null
+        if ((opp.burnDeck() || opp.hate() || opp.removalDeck()) && mine(ai, "Giver of Runes") == null && mine(ai, ABOLISHER) == null
                 && mine(ai, "Mother of Runes") == null) {
             for (final String guard : Arrays.asList("Giver of Runes", "Mother of Runes", ABOLISHER)) {
                 final SpellAbility g = spellOf(all, guard);
@@ -493,6 +509,22 @@ public final class OswaldPilot {
         final SpellAbility grid = defenseGridFirst(ai, all, opp);
         if (grid != null) {
             return grid;
+        }
+        if (opp.removalDeck() || opp.burnDeck()) {
+            // haste first: with the Boots or the Greaves waiting, Oswald works the turn he lands and is hard to kill
+            for (final String shoes : Arrays.asList("Lightning Greaves", "Lavaspur Boots")) {
+                final SpellAbility g = spellOf(all, shoes);
+                if (g != null && inHand(ai, shoes) != null && playable(ai, g)) {
+                    log(ai, shoes + " before Oswald");
+                    return g;
+                }
+            }
+            final int lands = (int) ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count();
+            if (mine(ai, "Lightning Greaves") == null && mine(ai, "Lavaspur Boots") != null && lands < 6
+                    && forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false)
+                            < osw.getPayCosts().getTotalMana().getCMC() + 1) {
+                return null; // one more mana and the Boots go on at once
+            }
         }
         if (softCounterRisk(ai, opp, osw)) {
             return null; // Force Spike, Mana Tithe, Daze: one more land first
@@ -586,7 +618,8 @@ public final class OswaldPilot {
                 }
                 return inHand(ai, "Swords to Plowshares") != null || inHand(ai, "Path to Exile") != null ? 40 : 10;
             case "Lavaspur Boots":
-                return mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
+                return mine(ai, "Lightning Greaves") != null ? 10
+                        : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
             case "Pithing Needle":
                 return 30;
             case "Ensnaring Bridge":
@@ -612,7 +645,7 @@ public final class OswaldPilot {
             case "Glass Casket":
                 return oppCreatures > 0 ? 45 : 10;
             case "Lightning Greaves":
-                return mine(ai, OSWALD) != null && mine(ai, "Lavaspur Boots") == null ? 50 : 15;
+                return mine(ai, "Lavaspur Boots") != null ? 10 : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null ? 50 : 15;
             case "Tormod's Crypt":
                 return opp.graveyardDeck() ? 35 : 5;
             case "Defense Grid":

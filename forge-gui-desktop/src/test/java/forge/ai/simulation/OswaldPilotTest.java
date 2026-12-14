@@ -281,4 +281,17 @@ public class OswaldPilotTest extends FlatMcTestBase {
         scepter.addImprintedCard(chant);
         AssertJUnit.assertEquals(5, OswaldPilot.lockAggression(ai));
     }
+
+    @Test
+    public void againstRemovalDecksHasteForOswaldIsWorthMore() {
+        put("Swords to Plowshares", 6, opp, ZoneType.Library);
+        put("Lightning Bolt", 6, opp, ZoneType.Library);
+        put("Island", 20, opp, ZoneType.Library);
+        final OswaldPilot.Opp profile = OswaldPilot.opp(ai);
+        AssertJUnit.assertTrue(profile.removalDeck());
+        final Card greaves = put("Lightning Greaves", ai, ZoneType.Library);
+        final Card needle = put("Pithing Needle", ai, ZoneType.Library);
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, greaves, profile) > OswaldPilot.want(ai, needle, profile));
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, greaves, profile) >= 60);
+    }
 }
