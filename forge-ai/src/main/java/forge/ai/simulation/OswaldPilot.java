@@ -613,7 +613,7 @@ public final class OswaldPilot {
         }
         if (opp.removalDeck() || opp.burnDeck()) {
             // haste first: with the Boots or the Greaves waiting, Oswald works the turn he lands and is hard to kill
-            for (final String shoes : Arrays.asList("Lightning Greaves", "Lavaspur Boots")) {
+            for (final String shoes : Arrays.asList("Lightning Greaves", "Swiftfoot Boots", "Lavaspur Boots")) {
                 final SpellAbility g = spellOf(all, shoes);
                 if (g != null && inHand(ai, shoes) != null && playable(ai, g)) {
                     log(ai, shoes + " before Oswald");
@@ -621,7 +621,8 @@ public final class OswaldPilot {
                 }
             }
             final int lands = (int) ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count();
-            if (mine(ai, "Lightning Greaves") == null && mine(ai, "Lavaspur Boots") != null && lands < 6
+            if (mine(ai, "Lightning Greaves") == null
+                    && (mine(ai, "Lavaspur Boots") != null || mine(ai, "Swiftfoot Boots") != null) && lands < 6
                     && forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false)
                             < osw.getPayCosts().getTotalMana().getCMC() + 1) {
                 return null; // one more mana and the Boots go on at once
@@ -635,9 +636,15 @@ public final class OswaldPilot {
     }
 
     /** Lavaspur Boots on Oswald: ward against removal and haste to climb the chain at once. */
+    /** Greaves, Swiftfoot Boots or Lavaspur Boots are already in play. */
+    static boolean shod(final Player ai) {
+        return mine(ai, "Lightning Greaves") != null || mine(ai, "Swiftfoot Boots") != null || mine(ai, "Lavaspur Boots") != null;
+    }
+
     static SpellAbility equipBoots(final Player ai, final List<SpellAbility> all) {
         final Card oswald = mine(ai, OSWALD);
-        final Card boots = mine(ai, "Lavaspur Boots") != null ? mine(ai, "Lavaspur Boots") : mine(ai, "Lightning Greaves");
+        final Card boots = mine(ai, "Lightning Greaves") != null ? mine(ai, "Lightning Greaves")
+                : mine(ai, "Swiftfoot Boots") != null ? mine(ai, "Swiftfoot Boots") : mine(ai, "Lavaspur Boots");
         if (oswald == null || boots == null || oswald.equals(boots.getEquipping())) {
             return null;
         }
@@ -719,7 +726,7 @@ public final class OswaldPilot {
                 }
                 return inHand(ai, "Swords to Plowshares") != null || inHand(ai, "Path to Exile") != null ? 40 : 10;
             case "Lavaspur Boots":
-                return mine(ai, "Lightning Greaves") != null ? 10
+                return shod(ai) ? 10
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
             case "Pithing Needle":
                 return 30;
@@ -747,7 +754,8 @@ public final class OswaldPilot {
             case "Glass Casket":
                 return oppCreatures > 0 ? 45 : 10;
             case "Lightning Greaves":
-                return mine(ai, "Lavaspur Boots") != null ? 10 : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null ? 50 : 15;
+            case "Swiftfoot Boots":
+                return shod(ai) ? 10 : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null ? 50 : 15;
             case "Tormod's Crypt":
                 return opp.graveyardDeck() ? 35 : 5;
             case "Defense Grid":
@@ -805,7 +813,7 @@ public final class OswaldPilot {
         if (COMBAT_LOCKS.contains(n) || SYMMETRIC_LOCKS.contains(n)) {
             return opp.swarmOrAggro() || !opponent(ai).getCreaturesInPlay().isEmpty() ? Integer.MAX_VALUE : 30;
         }
-        if (("Lavaspur Boots".equals(n) || "Lightning Greaves".equals(n)) && mine(ai, OSWALD) != null
+        if (("Lavaspur Boots".equals(n) || "Lightning Greaves".equals(n) || "Swiftfoot Boots".equals(n)) && mine(ai, OSWALD) != null
                 || "Defense Grid".equals(n) && opp.counterDeck()) {
             return Integer.MAX_VALUE;
         }
