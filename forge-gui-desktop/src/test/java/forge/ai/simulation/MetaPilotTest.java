@@ -1,0 +1,85 @@
+package forge.ai.simulation;
+
+import java.util.List;
+
+import org.testng.AssertJUnit;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+
+import com.google.common.collect.Lists;
+
+import forge.ai.ComputerUtilAbility;
+import forge.game.card.Card;
+import forge.game.card.CardCollection;
+import forge.game.phase.PhaseType;
+import forge.game.spellability.SpellAbility;
+import forge.game.zone.ZoneType;
+
+/** The decks of the Duel Commander metagame: the archetype of the guides and the commander on curve. */
+public class MetaPilotTest extends FlatMcTestBase {
+
+    @BeforeMethod
+    public void setUp() {
+        setUpGame();
+        put("Forest", 20, ai, ZoneType.Library);
+        put("Plains", 20, opp, ZoneType.Library);
+    }
+
+    private Card commander(final String name) {
+        final Card c = put(name, ai, ZoneType.Command);
+        ai.addCommander(c);
+        return c;
+    }
+
+    private List<SpellAbility> plays() {
+        final CardCollection cards = new CardCollection();
+        cards.addAll(ai.getCardsIn(ZoneType.Battlefield));
+        cards.addAll(ai.getCardsIn(ZoneType.Hand));
+        cards.addAll(ai.getCardsIn(ZoneType.Command));
+        game.getAction().checkStaticAbilities();
+        return Lists.newArrayList(ComputerUtilAbility.getSpellAbilities(cards, ai));
+    }
+
+    private String hostOf(final SpellAbility sa) {
+        return sa == null ? "nothing" : sa.getHostCard().getName();
+    }
+
+    @Test
+    public void tifaIsCastOnTurnTwo() {
+        commander("Tifa Lockhart");
+        put("Forest", 2, ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("Tifa Lockhart", hostOf(MetaPilot.sureCast(ai, plays())));
+        AssertJUnit.assertEquals(DeckPlan.Archetype.AGGRO, MetaPilot.archetype(ai));
+    }
+
+    @Test
+    public void theCommanderWaitsForItsMana() {
+        commander("Slimefoot and Squee");
+        put("Forest", 2, ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("nothing", hostOf(MetaPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void aragornWaitsForAStableBoard() {
+        commander("Aragorn, King of Gondor");
+        put("Plateau", 2, ai, ZoneType.Battlefield);
+        put("Volcanic Island", 2, ai, ZoneType.Battlefield);
+        put("Savannah Lions", 2, opp, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("nothing", hostOf(MetaPilot.sureCast(ai, plays())));
+        put("Mother of Runes", 2, ai, ZoneType.Battlefield);
+        AssertJUnit.assertEquals("Aragorn, King of Gondor", hostOf(MetaPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void atraxaIsLeftToTheRollouts() {
+        commander("Atraxa, Grand Unifier");
+        put("Tropical Island", 4, ai, ZoneType.Battlefield);
+        put("Scrubland", 4, ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("nothing", hostOf(MetaPilot.sureCast(ai, plays())));
+        AssertJUnit.assertEquals(DeckPlan.Archetype.CONTROL, MetaPilot.archetype(ai));
+    }
+}

@@ -2449,6 +2449,11 @@ public class AiController {
         if (forge.ai.simulation.OswaldPilot.active(player)) {
             saList.removeIf(spellAbility -> forge.ai.simulation.OswaldPilot.vetoed(player, spellAbility));
         }
+        // the decks of the Duel Commander metagame cast their commander when their guides say (on curve, or on a stable board)
+        final SpellAbility meta = forge.ai.simulation.MetaPilot.sureCast(player, saList);
+        if (meta != null) {
+            return meta;
+        }
 
         // pieces of the deck's combos stay in the list even when the script says AI:RemoveDeck:All:
         // Flat MC compares them with rollouts, the heuristics still decide for every other card
@@ -3583,6 +3588,11 @@ public class AiController {
      * @return true, if successful
      */
     public final boolean aiShouldRun(final CardTraitBase effect, final SpellAbility sa, final Card host, final GameEntity affected) {
+        if (host != null && forge.ai.simulation.MetaPilot.DEADPOOL.equals(host.getName())
+                && effect instanceof forge.game.replacement.ReplacementEffect) {
+            // Deadpool, Trading Card: the exchange is the point of the card whenever an opposing creature can take his text
+            return forge.ai.simulation.MetaPilot.deadpoolHasTarget(player);
+        }
         if (effect.hasParam("AILogic") && effect.getParam("AILogic").equalsIgnoreCase("ProtectFriendly")) {
             final Player controller = host.getController();
             if (affected instanceof Player) {
