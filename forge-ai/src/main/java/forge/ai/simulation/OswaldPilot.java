@@ -61,7 +61,8 @@ public final class OswaldPilot {
             "Trinisphere"));
     static final Set<String> COMBAT_LOCKS = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Moat"));
     static final Set<String> PROTECTION = new HashSet<>(Arrays.asList("Giver of Runes", ABOLISHER, "Lavaspur Boots",
-            "Ranger-Captain of Eos", "Defense Grid", "Mother of Runes", "Benevolent Bodyguard", "Lightning Greaves"));
+            "Ranger-Captain of Eos", "Defense Grid", "Mother of Runes", "Benevolent Bodyguard", "Lightning Greaves",
+            "Swiftfoot Boots", "Voice of Victory"));
     static final Set<String> CHEAP_FODDER = new HashSet<>(Arrays.asList("Clue", "Servo", "Tormod's Crypt", "Shield Sphere",
             "Phyrexian Walker", "Codex Shredder", "Ichor Wellspring", "Servo Schematic", "Arcum's Astrolabe"));
 
@@ -602,7 +603,7 @@ public final class OswaldPilot {
         }
         if ((opp.burnDeck() || opp.hate() || opp.removalDeck()) && mine(ai, "Giver of Runes") == null && mine(ai, ABOLISHER) == null
                 && mine(ai, "Mother of Runes") == null) {
-            for (final String guard : Arrays.asList("Giver of Runes", "Mother of Runes", ABOLISHER)) {
+            for (final String guard : Arrays.asList("Giver of Runes", "Mother of Runes", ABOLISHER, "Voice of Victory")) {
                 final SpellAbility g = spellOf(all, guard);
                 if (g != null && playable(ai, g)) {
                     log(ai, guard + " before Oswald");
@@ -733,6 +734,18 @@ public final class OswaldPilot {
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
             case "Pithing Needle":
                 return 30;
+            case "Torpor Orb": {
+                // the opponent's creatures do their work when they enter (Atraxa, Solitude, Fury, Snapcaster Mage, the monarch of Aragorn)
+                if (mine(ai, n) != null) {
+                    return 0;
+                }
+                for (final Card cmd : opponent(ai).getCommanders()) {
+                    if ("Atraxa, Grand Unifier".equals(cmd.getName()) || "Aragorn, King of Gondor".equals(cmd.getName())) {
+                        return 65;
+                    }
+                }
+                return opp.creatures >= 20 ? 45 : 30;
+            }
             case "Ensnaring Bridge":
                 return opp.swarmOrAggro() || oppCreatures >= 2 ? 75 : bigCommander(ai) ? 65 : 25;
             case "Tangle Wire":
