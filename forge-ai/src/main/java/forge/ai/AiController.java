@@ -2441,6 +2441,15 @@ public class AiController {
             }
         }
 
+        // Oswald Fiddlebender's stax deck: its own pilot (the kill, the artifact chain, the Scepter) before anything else
+        final SpellAbility oswald = forge.ai.simulation.OswaldPilot.sureCast(player, saList);
+        if (oswald != null) {
+            return oswald;
+        }
+        if (forge.ai.simulation.OswaldPilot.active(player)) {
+            saList.removeIf(spellAbility -> forge.ai.simulation.OswaldPilot.vetoed(player, spellAbility));
+        }
+
         // pieces of the deck's combos stay in the list even when the script says AI:RemoveDeck:All:
         // Flat MC compares them with rollouts, the heuristics still decide for every other card
         // Every other card marked AI:RemoveDeck:All stays in the list too, for Flat MC alone: see isFlatMcOnlyPlay
@@ -4031,6 +4040,10 @@ public class AiController {
         }
 
         if (decider == player && sa.getApi() != ApiType.Learn) {
+            final Card piloted = forge.ai.simulation.OswaldPilot.pick(player, sa, destination, origin, fetchList);
+            if (piloted != null) {
+                return piloted;
+            }
             // the win card of a cheating spell, the creature to put into the graveyard: what the deck is built for
             final Card tinkered = flatMonteCarloActive() && destination == ZoneType.Battlefield && origin.contains(ZoneType.Library)
                     ? VaultLoop.tinkerPick(player, fetchList) : null; // Tinker: the vault or its key, whatever the deck's plan

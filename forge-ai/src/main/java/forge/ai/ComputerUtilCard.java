@@ -1246,6 +1246,13 @@ public class ComputerUtilCard {
         Player ai = sa.getActivatingPlayer();
         final Game game = ai.getGame();
         Player opp = ai.getStrongestOpponent();
+        if (sa.getHostCard() != null && "Painter's Servant".equals(sa.getHostCard().getName())) {
+            final String servant = forge.ai.simulation.OswaldPilot.servantColor(ai, colorChoices);
+            if (servant != null) {
+                chosen.add(servant);
+                return chosen;
+            }
+        }
         if (sa.hasParam("AILogic")) {
             final String logic = sa.getParam("AILogic");
 

@@ -1,0 +1,879 @@
+package forge.ai.simulation;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+
+import forge.ai.ComputerUtilCard;
+import forge.ai.ComputerUtilCost;
+import forge.game.Game;
+import forge.game.ability.ApiType;
+import forge.game.card.Card;
+import forge.game.card.CardCollection;
+import forge.game.card.CardCollectionView;
+import forge.game.cost.CostSacrifice;
+import forge.game.keyword.Keyword;
+import forge.game.phase.PhaseHandler;
+import forge.game.phase.PhaseType;
+import forge.game.player.Player;
+import forge.game.spellability.SpellAbility;
+import forge.game.zone.ZoneType;
+
+/**
+ * A pilot for the Duel Commander stax deck led by Oswald Fiddlebender, written from the lines of the deck's owner.
+ * <ul>
+ *   <li>The plan, in order: the Painter's Servant + Grindstone kill, then stax and beatdown, then stax and drain.</li>
+ *   <li>Oswald is cast as soon as possible and climbs the artifact chain toward what the game needs: the missing half
+ *       of the kill, the Isochron Scepter for Orim's Chant, a lock against swarm and aggro, a hate piece against the
+ *       opponent's plan. Pieces of the kill, an imprinted Scepter, the locks that protect and the protection that is
+ *       needed are never sacrificed.</li>
+ *   <li>Painter's Servant names the opponent's main colour; Grindstone is never activated without it.</li>
+ *   <li>Against counterspells and hate the kill waits for protection when protection is at hand (Grand Abolisher,
+ *       Silence, Orim's Chant).</li>
+ *   <li>The Scepter takes Orim's Chant first and is activated in the opponent's upkeep.</li>
+ *   <li>Symmetric locks (Winter Orb, Static Orb, Tangle Wire, Trinisphere) only against swarm and aggro that is not
+ *       burn.</li>
+ * </ul>
+ * The pilot is active only for a player whose commander is Oswald Fiddlebender. Set the system property
+ * {@code oswald.log} to print its decisions.
+ */
+public final class OswaldPilot {
+    private OswaldPilot() {
+    }
+
+    public static final String OSWALD = "Oswald Fiddlebender";
+    static final String SERVANT = "Painter's Servant";
+    static final String GRINDSTONE = "Grindstone";
+    static final String SCEPTER = "Isochron Scepter";
+    static final String CHANT = "Orim's Chant";
+    static final String SILENCE = "Silence";
+    static final String ABOLISHER = "Grand Abolisher";
+
+    /** What goes under the Scepter, best first. */
+    static final List<String> IMPRINT_ORDER = Arrays.asList(CHANT, SILENCE, "Swords to Plowshares", "Path to Exile",
+            "Mana Tithe");
+    static final Set<String> SYMMETRIC_LOCKS = new HashSet<>(Arrays.asList("Winter Orb", "Static Orb", "Tangle Wire",
+            "Trinisphere"));
+    static final Set<String> COMBAT_LOCKS = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Moat"));
+    static final Set<String> PROTECTION = new HashSet<>(Arrays.asList("Giver of Runes", ABOLISHER, "Lavaspur Boots",
+            "Ranger-Captain of Eos", "Defense Grid"));
+    static final Set<String> CHEAP_FODDER = new HashSet<>(Arrays.asList("Clue", "Servo", "Tormod's Crypt", "Shield Sphere",
+            "Phyrexian Walker", "Codex Shredder", "Ichor Wellspring", "Servo Schematic", "Arcum's Astrolabe"));
+
+    private static final boolean LOG = System.getProperty("oswald.log") != null;
+
+    static void log(final Player ai, final String what) {
+        if (ai.getGame().isSimulationCopy()) {
+            return; // a rollout of the Monte Carlo search, not the real game
+        }
+        if (LOG) {
+            final Game g = ai.getGame();
+            System.out.println("[Oswald] T" + g.getPhaseHandler().getTurn() + " " + what);
+        }
+        VetoLog.note(ai, "oswald | " + what);
+    }
+
+    // ------------------------------------------------------------------------------------ who is playing
+
+    public static boolean active(final Player ai) {
+        if (ai == null) {
+            return false;
+        }
+        for (final Card c : ai.getCommanders()) {
+            if (OSWALD.equals(c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** What the opponent's list is about, read once per game from all of its cards (the metagame lists are known). */
+    static final class Opp {
+        int counters, burn, creatures, cheapCreatures, artifactHate, graveyard;
+        String mainColor;
+
+        boolean counterDeck() {
+            return counters >= 3;
+        }
+
+        boolean burnDeck() {
+            return burn >= 4;
+        }
+
+        boolean swarmOrAggro() {
+            return creatures >= 20 || cheapCreatures >= 14;
+        }
+
+        boolean hate() {
+            return counterDeck() || artifactHate >= 2;
+        }
+
+        boolean graveyardDeck() {
+            return graveyard >= 1;
+        }
+
+        @Override
+        public String toString() {
+            return "counters=" + counters + " burn=" + burn + " creatures=" + creatures + " cheap=" + cheapCreatures
+                    + " artifactHate=" + artifactHate + " graveyard=" + graveyard + " color=" + mainColor
+                    + (swarmOrAggro() ? " SWARM/AGGRO" : "") + (burnDeck() ? " BURN" : "") + (counterDeck() ? " COUNTERS" : "");
+        }
+    }
+
+    /** Keyed by the game (players compare by id, which repeats from one game to the next). */
+    private static final Map<Game, Opp> OPP = Collections.synchronizedMap(new WeakHashMap<>());
+
+    static Player opponent(final Player ai) {
+        return ai.getStrongestOpponent();
+    }
+
+    static Opp opp(final Player ai) {
+        final Player o = opponent(ai);
+        Opp p = OPP.get(ai.getGame());
+        if (p != null) {
+            return p;
+        }
+        p = new Opp();
+        final CardCollection nonland = new CardCollection();
+        for (final Card c : o.getAllCards()) {
+            if (c.isToken() || c.isLand()) {
+                continue;
+            }
+            nonland.add(c);
+            if (c.isCreature()) {
+                p.creatures++;
+                if (c.getCMC() <= 2) {
+                    p.cheapCreatures++;
+                }
+            }
+            if (c.hasKeyword(Keyword.ESCAPE)) {
+                p.graveyard++;
+            }
+            boolean counter = false, damage = false, artifact = false;
+            for (final SpellAbility sa : c.getSpellAbilities()) {
+                for (SpellAbility s = sa; s != null; s = s.getSubAbility()) {
+                    if (s.getApi() == ApiType.Counter) {
+                        counter = true;
+                    } else if (s.getApi() == ApiType.DealDamage && (c.isInstant() || c.isSorcery())) {
+                        damage = true;
+                    } else if ((s.getApi() == ApiType.Destroy || s.getApi() == ApiType.ChangeZone || s.getApi() == ApiType.Sacrifice)
+                            && s.getParamOrDefault("ValidTgts", "").contains("Artifact")) {
+                        artifact = true;
+                    }
+                }
+            }
+            p.counters += counter ? 1 : 0;
+            p.burn += damage ? 1 : 0;
+            p.artifactHate += artifact ? 1 : 0;
+        }
+        p.mainColor = ComputerUtilCard.getMostProminentColor(nonland);
+        OPP.put(ai.getGame(), p);
+        log(ai, "opponent " + o.getName() + ": " + p);
+        return p;
+    }
+
+    // ------------------------------------------------------------------------------------ helpers
+
+    static Card named(final CardCollectionView cards, final String name) {
+        for (final Card c : cards) {
+            if (name.equals(c.getName())) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    static Card mine(final Player ai, final String name) {
+        return named(ai.getCardsIn(ZoneType.Battlefield), name);
+    }
+
+    static Card inHand(final Player ai, final String name) {
+        return named(ai.getCardsIn(ZoneType.Hand), name);
+    }
+
+    static boolean have(final Player ai, final String name) {
+        return mine(ai, name) != null || inHand(ai, name) != null;
+    }
+
+    static boolean playable(final Player ai, final SpellAbility sa) {
+        sa.setActivatingPlayer(ai);
+        try {
+            return sa.canPlay() && ComputerUtilCost.canPayCost(sa, ai, false);
+        } catch (final RuntimeException e) {
+            return false;
+        }
+    }
+
+    static boolean opponentCantCast(final Player ai) {
+        for (final Card c : ai.getGame().getCardsIn(ZoneType.Command)) {
+            final String n = c.getName();
+            if ((n.startsWith(SILENCE) || n.startsWith(CHANT)) && ai.equals(c.getController())) {
+                return true; // the effect of Silence or Orim's Chant this turn
+            }
+        }
+        return false;
+    }
+
+    /** The kill (or the cast of its last piece) is safe from counters and instant removal right now. */
+    static boolean protectedNow(final Player ai) {
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (opponentCantCast(ai)) {
+            return true;
+        }
+        if (ph.isPlayerTurn(ai) && mine(ai, ABOLISHER) != null) {
+            return true;
+        }
+        // no untapped land and no free spell on the other side
+        for (final Card c : opponent(ai).getCardsIn(ZoneType.Battlefield)) {
+            if (c.isLand() && !c.isTapped()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static SpellAbility abilityOf(final List<SpellAbility> all, final Card host, final ApiType api) {
+        for (final SpellAbility sa : all) {
+            if (sa != null && host.equals(sa.getHostCard()) && (api == null || sa.getApi() == api)) {
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    static SpellAbility spellOf(final List<SpellAbility> all, final String name) {
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h != null && sa.isSpell() && name.equals(h.getName()) && h.isInZone(ZoneType.Hand)) {
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    static boolean targetOpponent(final Player ai, final SpellAbility sa) {
+        if (!sa.usesTargeting()) {
+            return true;
+        }
+        sa.resetTargets();
+        final Player o = opponent(ai);
+        return sa.canTarget(o) && sa.getTargets().add(o);
+    }
+
+    // ------------------------------------------------------------------------------------ what to play
+
+    /**
+     * The play the pilot insists on, or null to leave the choice to the rest of the AI.
+     */
+    public static SpellAbility sureCast(final Player ai, final List<SpellAbility> all) {
+        if (!active(ai) || all == null || all.isEmpty()) {
+            return null;
+        }
+        final Game game = ai.getGame();
+        if (!game.getStack().isEmpty()) {
+            return null;
+        }
+        final PhaseHandler ph = game.getPhaseHandler();
+        final boolean myMain = ph.isPlayerTurn(ai) && (ph.is(PhaseType.MAIN1) || ph.is(PhaseType.MAIN2));
+        final Opp opp = opp(ai);
+        if (myMain && ph.is(PhaseType.MAIN1)) {
+            status(ai);
+        }
+
+        SpellAbility sa = kill(ai, all, opp, myMain);
+        if (sa != null) {
+            return sa;
+        }
+        sa = scepterActivation(ai, all, opp);
+        if (sa != null) {
+            return sa;
+        }
+        if (!myMain) {
+            return null;
+        }
+        sa = assemble(ai, all, opp);
+        if (sa != null) {
+            return sa;
+        }
+        sa = castOswald(ai, all, opp);
+        if (sa != null) {
+            return sa;
+        }
+        sa = equipBoots(ai, all);
+        if (sa != null) {
+            return sa;
+        }
+        sa = oswaldStep(ai, all, opp);
+        if (sa != null) {
+            return sa;
+        }
+        return castScepter(ai, all);
+    }
+
+    private static final Map<Game, Integer> STATUS_TURN = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** One line per own turn for the report card: where the pieces are. */
+    static void status(final Player ai) {
+        final int turn = ai.getGame().getPhaseHandler().getTurn();
+        final Integer last = STATUS_TURN.put(ai.getGame(), turn);
+        if (last != null && last == turn) {
+            return;
+        }
+        final Card osw = mine(ai, OSWALD);
+        final String o = osw == null ? "absent" : osw.isTapped() ? "tapped" : osw.isSick() ? "sick" : "ready";
+        int fodder = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            fodder += c.isArtifact() ? 1 : 0;
+        }
+        final Card sc = mine(ai, SCEPTER);
+        log(ai, "STATUS oswald=" + o + " artifacts=" + fodder + " servant=" + where(ai, SERVANT) + " grindstone="
+                + where(ai, GRINDSTONE) + " scepter=" + (sc == null ? where(ai, SCEPTER)
+                : sc.getImprintedCards().isEmpty() ? "bf-empty" : "bf-" + sc.getImprintedCards().get(0).getName())
+                + " lands=" + ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count()
+                + " hand=" + ai.getCardsIn(ZoneType.Hand).size());
+    }
+
+    static String where(final Player ai, final String name) {
+        return mine(ai, name) != null ? "bf" : inHand(ai, name) != null ? "hand" : "-";
+    }
+
+    /** Painter's Servant and Grindstone on the battlefield: mill the opponent out, with protection when it is at hand. */
+    static SpellAbility kill(final Player ai, final List<SpellAbility> all, final Opp opp, final boolean myMain) {
+        final Card servant = mine(ai, SERVANT);
+        final Card grind = mine(ai, GRINDSTONE);
+        if (servant == null || grind == null || grind.isTapped()) {
+            return null;
+        }
+        if (!protectedNow(ai) && myMain) {
+            final SpellAbility guard = protection(ai, all, 3);
+            if (guard != null) {
+                log(ai, "protects the kill with " + guard.getHostCard().getName());
+                return guard;
+            }
+        }
+        final SpellAbility act = abilityOf(all, grind, ApiType.Repeat);
+        if (act != null && targetOpponent(ai, act) && playable(ai, act)) {
+            log(ai, "KILL: Grindstone with Painter's Servant (" + servant.getChosenColor() + ")");
+            return act;
+        }
+        return null;
+    }
+
+    /** Silence or Orim's Chant before the kill, leaving {@code spare} mana for it. */
+    static SpellAbility protection(final Player ai, final List<SpellAbility> all, final int spare) {
+        for (final String n : Arrays.asList(SILENCE, CHANT)) {
+            final SpellAbility s = spellOf(all, n);
+            if (s != null && targetOpponent(ai, s) && playable(ai, s)
+                    && forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false) >= s.getPayCosts().getTotalMana().getCMC() + spare) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** The missing half of the kill from the hand, with protection against counters when it is at hand. */
+    static SpellAbility assemble(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        final boolean servantHere = mine(ai, SERVANT) != null;
+        final boolean grindHere = mine(ai, GRINDSTONE) != null;
+        String cast = null;
+        if (!servantHere && inHand(ai, SERVANT) != null && (grindHere || inHand(ai, GRINDSTONE) != null)) {
+            cast = SERVANT;
+        } else if (!grindHere && inHand(ai, GRINDSTONE) != null && (servantHere || inHand(ai, SERVANT) != null)) {
+            cast = GRINDSTONE;
+        }
+        if (cast == null) {
+            return null;
+        }
+        final SpellAbility s = spellOf(all, cast);
+        if (s == null || !playable(ai, s)) {
+            return null;
+        }
+        if (opp.hate() && !protectedNow(ai)) {
+            final SpellAbility abolisher = spellOf(all, ABOLISHER);
+            if (abolisher != null && playable(ai, abolisher)) {
+                log(ai, "Grand Abolisher before " + cast);
+                return abolisher;
+            }
+            final SpellAbility guard = protection(ai, all, s.getPayCosts().getTotalMana().getCMC());
+            if (guard != null) {
+                log(ai, "protects " + cast + " with " + guard.getHostCard().getName());
+                return guard;
+            }
+        }
+        log(ai, "casts combo piece " + cast);
+        return s;
+    }
+
+    /** Oswald from the command zone: as soon as possible, after Giver of Runes against burn when both fit. */
+    static SpellAbility castOswald(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        if (mine(ai, OSWALD) != null) {
+            return null;
+        }
+        SpellAbility osw = null;
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h != null && sa.isSpell() && OSWALD.equals(h.getName())) {
+                osw = sa;
+                break;
+            }
+        }
+        if (osw == null || !playable(ai, osw)) {
+            return null;
+        }
+        if ((opp.burnDeck() || opp.hate()) && mine(ai, "Giver of Runes") == null && mine(ai, ABOLISHER) == null) {
+            for (final String guard : Arrays.asList("Giver of Runes", ABOLISHER)) {
+                final SpellAbility g = spellOf(all, guard);
+                if (g != null && playable(ai, g)) {
+                    log(ai, guard + " before Oswald");
+                    return g;
+                }
+            }
+        }
+        log(ai, "casts Oswald");
+        return osw;
+    }
+
+    /** Lavaspur Boots on Oswald: ward against removal and haste to climb the chain at once. */
+    static SpellAbility equipBoots(final Player ai, final List<SpellAbility> all) {
+        final Card oswald = mine(ai, OSWALD);
+        final Card boots = mine(ai, "Lavaspur Boots");
+        if (oswald == null || boots == null || oswald.equals(boots.getEquipping())) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            if (sa != null && boots.equals(sa.getHostCard()) && sa.isEquip()) {
+                sa.resetTargets();
+                if (sa.canTarget(oswald) && sa.getTargets().add(oswald) && playable(ai, sa)) {
+                    log(ai, "equips Lavaspur Boots to Oswald");
+                    return sa;
+                }
+                sa.resetTargets();
+            }
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------------------------ the artifact chain
+
+    /** How much the deck wants this artifact on the battlefield now. */
+    static int want(final Player ai, final Card c, final Opp opp) {
+        final String n = c.getName();
+        final boolean servant = have(ai, SERVANT);
+        final boolean grind = have(ai, GRINDSTONE);
+        final int oppCreatures = opponent(ai).getCreaturesInPlay().size();
+        switch (n) {
+            case GRINDSTONE:
+                return grind ? 0 : servant ? 100 : 15;
+            case SERVANT:
+                return servant ? 0 : grind ? 100 : 45;
+            case SCEPTER:
+                if (mine(ai, SCEPTER) != null) {
+                    return 0;
+                }
+                if (inHand(ai, CHANT) != null || inHand(ai, SILENCE) != null) {
+                    return 70;
+                }
+                return inHand(ai, "Swords to Plowshares") != null || inHand(ai, "Path to Exile") != null ? 40 : 10;
+            case "Lavaspur Boots":
+                return mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
+            case "Pithing Needle":
+                return 30;
+            case "Ensnaring Bridge":
+                return opp.swarmOrAggro() || oppCreatures >= 2 ? 75 : 25;
+            case "Tangle Wire":
+                return opp.swarmOrAggro() && !opp.burnDeck() ? 60 : 0;
+            case "Winter Orb":
+            case "Static Orb":
+                return opp.swarmOrAggro() && !opp.burnDeck() ? 45 : 0;
+            case "Trinisphere":
+                return opp.swarmOrAggro() && !opp.burnDeck() ? 50 : opp.counterDeck() ? 35 : 0;
+            case "Grafdigger's Cage":
+            case "Soulless Jailer":
+                return opp.graveyardDeck() ? 55 : 5;
+            case "Tormod's Crypt":
+                return opp.graveyardDeck() ? 35 : 5;
+            case "Defense Grid":
+                return opp.counterDeck() && (servant || grind) ? 60 : opp.counterDeck() ? 30 : 5;
+            case "Ethersworn Canonist":
+                return opp.counterDeck() ? 35 : 25;
+            case "Palantír of Orthanc":
+                return 35;
+            case "Mystic Forge":
+                return 40;
+            case "Reckoner Bankbuster":
+                return 30;
+            case "Crucible of Worlds":
+                return named(ai.getCardsIn(ZoneType.Graveyard), "Dust Bowl") != null
+                        || named(ai.getCardsIn(ZoneType.Graveyard), "Ghost Quarter") != null
+                        || have(ai, "Dust Bowl") || have(ai, "Ghost Quarter") ? 35 : 15;
+            case "Dusk Rose Reliquary":
+                return oppCreatures > 0 ? 40 : 5;
+            case "Meekstone":
+                return oppCreatures > 0 ? 20 : 5;
+            case "Expedition Map":
+                return mine(ai, "Urza's Saga") == null ? 20 : 5;
+            case "Disruptor Flute":
+                return 20;
+            case "Walking Ballista":
+                return 20;
+            case "Relic Barrier":
+                return 15;
+            case "Hope of Ghirapur":
+                return opp.counterDeck() ? 25 : 10;
+            default:
+                return c.isCreature() ? 15 : 10;
+        }
+    }
+
+    /** What the deck loses by sacrificing it; {@link Integer#MAX_VALUE} when it must never be sacrificed. */
+    static int keep(final Player ai, final Card c, final Opp opp) {
+        final String n = c.getName();
+        if (c.isLand() && c.isArtifact()) {
+            return ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count() <= 4 ? 30 : 6;
+        }
+        if (c.isToken()) {
+            return 0;
+        }
+        if (SERVANT.equals(n) || GRINDSTONE.equals(n) && have(ai, SERVANT)) {
+            return Integer.MAX_VALUE;
+        }
+        if (SCEPTER.equals(n) && !c.getImprintedCards().isEmpty()) {
+            return Integer.MAX_VALUE;
+        }
+        if (COMBAT_LOCKS.contains(n) || SYMMETRIC_LOCKS.contains(n)) {
+            return opp.swarmOrAggro() || !opponent(ai).getCreaturesInPlay().isEmpty() ? Integer.MAX_VALUE : 30;
+        }
+        if ("Lavaspur Boots".equals(n) && mine(ai, OSWALD) != null || "Defense Grid".equals(n) && opp.counterDeck()) {
+            return Integer.MAX_VALUE;
+        }
+        if ("Tormod's Crypt".equals(n)) {
+            return 3;
+        }
+        if (CHEAP_FODDER.contains(n)) {
+            return 4;
+        }
+        return want(ai, c, opp) / 2 + 5;
+    }
+
+    /** The planned target of the current activation of Oswald, read back when the search resolves. */
+    private static final Map<Card, String> GOAL = Collections.synchronizedMap(new WeakHashMap<>());
+
+    static SpellAbility oswaldStep(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        final Card oswald = mine(ai, OSWALD);
+        if (oswald == null || oswald.isTapped() || oswald.isSick()) {
+            return null;
+        }
+        SpellAbility act = null;
+        for (final SpellAbility sa : all) {
+            if (sa != null && oswald.equals(sa.getHostCard()) && sa.getApi() == ApiType.ChangeZone && sa.getPayCosts() != null
+                    && sa.getPayCosts().hasSpecificCostType(CostSacrifice.class)) {
+                act = sa;
+            }
+        }
+        if (act == null) {
+            return null;
+        }
+        oswald.removeSVar("AIPreferenceOverride");
+        final CardCollectionView board = ai.getCardsIn(ZoneType.Battlefield);
+        final CardCollectionView library = ai.getCardsIn(ZoneType.Library);
+        Card bestFodder = null;
+        Card bestGoal = null;
+        int bestScore = 14; // a step must be worth at least 15
+        for (final Card f : board) {
+            if (!f.isArtifact()) {
+                continue;
+            }
+            final int k = keep(ai, f, opp);
+            if (k == Integer.MAX_VALUE) {
+                continue;
+            }
+            for (final Card g : library) {
+                if (!g.isArtifact() || g.getCMC() != f.getCMC() + 1) {
+                    continue;
+                }
+                int score = want(ai, g, opp) - k;
+                // a step toward the missing half of the kill
+                score += stepBonus(ai, g, library, opp);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestFodder = f;
+                    bestGoal = g;
+                }
+            }
+        }
+        if (bestGoal == null) {
+            if (ai.getGame().getPhaseHandler().is(PhaseType.MAIN2)) {
+                log(ai, "Oswald idle: no step worth it");
+            }
+            return null;
+        }
+        final StringBuilder valid = new StringBuilder("Artifact.cmcEQ").append(bestFodder.getCMC());
+        for (final Card c : board) {
+            if (c.isArtifact() && c.getCMC() == bestFodder.getCMC() && !c.equals(bestFodder)
+                    && keep(ai, c, opp) > keep(ai, bestFodder, opp)) {
+                valid.append("+!named").append(c.getName());
+            }
+        }
+        oswald.setSVar("AIPreferenceOverride", valid.toString());
+        if (!playable(ai, act)) {
+            oswald.removeSVar("AIPreferenceOverride");
+            return null;
+        }
+        GOAL.put(oswald, bestGoal.getName());
+        log(ai, "Oswald: sacrifices " + bestFodder.getName() + " for " + bestGoal.getName() + " (score " + bestScore + ")");
+        return act;
+    }
+
+    /** Getting closer to the missing half of the kill: the artifact one below it in mana value. */
+    static int stepBonus(final Player ai, final Card g, final CardCollectionView library, final Opp opp) {
+        int best = 0;
+        for (final Card next : library) {
+            if (next.isArtifact() && next.getCMC() == g.getCMC() + 1) {
+                best = Math.max(best, want(ai, next, opp));
+            }
+        }
+        return best >= 70 ? best / 4 : 0;
+    }
+
+    /**
+     * The card a search of the pilot should take, or null to leave it to the rest of the AI: Oswald's planned
+     * artifact, what goes under the Scepter, what Urza's Saga, Expedition Map and Enlightened Tutor bring.
+     */
+    public static Card pick(final Player ai, final SpellAbility sa, final ZoneType destination, final List<ZoneType> origin,
+                            final CardCollectionView options) {
+        if (!active(ai) || sa == null || sa.getHostCard() == null || options == null || options.isEmpty()) {
+            return null;
+        }
+        final Card host = sa.getHostCard();
+        final String hn = host.getName();
+        final Opp opp = opp(ai);
+        if (SCEPTER.equals(hn) && destination == ZoneType.Exile) {
+            for (final String n : IMPRINT_ORDER) {
+                final Card c = named(options, n);
+                if (c != null) {
+                    log(ai, "Scepter imprints " + n);
+                    return c;
+                }
+            }
+            return null;
+        }
+        if (!origin.contains(ZoneType.Library)) {
+            return null;
+        }
+        if (OSWALD.equals(hn)) {
+            final String goal = GOAL.remove(host);
+            if (goal != null && named(options, goal) != null) {
+                return named(options, goal);
+            }
+        }
+        if (OSWALD.equals(hn) || "Urza's Saga".equals(hn) || "Enlightened Tutor".equals(hn) || "Expedition Map".equals(hn)) {
+            Card best = null;
+            int bestWant = -1;
+            for (final Card c : options) {
+                final int w = c.isLand() ? landWant(ai, c) : want(ai, c, opp);
+                if (w > bestWant) {
+                    bestWant = w;
+                    best = c;
+                }
+            }
+            if (best != null) {
+                log(ai, hn + " finds " + best.getName());
+            }
+            return best;
+        }
+        return null;
+    }
+
+    static int landWant(final Player ai, final Card c) {
+        switch (c.getName()) {
+            case "Urza's Saga":
+                return 60;
+            case "Inventors' Fair":
+                return 30;
+            case "Dust Bowl":
+            case "Ghost Quarter":
+                return have(ai, "Crucible of Worlds") ? 40 : 15;
+            default:
+                return 10;
+        }
+    }
+
+    // ------------------------------------------------------------------------------------ Isochron Scepter
+
+    static SpellAbility castScepter(final Player ai, final List<SpellAbility> all) {
+        if (mine(ai, SCEPTER) != null) {
+            return null;
+        }
+        final SpellAbility s = spellOf(all, SCEPTER);
+        if (s == null) {
+            return null;
+        }
+        for (final String n : IMPRINT_ORDER) {
+            if (inHand(ai, n) != null && playable(ai, s)) {
+                log(ai, "casts Isochron Scepter for " + n);
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** Scepter with Orim's Chant or Silence: in the opponent's upkeep. With removal: on a dangerous creature. */
+    static SpellAbility scepterActivation(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        final Card scepter = mine(ai, SCEPTER);
+        if (scepter == null || scepter.isTapped() || scepter.getImprintedCards().isEmpty()) {
+            return null;
+        }
+        final String imprint = scepter.getImprintedCards().get(0).getName();
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        final boolean lockSpell = CHANT.equals(imprint) || SILENCE.equals(imprint);
+        if (lockSpell && !(ph.is(PhaseType.UPKEEP) && !ph.isPlayerTurn(ai))) {
+            return null;
+        }
+        if (!lockSpell) {
+            return null; // removal under the Scepter: left to the rest of the AI for now
+        }
+        final SpellAbility act = abilityOf(all, scepter, ApiType.Play);
+        if (act != null && playable(ai, act)) {
+            log(ai, "Scepter: " + imprint + " in the opponent's upkeep");
+            return act;
+        }
+        return null;
+    }
+
+    /** Orim's Chant copied from the Scepter is kicked when the opponent's creatures hurt. */
+    public static boolean kickChant(final Player ai) {
+        if (!active(ai)) {
+            return false;
+        }
+        int power = 0;
+        for (final Card c : opponent(ai).getCreaturesInPlay()) {
+            power += Math.max(0, c.getNetPower());
+        }
+        return power >= 3;
+    }
+
+    // ------------------------------------------------------------------------------------ what not to play
+
+    /** A play the pilot forbids (the rest of the AI would make it): logged once per reason. */
+    public static boolean vetoed(final Player ai, final SpellAbility sa) {
+        if (!active(ai) || sa == null || sa.getHostCard() == null) {
+            return false;
+        }
+        final Card h = sa.getHostCard();
+        final String n = h.getName();
+        final Opp opp = opp(ai);
+        if (GRINDSTONE.equals(n) && sa.isAbility() && mine(ai, SERVANT) == null) {
+            return true; // never without Painter's Servant
+        }
+        if (sa.isSpell() && SYMMETRIC_LOCKS.contains(n) && (!opp.swarmOrAggro() || opp.burnDeck())) {
+            return !("Trinisphere".equals(n) && opp.counterDeck());
+        }
+        if (sa.isSpell() && (CHANT.equals(n) || SILENCE.equals(n)) && h.isInZone(ZoneType.Hand)) {
+            // kept for the Scepter or to protect the kill
+            if (inHand(ai, SCEPTER) != null || mine(ai, SCEPTER) != null && mine(ai, SCEPTER).getImprintedCards().isEmpty()) {
+                return true;
+            }
+            if (have(ai, SERVANT) || have(ai, GRINDSTONE)) {
+                return !(mine(ai, SERVANT) != null && mine(ai, GRINDSTONE) != null);
+            }
+        }
+        if (sa.isAbility() && OSWALD.equals(n) && sa.getApi() == ApiType.ChangeZone && !h.hasSVar("AIPreferenceOverride")) {
+            return true; // Oswald climbs only where the pilot sends him
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------------------------ Painter's Servant
+
+    /** The colour Painter's Servant names: the opponent's main colour. */
+    public static String servantColor(final Player ai, final List<String> choices) {
+        if (!active(ai)) {
+            return null;
+        }
+        final String c = opp(ai).mainColor;
+        if (c != null && choices.contains(c)) {
+            log(ai, "Painter's Servant names " + c);
+            return c;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------------------------ mulligan
+
+    static boolean whiteSource(final Card c) {
+        if (!c.isLand()) {
+            return false;
+        }
+        switch (c.getName()) {
+            case "Arid Mesa": case "Flooded Strand": case "Marsh Flats": case "Windswept Heath": case "Prismatic Vista":
+            case "Plaza of Heroes":
+                return true;
+            default:
+                break;
+        }
+        for (final SpellAbility m : c.getManaAbilities()) {
+            if (m.getManaPart() != null && m.getManaPart().canProduce("W", m)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean action(final Card c) {
+        final String n = c.getName();
+        return !c.isLand() && (c.isArtifact() && c.getCMC() <= 1 || SERVANT.equals(n) || GRINDSTONE.equals(n)
+                || PROTECTION.contains(n) || COMBAT_LOCKS.contains(n) || SCEPTER.equals(n)
+                || "Thraben Inspector".equals(n) || "Novice Inspector".equals(n) || "Enlightened Tutor".equals(n))
+                || "Urza's Saga".equals(n);
+    }
+
+    /** Which cards go to the bottom: extra lands (colourless first) beyond four, then the most expensive spells. */
+    public static CardCollection toBottom(final Player ai, final CardCollectionView hand, final int n) {
+        final List<Card> order = new ArrayList<>(hand);
+        final long lands = hand.stream().filter(Card::isLand).count();
+        order.sort((a, b) -> Integer.compare(bottomScore(b, lands), bottomScore(a, lands)));
+        final CardCollection out = new CardCollection();
+        for (int i = 0; i < n && i < order.size(); i++) {
+            out.add(order.get(i));
+        }
+        return out;
+    }
+
+    private static int bottomScore(final Card c, final long lands) {
+        if (c.isLand()) {
+            if (lands <= 3) {
+                return -100;
+            }
+            return whiteSource(c) ? 20 : 30;
+        }
+        if (SERVANT.equals(c.getName()) || GRINDSTONE.equals(c.getName())) {
+            return -50;
+        }
+        return c.getCMC() * 10 - (action(c) ? 15 : 0);
+    }
+
+    /** Keep or mulligan, judged on the hand that stays after the bottom. */
+    public static boolean keepHand(final Player ai, final CardCollectionView hand, final int toBottom) {
+        final CardCollection kept = new CardCollection(hand);
+        kept.removeAll(toBottom(ai, hand, toBottom));
+        final int size = kept.size();
+        final long lands = kept.stream().filter(Card::isLand).count();
+        final boolean white = kept.stream().anyMatch(OswaldPilot::whiteSource);
+        final boolean act = kept.stream().anyMatch(OswaldPilot::action);
+        final boolean keep;
+        if (size >= 7) {
+            keep = lands >= 2 && lands <= 4 && white && act;
+        } else if (size == 6) {
+            keep = lands >= 2 && white;
+        } else {
+            keep = true;
+        }
+        log(ai, (keep ? "keeps " : "mulligans ") + size + ": " + kept);
+        return keep;
+    }
+}

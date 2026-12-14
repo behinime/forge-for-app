@@ -904,6 +904,9 @@ public class PlayerControllerAi extends PlayerController {
         if (isBasicLandDeckVariant()) {
             return true; // Momir Basic / MoJhoSto: the deck is all basic lands and the avatar does the work, there is nothing to mulligan for
         }
+        if (forge.ai.simulation.OswaldPilot.active(player)) {
+            return forge.ai.simulation.OswaldPilot.keepHand(player, player.getCardsIn(ZoneType.Hand), cardsToReturn);
+        }
         if (brains.useSmartMulligan()) {
             try {
                 return OpeningHand.keep(player, player.getCardsIn(ZoneType.Hand), cardsToReturn,
@@ -926,6 +929,9 @@ public class PlayerControllerAi extends PlayerController {
 
     @Override
     public CardCollectionView tuckCardsViaMulligan(CardCollectionView hand, int cardsToReturn) {
+        if (forge.ai.simulation.OswaldPilot.active(player)) {
+            return CardCollection.getView(forge.ai.simulation.OswaldPilot.toBottom(player, hand, cardsToReturn));
+        }
         if (brains.useSmartMulligan()) {
             try {
                 return CardCollection.getView(OpeningHand.toBottom(player, hand, cardsToReturn,
