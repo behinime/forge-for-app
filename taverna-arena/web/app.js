@@ -572,7 +572,7 @@ function cardEl(c, w, opt = {}) {
   return el;
 }
 // English text left after cleanText: show the matching paragraph of the card's Italian oracle instead
-const EN_W = /\b(the|you|your|target|creatures?|until|of|and|with|that|this|cards?|each|players?|gets?|gains?|puts?|from|into|onto|enters|its|their|it|or|may|if|then|controls?|returns?|exile|create|tokens?|draws?|life|damage|deals|other|can't|has|have|instead|when|whenever|at|beginning|turn|opponent|two|three|four|five|colorless|destroy|creates|discards?|sacrifices?|search|library|graveyard|battlefield|counters?|attacking|blocking|spell|ability|value|less|more|power|toughness|green|red|blue|black|white|instead|tapped|untap)\b/gi;
+const EN_W = /\b(chooses|nonchosencard|reveals|the|you|your|target|creatures?|until|of|and|with|that|this|cards?|each|players?|gets?|gains?|puts?|from|into|onto|enters|its|their|it|or|may|if|then|controls?|returns?|exile|create|tokens?|draws?|life|damage|deals|other|can't|has|have|instead|when|whenever|at|beginning|turn|opponent|two|three|four|five|colorless|destroy|creates|discards?|sacrifices?|search|library|graveyard|battlefield|counters?|attacking|blocking|spell|ability|value|less|more|power|toughness|green|red|blue|black|white|instead|tapped|untap)\b/gi;
 const enIsh = t => (String(t).match(EN_W) || []).length >= 2;
 function paraIt(t, card) {
   if (!card || !card.orac || !card.oracEn || !enIsh(t)) return null;
@@ -803,7 +803,7 @@ function renderGame() {
   else if (!pendingAsk && (G.stack || []).some(x => x.sel) && !G.players.some(pl => pl.sel || ['hand', 'battlefield', 'graveyard', 'exile', 'command'].some(z => (pl[z] || []).some(c => c.sel)))) $('#pmsg').textContent = $('#pmsg').textContent.replace(/([^.!?])$/, '$1.') + ' Tocca nella pila (sopra) la magia o abilità bersaglio.';
   if (b.noAuto && !pendingAsk) $('#pmsg').textContent += ' Tocca le terre una alla volta per pagare.';
   if (pendingAsk) $('#pmsg').textContent = 'Rispondi alla domanda qui sotto.';
-  setBtn($('#b1'), l1, e1, () => act({a: 'ok'}));
+  setBtn($('#b1'), l1, e1, () => { const before = G && G.prompt, isAuto = /^Auto$/i.test(String(l1 || '').trim()); act({a: 'ok'}); if (isAuto) setTimeout(() => { if (G && G.prompt === before && /Paga|Pay/.test(before || '')) toast('Il mana disponibile non basta per pagare in automatico: tocca le terre a mano oppure Annulla.', 3800); }, 1500); });
   setBtn($('#b2'), l2, b.e2, () => act({a: b.undo ? 'endturn' : 'cancel'}));
   const b3 = $('#b3'); b3.classList.toggle('hide', !b.undo); b3.onclick = () => act({a: 'undo'});
 }

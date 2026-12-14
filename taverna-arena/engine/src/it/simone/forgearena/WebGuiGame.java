@@ -1020,7 +1020,7 @@ public class WebGuiGame extends AbstractGuiGame {
         String[] t = tr.split("\\r?\\n\\r?\\n|\\\\n"), e = en.trim().split("(?:\\\\n|\\r?\\n)+");
         if (t.length >= e.length) return tr;
         java.util.List<String> parts = new java.util.ArrayList<>();
-        for (String x : t) parts.addAll(java.util.Arrays.asList(x.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])|(?<=\\.\\))(?=[A-ZÈÀ{])|(?<=\\.\")(?=[A-ZÈÀ][a-zà-ù])")));
+        for (String x : t) parts.addAll(java.util.Arrays.asList(x.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])|(?<=\\.\\))(?=[A-ZÈÀ{])|(?<=\\.\")(?=[A-ZÈÀ][a-zà-ù])|(?<=[.)\"])(?=[-−+]\\d+:)|(?<=[.)\"])(?=[-−+]X:)")));
         return parts.size() == e.length && t.length < parts.size() ? String.join("\\n", parts) : tr;
     }
 }
