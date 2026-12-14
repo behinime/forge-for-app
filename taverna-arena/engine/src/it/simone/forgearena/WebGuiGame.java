@@ -381,7 +381,16 @@ public class WebGuiGame extends AbstractGuiGame {
                 && c.getZone() != null && c.getZone() != ZoneType.Battlefield && c.getZone() != ZoneType.Hand;
         j.addProperty("sel", (isSelectable(c) && !staleSel) || x[0]);
         boolean paying = curInput instanceof forge.gamemodes.match.input.InputPayMana;
-        j.addProperty("act", isActionable(c) && !combatInput && !(paying && c.isTapped()));
+        boolean actZ = false;
+        if (!isActionable(c) && curPc != null && curInput instanceof forge.gamemodes.match.input.InputPassPriority && (c.getZone() == ZoneType.Graveyard || c.getZone() == ZoneType.Exile)) {
+            // Forge's actionable scan skips graveyard cards cast by a static alternative cost (Scourge of Nel Toth)
+            try {
+                forge.game.card.Card real = curPc.getCard(c);
+                if (real != null && real.getZone() != null && real.getZone().getPlayer() == curPc.getPlayer())
+                    for (forge.game.spellability.SpellAbility sa : real.getAllPossibleAbilities(curPc.getPlayer(), true)) if (sa.isSpell()) { actZ = true; break; }
+            } catch (Throwable t) { /* best effort */ }
+        }
+        j.addProperty("act", (isActionable(c) || actZ) && !combatInput && !(paying && c.isTapped()));
         try {
             forge.game.combat.Combat cb = curPc == null ? null : curPc.getGame().getCombat();
             forge.game.card.Card real = cb == null ? null : curPc.getCard(c);
@@ -612,7 +621,7 @@ public class WebGuiGame extends AbstractGuiGame {
         if ((tl.contains("grimorio") || tl.contains("library")) && !tl.contains("cima") && !tl.contains("top") && digToBottom()) o.addProperty("bottom", true);
         List<T> all = new ArrayList<>(source);
         if (all.isEmpty() && dest != null && !dest.isEmpty()) { all = new ArrayList<>(dest); dest = null; }
-        if (all.size() > 1 && remMin <= 0 && remMax <= 0) {
+        if (all.size() > 1 && remMin == 0 && remMax == 0) {
             Set<String> labels = new HashSet<>();
             for (T it : all) labels.add(String.valueOf(it).replaceAll("\\s*\\[.*$", "").replaceAll("\\(\\d+\\)", "").trim());
             if (labels.size() == 1) {
@@ -677,6 +686,7 @@ public class WebGuiGame extends AbstractGuiGame {
     @Override public Map<CardView, Integer> assignCombatDamage(CardView attacker, List<CardView> blockers, int damage, GameEntityView defender, boolean overrideOrder, boolean maySkip) {
         // default: lethal damage to each blocker in order, the rest to the last blocker or to the player (trample)
         Map<CardView, Integer> def = new LinkedHashMap<>();
+        if (damage <= 0) { for (CardView b : blockers) def.put(b, 0); return def; }
         int left = damage;
         boolean trample = attacker.getCurrentState().hasTrample();
         String ot = String.valueOf(attacker.getCurrentState().getOracleText()) + " " + String.valueOf(attacker.getText());
