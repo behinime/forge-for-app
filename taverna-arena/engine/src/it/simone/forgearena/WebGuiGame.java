@@ -260,6 +260,9 @@ public class WebGuiGame extends AbstractGuiGame {
             JsonArray tp = new JsonArray();
             if (si.getTargetPlayers() != null) for (PlayerView p : si.getTargetPlayers()) tp.add(p.getId());
             j.add("tp", tp);
+            JsonArray ts = new JsonArray();
+            try { if (si.getTargetStackItems() != null) for (StackItemView o : si.getTargetStackItems()) ts.add(o.getId()); } catch (Throwable ignored) { }
+            j.add("ts", ts);
             j.addProperty("sel", isSelectable(si));
             st.add(j);
         }
@@ -933,6 +936,7 @@ public class WebGuiGame extends AbstractGuiGame {
 
     /** Concedes the running game, if any, so its thread ends before a new match starts. */
     public boolean isMuted() { return muted; }
+    public boolean isConceding() { return conceding; }
 
     public void concedeIfRunning() {
         try {

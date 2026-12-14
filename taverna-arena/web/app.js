@@ -402,18 +402,18 @@ const normName = n => String(n).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[
 const csvSplit = l => { const r = []; let cur = '', q = false; for (const ch of String(l)) { if (ch === '"') q = !q; else if (ch === ',' && !q) { r.push(cur.trim()); cur = ''; } else cur += ch; } r.push(cur.trim()); return r; };
 // CSV exports (Deckbox, Moxfield…): "Count,Name,Edition…" header → plain lines
 function csvToList(text) {
-  const ls = String(text).split(/\r?\n/); const hi = ls.findIndex(l => l.trim());
+  const ls = String(text).split(/\r?\n/).filter((l, i, a) => !/^\s*"?sep=.?"?\s*$/i.test(l)); const hi = ls.findIndex(l => l.trim());
   if (hi < 0 || !/,/.test(ls[hi])) return text;
   const hdr = csvSplit(ls[hi]).map(x => x.toLowerCase());
   const qi = hdr.findIndex(h => /^(count|qty|quantity|quantit[àa])$/.test(h)), ni = hdr.findIndex(h => /^(name|card name|card|nome)$/.test(h));
   if (qi < 0 || ni < 0) return text;
-  const ei = hdr.findIndex(h => /^(edition|edition code|set|set code|set_code)$/.test(h)), bi = hdr.findIndex(h => /^(board|section|category)$/.test(h));
+  const ei = hdr.findIndex(h => /^(edition|edition code|set|set code|set_code)$/.test(h)), bi = hdr.findIndex(h => /^(board|section|categor(?:y|ies))$/.test(h));
   return ls.slice(hi + 1).filter(l => l.trim()).map(l => { const c = csvSplit(l); const q = +c[qi] || 1, n = c[ni] || ''; if (!n) return ''; const e = ei >= 0 && /^[A-Za-z0-9]{2,6}$/.test(c[ei] || '') ? ` (${c[ei].toUpperCase()})` : ''; const b = bi >= 0 ? (c[bi] || '').toLowerCase() : ''; if (/maybe|consider|side/.test(b)) return ''; return (/command/.test(b) ? 'Commander: ' : '') + q + ' ' + n + e; }).filter(Boolean).join('\n');
 }
 function xmlToList(text) {
   const t = String(text);
   if (!/<\?xml|<Deck\b|<Cards\s|<cockatrice_deck|<zone\s/i.test(t)) return text;
-  const at = (s, k) => { const m = s.match(new RegExp('\\b' + k + '\\s*=\\s*"([^"]*)"', 'i')); return m ? m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'") : ''; };
+  const at = (s, k) => { const m = s.match(new RegExp('\\b' + k + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')', 'i')); return m ? (m[1] !== undefined ? m[1] : m[2]).replace(/&#x([0-9a-f]+);/gi, (q, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (q, d) => String.fromCodePoint(+d)).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'") : ''; };
   const out = [];
   if (/<Cards\s/i.test(t)) { const main = [], side = []; for (const m of t.matchAll(/<Cards\s[^>]*>/gi)) { const n = at(m[0], 'Name'), q = +at(m[0], 'Quantity') || 1; if (n) (/^true$/i.test(at(m[0], 'Sideboard')) ? side : main).push(q + ' ' + n); } return main.join('\n') + (side.length ? '\n' + side.map(x => 'SB: ' + x).join('\n') : ''); }
   let zone = 'main';
@@ -449,7 +449,7 @@ function parseList(text) {
     const side = sb || /SIDEBOARD/.test(sec), comp = /COMPANION|COMPAGNO/.test(sec);
     let rest = m[2]; const cmdrTag = /\*CMDR\*|#\s*!Commander|\s\((commander|comandante)\)/i.test(rest); rest = rest.replace(/\s+\((commander|comandante)\)(?=\s|$)/i, '').trim();
     rest = rest.replace(/\s*\^[^^]*\^/g, '').replace(/\s+\*[A-Z-]+\*/gi, '').replace(/\s+#.*$/, '').trim();
-    rest = rest.replace(/\s+<[^>]+>/g, '').replace(/\s+\((?:F|Foil|E|Etched)\)\s*$/i, '').trim();
+    rest = rest.replace(/\s+<[^>]+>/g, '').replace(/\s+\((?:F|Foil|E|Etched)\)(?=\s*(?:\[[A-Z0-9]{2,6}\])?\s*$)/i, '').trim();
     let cats = '', brSet = ''; const cm = rest.match(/\s+\[([^\]]*)\]\s*$/);
     if (cm) { cats = cm[1]; rest = rest.slice(0, cm.index).replace(/\s+\*[A-Z-]+\*/gi, '').trim(); if (/^[A-Z0-9]{2,6}$/.test(cats)) { brSet = cats; cats = ''; } }
     if (/maybeboard|sideboard|considering|\{noDeck\}|^tokens?\b/i.test(cats)) continue;
@@ -572,7 +572,7 @@ function cardEl(c, w, opt = {}) {
   if (c.facedown) bd.push('<span class="bd fd">coperta</span>');
   if (c.token && opt.field && !/Gettone|pedina/i.test(c.tname || '')) bd.push('<span class="bd tk">pedina</span>');
   if (opt.field && attachMap[c.id]) bd.push(`<span class="bd at">📎 ${esc(attachMap[c.id].join(', '))}</span>`);
-  if (c.counters) for (const [k, v] of Object.entries(c.counters)) { if (c.pw && /^loyal/i.test(k)) continue; bd.push(`<span class="bd">${k === 'P1P1' || k === '+1/+1' ? '+' + v : k === 'M1M1' || k === '-1/-1' ? '−' + v : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase().slice(0, 5))}</span>`); }
+  if (c.counters) for (const [k, v] of Object.entries(c.counters).sort((a, b) => (/^(P1P1|M1M1|\+1\/\+1|-1\/-1)$/i.test(b[0]) ? 1 : 0) - (/^(P1P1|M1M1|\+1\/\+1|-1\/-1)$/i.test(a[0]) ? 1 : 0))) { if (c.pw && /^loyal/i.test(k)) continue; bd.push(`<span class="bd">${k === 'P1P1' || k === '+1/+1' ? '+' + v : k === 'M1M1' || k === '-1/-1' ? '−' + v : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase().slice(0, 5))}</span>`); }
   if (c.attTo) { const an = /Nothing|^</.test(c.attToName || '') ? '' : c.attToName || ''; bd.push(`<span class="bd att">⚔${an ? ' ' + esc(an) : ''}</span>`); }
   if (c.phased) bd.push('<span class="bd fd">fuori fase</span>');
   if (c.ringBearer) bd.push('<span class="bd" title="Portatore dell\'Anello">💍</span>');
@@ -620,18 +620,26 @@ function dropDupEn(t, card) {
   return keep.length && keep.length < parts.length ? keep.join(' ') : t;
 }
 const swName = (t, en, it) => String(t).replace(new RegExp('(?<![\\wÀ-ÿ])' + en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\wÀ-ÿ])', 'g'), () => it);
+function stackTN(s) {
+  const self = s.src ? [s.src.tname, s.src.name].filter(Boolean) : [];
+  return [...(s.tc || []).map(id => nameById[id]).filter(n => n && !self.includes(n)).map(n => cleanText(/(?:Gettone|Token)$/.test(n) ? tokName(n) : n)), ...(s.tp || []).map(id => id === myId ? 'Tu' : 'IA'), ...(s.ts || []).map(id => { const o = (G && G.stack || []).find(x => x.id === id); return o && o.src ? tokName(o.src.tname || o.src.name) : null; }).filter(Boolean)];
+}
 function stackTxt(s) {
   let t = cleanText(s.text || '');
   if (!s.src) return t;
   t = dropDupEn(t, s.src);
-  const tn = [...(s.tc || []).map(id => nameById[id]).filter(Boolean).map(n => cleanText(/(?:Gettone|Token)$/.test(n) ? tokName(n) : n)), ...(s.tp || []).map(id => id === myId ? 'Tu' : 'IA')];
-  const addT = x => { const miss = tn.filter(n => !(n === 'Tu' || n === 'IA' ? new RegExp('→[^→]*\\b' + n + '\\b').test(x) : x.includes(n))); return miss.length ? x.replace(/\s*→\s*$/, '') + ' → ' + miss.join(', ') : x; };
+  const tn = stackTN(s);
+  if (s.src.name && s.src.tname && s.src.name !== s.src.tname) t = swName(t, s.src.name, s.src.tname);
+  t = t.replace(/(^|- |\. )Clash with an opponent\.\s*$/, '$1Scontrati con un avversario.');
+  if (/Scontrati con un avversario\.\s*$/.test(t) && !/Se vinci/.test(t) && s.src.orac) { const m = String(s.src.orac).match(/[Ss]contrati con un avversario\.([^\n(]*?Se vinci[^\n(]*?\.)/); if (m) t = t.replace(/Scontrati con un avversario\.\s*$/, 'Scontrati con un avversario.' + m[1]); }
+  for (const n of [s.src.tname, s.src.name].filter(Boolean)) t = t.split(' → ' + n).join('');
+  const addT = x0 => { const x = dedupSent(x0); const miss = tn.filter(n => !(n === 'IA' ? /\bIA\b/.test(x) : n === 'Tu' ? /\b(?:Tu|te|ti|tuo)\b/i.test(x) : x.includes(n))); return miss.length ? x.replace(/\s*→\s*$/, '') + ' → ' + miss.join(', ') : x; };
   if (enIsh(t)) { const raw = String(s.text || '').replace(/^[^-]{1,60} - /, ''); const pi = paraIt(raw, s.src); if (pi) return addT(cleanText(pi)); }
   const names = [s.src.tname, s.src.name, s.src.tname && tokName(s.src.tname)].filter(Boolean);
   for (const n of names) { if (t === n) return tn.length ? '→ ' + tn.join(', ') : ''; if (t.startsWith(n + ' - ')) t = t.slice(n.length + 3); else if (t.startsWith(n + ' ')) t = t.slice(n.length + 1); }
   return addT(t);
 }
-const TOK_FIX = {Pescare: 'Pesce'};
+const TOK_FIX = {Pescare: 'Pesce', Traccia: 'Indizio', Elementare: 'Elementale'};
 const tokName = n => String(n).replace(/^(\w+) (\w+) (?:Gettone|Token)$/, (m, a, b) => 'Pedina ' + (CTYPE[b] || b) + ' ' + (CTYPE[a] || a)).replace(/^(.+?) (?:Gettone|Token)$/, (m, x) => 'Pedina ' + (TOK_FIX[x] || CTYPE[x] || x));
 function bindCard(el, c, group, zone) {
   let timer = null, long = false;
@@ -765,10 +773,12 @@ function renderGame() {
     const src = s.src ? cardImg(s.src) : '';
     const who = s.by === me.id ? 'tu' : 'IA';
     const sfull = stackTxt(s).replace(s.src ? new RegExp('^(' + [s.src.tname, s.src.name].filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s*-\\s*') : /^$/, '');
-    const ai = sfull.lastIndexOf('→'), stg = ai >= 0 && !/[.:]/.test(sfull.slice(ai + 1).replace(/\.\s*$/, '')) ? sfull.slice(ai + 1).replace(/\.\s*$/, '').trim() : '';
-    const sbody = stg ? sfull.slice(0, ai).trim() : sfull;
+    const ai = sfull.lastIndexOf('→'), single = ai >= 0 && sfull.indexOf('→') === ai && !/[.:]/.test(sfull.slice(ai + 1).replace(/\.\s*$/, ''));
+    const tnAll = s.src ? stackTN(s) : [];
+    const stg = single ? sfull.slice(ai + 1).replace(/\.\s*$/, '').trim() : ai >= 0 && tnAll.length ? tnAll.join(', ') : '';
+    const sbody = single ? sfull.slice(0, ai).trim() : sfull;
     b.innerHTML = `<div class="sth art-c" style="${src ? `background-image:url('${esc(src)}')` : ''}"></div><span class="stt"><b>${esc(s.src ? tokName(s.src.tname || s.src.name) : '')}</b> ${stg ? `<span class="stg">→ ${esc(stg)}</span> ` : ''}${esc(sbody)}</span><span class="pill">${who}</span>`;
-    b.onclick = () => s.sel ? act({a: 'stack', id: s.id}) : s.src ? openZoom(Object.assign({}, s.src, {stackText: stackTxt(s) || cleanText(s.text || ''), stackClean: true})) : toast(cleanText(s.text || ''), 6000);
+    b.onclick = () => s.sel ? act({a: 'stack', id: s.id}) : s.src ? openZoom(Object.assign({}, s.src, {stackText: (x => /^[a-zà-ù]/.test(x) ? tokName(s.src.tname || s.src.name) + ' ' + x : x)(stackTxt(s) || cleanText(s.text || '')), stackClean: true})) : toast(cleanText(s.text || ''), 6000);
     $('#stack').appendChild(b);
   });
   { const ss = $('#stack .sitem.sel'); if (ss && ss.scrollIntoView) ss.scrollIntoView({block: 'nearest'}); }
@@ -899,8 +909,9 @@ function tgHead(h) {
 }
 const tgArt = (g, s) => g === 'f' ? (/^[aeiouàèéìòù]/i.test(s) ? "un'" : 'una ') : (/^(s[^aeiou]|z|gn|ps|x|y)/i.test(s) ? 'uno ' : 'un ');
 function retIt(x) {
-  const w = String(x).trim(); let r = null;
+  const w = String(x).trim().replace(/ che non controlli\b/g, " you don't control").replace(/ che controlli\b/g, ' you control'); let r = null;
   if (/^(?:an?|one) (land|creature|artifact|enchantment|permanent) you control$/.test(w)) r = ({land: 'una terra', creature: 'una creatura', artifact: 'un artefatto', enchantment: 'un incantesimo', permanent: 'un permanente'})[w.split(' ')[1]] + ' che controlli';
+  else if (/^target (Island|Plains|Swamp|Mountain|Forest)$/.test(w)) r = ({Island: "un'Isola", Plains: 'una Pianura', Swamp: 'una Palude', Mountain: 'una Montagna', Forest: 'una Foresta'})[w.split(' ')[1]] + ' bersaglio';
   else if (/^target\b/.test(w)) r = tgtIt(w, true);
   else if (!/\b(?:target|you|control|creatures?|lands?|spells?|permanents?|or|and|an?|the|of)\b/.test(w)) r = w;
   return r && !/\b(?:target|you|control|creatures?|spells?|permanents?|or|the)\b/.test(r) ? r : null;
@@ -1245,6 +1256,13 @@ TXT.unshift(...E06_PRE); TXT.push(...E06_POST);
 /* round 5 extra rules */
 const T0 = {creature: ['creatura', 'f'], artifact: ['artefatto', 'm'], land: ['terra', 'f'], enchantment: ['incantesimo', 'm'], permanent: ['permanente', 'm'], token: ['pedina', 'f'], 'artifact, enchantment or token': ['artefatto, un incantesimo o una pedina', 'm'], 'artifact or creature': ['artefatto o una creatura', 'm'], creatura: ['creatura', 'f'], terra: ['terra', 'f'], artefatto: ['artefatto', 'm'], Gate: ['Cancello', 'm'], gate: ['Cancello', 'm']};
 const R5_PRE = [
+  [/Scegli il bersaglio: fino a (un|\d+) (bersagli?): /g, 'Scegli fino a $1 $2: '],
+  [/\s*\[Aggiunto una volta:[^\]]*\]/g, ''], [/\s*\(Exiled=\d+\)/g, ''], [/^Scegli how many (\w+) cards to exile per .+$/gm, (m, c) => 'Quante carte ' + ({black: 'nere', white: 'bianche', blue: 'blu', red: 'rosse', green: 'verdi'}[c] || c) + ' vuoi esiliare?'],
+  [/\bExile an? (creature|artifact|land|instant|sorcery|enchantment)? ?card from your graveyard\b/g, (m, t) => 'Esilia una carta ' + (t ? ({creature: 'creatura ', artifact: 'artefatto ', land: 'terra ', instant: 'istantaneo ', sorcery: 'stregoneria ', enchantment: 'incantesimo '})[t] : '') + 'dal tuo cimitero'],
+  [/^Regenerate (.+?)\.(?=\s|$)/gm, 'Rigenera $1.'], [/ (?:Regenerate) ([^.\n]+)\./g, ' Rigenera $1.'],
+  [/\ban artifact, a creature, or a land\b/g, "un artefatto, una creatura o una terra"], [/\bper via di ([^:\n]+): Defender\b/g, 'perché $1 ha difensore'],
+  [/\bEach player discards (two|three|\w+) cards\./g, (m, n) => 'Ogni giocatore scarta ' + ({two: 'due', three: 'tre'}[n] || n) + ' carte.'], [/\(Splicing (.+?) onto it\)/g, '(con $1 unita)'],
+  [/\bsacrifice (two|three) creatures\b/g, (m, n) => 'sacrifica ' + ({two: 'due', three: 'tre'})[n] + ' creature'], [/^\[Esplora\] /gm, ''], [/\bmultikicker\b/g, 'multipotenziamento'],
   [/\(puoi fai /g, '(puoi far '], [/\bfino a un other target creature\b/g, "fino a un'altra creatura bersaglio"], [/\bun other target creature\b/g, "un'altra creatura bersaglio"],
   [/^Cerchi (cimitero|esilio|grimorio|mano) and (cimitero|esilio|grimorio|mano) tuo\?$/gm, (m, a, b) => { const Z = {cimitero: 'nel tuo cimitero', esilio: "nell'esilio", grimorio: 'nel tuo grimorio', mano: 'nella tua mano'}; return 'Vuoi cercare ' + Z[a] + ' e ' + Z[b].replace(/tuo |tua /, '') + '?'; }],
   [/\s*\[Fonte del danno:(?:[^\[\]]|\[[^\]]*\])*\]/g, ''], [/^Revealed cards in /gm, 'Carte rivelate in '],
@@ -1261,15 +1279,15 @@ const R5_PRE = [
   [/\bReveal the top ten cards of your library\. Put a creature card from among them onto the battlefield with three \+1\/\+1 counters on it\. It gains hexproof until your next turn\. Then shuffle\./g, 'Rivela le prime dieci carte del tuo grimorio. Metti sul campo di battaglia una carta creatura tra esse con tre segnalini +1/+1. Ha anti-malocchio fino al tuo prossimo turno. Poi rimescola.'],
   [/\bYour Ring-bearer is legendary\./gi, "Il tuo Portatore dell'Anello è leggendario."], [/\bYour Ring-bearer can't be blocked by creatures with greater power\./gi, "Il tuo Portatore dell'Anello non può essere bloccato da creature con forza superiore."],
   [/\bWhenever your Ring-bearer attacks, draw a card, (?:then|poi) (?:discard|scarti) a card\./gi, "Ogniqualvolta il tuo Portatore dell'Anello attacca, pesca una carta, poi scarta una carta."],
-  [/\bWhenever your Ring-bearer becomes blocked by a creature, that creature's controller sacrifices it at end of combat\./gi, "Ogniqualvolta il tuo Portatore dell'Anello viene bloccato da una creatura, il controllore di quella creatura la sacrifica alla fine del combattimento."],
+  [/\bWhenever your Ring-bearer becomes blocked (?:by )?a creature, that creature's controller sacrifices it at (?:the )?end of combat\./gi, "Ogniqualvolta il tuo Portatore dell'Anello viene bloccato da una creatura, il controllore di quella creatura la sacrifica alla fine del combattimento."],
   [/\bWhenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life\./gi, "Ogniqualvolta il tuo Portatore dell'Anello infligge danno da combattimento a un giocatore, ogni avversario perde 3 punti vita."],
   [/\bL'anello\b/g, "L'Anello"],
   [/\bWhenever one or more creatures a player controls deal combat damage to you, that player takes the initiative\./g, "Ogniqualvolta una o più creature controllate da un giocatore ti infliggono danno da combattimento, quel giocatore prende l'iniziativa."],
   [/\bmacinare (one|two|three|four|five|six|seven|eight|nine|ten) cards?\b/g, (m, n) => 'macinare ' + (n === 'one' ? 'una carta' : ({two: 'due', three: 'tre', four: 'quattro', five: 'cinque', six: 'sei', seven: 'sette', eight: 'otto', nine: 'nove', ten: 'dieci'})[n] + ' carte')],
-  [/(^| - |\n)Select up to (one|two|three|\d+) /g, (m, a, n) => a + 'Scegli fino a ' + (({one: 'un', two: 'due', three: 'tre'})[n] || n) + ' '], [/(^| - |\n|\. )Select (?=un|una|uno|il|la|le|i |gli)/g, '$1Scegli '],
+  [/(^| - |\n)Select up to (one|two|three|\d+) (?!(?:other )?target\b)/g, (m, a, n) => a + 'Scegli fino a ' + (({one: 'un', two: 'due', three: 'tre'})[n] || n) + ' '], [/(^| - |\n|\. )Select (?=un|una|uno|il|la|le|i |gli)/g, '$1Scegli '],
   [/\?\s*(?:Attaccante|Attacker|Bloccante|Blocker|Fase|Phase):\s[^\n]*$/g, '?'],
   [/\bTu ha votato\b/g, 'Hai votato'], [/(^|\s)IA ha votato\b/g, "$1L'IA ha votato"], [/\bsegnalin([oi]) dream\b/g, 'segnalin$1 sogno'],
-  [/\bTu discards their hand\./g, 'Scarti la tua mano.'], [/(^|\n)Clash with an opponent\.$/g, '$1Scontrati con un avversario.'],
+  [/\bTu discards their hand\./g, 'Scarti la tua mano.'], [/(^|\n|\.\s+[^.\n]{1,60} - )Clash with an opponent\.(?=\s*$)/g, '$1Scontrati con un avversario.'],
   [/\bDiscard CARDNAME\b/g, 'scarta questa carta'], [/(^|· |\n)Cycling (\{)/g, '$1Ciclo $2'], [/(^|\n|\d)Sacrifice an artifact$/gm, '$1Sacrifica un artefatto'], [/(^|\n|\d)Sacrifice a creature$/gm, '$1Sacrifica una creatura'],
   [/\bSeleziona (\d+) nontoken creature\/i per sacrifica\.?/g, (m, n) => n === '1' ? 'Scegli una creatura non pedina da sacrificare.' : `Scegli ${n} creature non pedina da sacrificare.`],
   // round 14 (v2.2)
@@ -1504,11 +1522,13 @@ TXT.unshift(...R5_PRE); TXT.push(...R5_POST);
 
 function dedupSent(t) {
   // drop a block of two or more sentences repeated right after itself (Forge often doubles the description)
-  const ps = String(t).split(/((?<=[.!?)])\s+(?=[A-ZÀ-Ý"(•]))/); if (ps.length < 7) return t;
+  const ps = String(t).split(/((?<=[.!?)])\s+(?=[A-ZÀ-Ý"(•]))/); if (ps.length < 3) return t;
   const tx = [], sp = []; for (let i = 0; i < ps.length; i += 2) { tx.push(ps[i]); sp.push(i ? ps[i - 1] : ''); }
-  const key = x => x.replace(/\s+/g, ' ').trim().toLowerCase();
+  const NW = {un: 1, una: 1, uno: 1, due: 2, tre: 3, quattro: 4, cinque: 5, one: 1, two: 2, three: 3};
+  const key = x => x.replace(/^[^.]{1,60}? - /, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\b(un|una|uno|due|tre|quattro|cinque)\b/g, w => NW[w]);
   let changed = false;
   for (let L = tx.length >> 1; L >= 2; L--) for (let i = 0; i + 2 * L <= tx.length; i++) { let eq = true; for (let k = 0; k < L && eq; k++) eq = key(tx[i + k]) === key(tx[i + L + k]); if (eq && new Set(tx.slice(i, i + L).map(key)).size > 1) { tx.splice(i + L, L); sp.splice(i + L, L); changed = true; i--; } }
+  for (let i = 1; i < tx.length; i++) if (tx[i] !== tx[i - 1] && key(tx[i]) === key(tx[i - 1]) && key(tx[i]).length > 12) { tx.splice(i, 1); sp.splice(i, 1); changed = true; i--; }
   return changed ? tx.map((x, i) => sp[i] + x).join('') : t;
 }
 function cleanText(t) {
