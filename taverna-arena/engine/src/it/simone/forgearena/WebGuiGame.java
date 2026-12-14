@@ -932,6 +932,8 @@ public class WebGuiGame extends AbstractGuiGame {
     }
 
     /** Concedes the running game, if any, so its thread ends before a new match starts. */
+    public boolean isMuted() { return muted; }
+
     public void concedeIfRunning() {
         try {
             GameView g = getGameView();
