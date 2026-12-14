@@ -312,6 +312,10 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
+        sa = feedOswald(ai, all, opp);
+        if (sa != null) {
+            return sa;
+        }
         return castScepter(ai, all);
     }
 
@@ -551,6 +555,9 @@ public final class OswaldPilot {
         if ("Lavaspur Boots".equals(n) && mine(ai, OSWALD) != null || "Defense Grid".equals(n) && opp.counterDeck()) {
             return Integer.MAX_VALUE;
         }
+        if (("Dusk Rose Reliquary".equals(n) || "Skyclave Apparition".equals(n)) && holdsExiled(ai, c)) {
+            return Integer.MAX_VALUE; // what it holds in exile would come back
+        }
         if ("Tormod's Crypt".equals(n)) {
             return 3;
         }
@@ -558,6 +565,18 @@ public final class OswaldPilot {
             return 4;
         }
         return want(ai, c, opp) / 2 + 5;
+    }
+
+    static boolean holdsExiled(final Player ai, final Card c) {
+        if (!c.getExiledCards().isEmpty()) {
+            return true;
+        }
+        for (final Card e : ai.getGame().getCardsIn(ZoneType.Exile)) {
+            if (c.equals(e.getExiledWith())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The planned target of the current activation of Oswald, read back when the search resolves. */
@@ -627,6 +646,43 @@ public final class OswaldPilot {
         GOAL.put(oswald, bestGoal.getName());
         log(ai, "Oswald: sacrifices " + bestFodder.getName() + " for " + bestGoal.getName() + " (score " + bestScore + ")");
         return act;
+    }
+
+    /**
+     * Oswald ready and nothing worth sacrificing: a cheap artifact from the hand first, when the library holds something
+     * worth fetching one step above it and the mana leaves {W} for the activation.
+     */
+    static SpellAbility feedOswald(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        final Card oswald = mine(ai, OSWALD);
+        if (oswald == null || oswald.isTapped() || oswald.isSick()) {
+            return null;
+        }
+        final CardCollectionView library = ai.getCardsIn(ZoneType.Library);
+        final int mana = forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false);
+        SpellAbility best = null;
+        int bestScore = 14;
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isArtifact() || h.isLand() || !h.isInZone(ZoneType.Hand) || h.getCMC() > 2
+                    || h.getCMC() + 1 > mana) {
+                continue;
+            }
+            int goal = 0;
+            for (final Card g : library) {
+                if (g.isArtifact() && g.getCMC() == h.getCMC() + 1) {
+                    goal = Math.max(goal, want(ai, g, opp));
+                }
+            }
+            final int score = goal - keep(ai, h, opp) + want(ai, h, opp) / 4;
+            if (score > bestScore && playable(ai, sa)) {
+                bestScore = score;
+                best = sa;
+            }
+        }
+        if (best != null) {
+            log(ai, "feeds Oswald with " + best.getHostCard().getName());
+        }
+        return best;
     }
 
     /** Getting closer to the missing half of the kill: the artifact one below it in mana value. */
