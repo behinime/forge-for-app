@@ -563,7 +563,7 @@ function cardEl(c, w, opt = {}) {
   if (c.counters) for (const [k, v] of Object.entries(c.counters)) { if (c.pw && /^loyal/i.test(k)) continue; bd.push(`<span class="bd">${k === 'P1P1' || k === '+1/+1' ? '+' + v : k === 'M1M1' || k === '-1/-1' ? '−' + v : v + ' ' + esc(CNT[k.toUpperCase()] || k.toLowerCase().slice(0, 5))}</span>`); }
   if (c.attTo) { const an = /Nothing|^</.test(c.attToName || '') ? '' : c.attToName || ''; bd.push(`<span class="bd att">⚔${an ? ' ' + esc(an) : ''}</span>`); }
   if (c.phased) bd.push('<span class="bd fd">fuori fase</span>');
-  if (c.ringBearer) bd.push('<span class="bd">💍 Portatore</span>');
+  if (c.ringBearer) bd.push('<span class="bd" title="Portatore dell\'Anello">💍</span>');
   if (c.blocks && c.blocks.length) bd.push(`<span class="bd blk">🛡 ${esc(c.blocks.map(id => nameById[id] || '').join(', '))}</span>`);
   if (c.dmg) bd.push(`<span class="bd dmg">−${c.dmg}</span>`);
   if (bd.length) el.insertAdjacentHTML('beforeend', `<div class="badges">${bd.join('')}</div>`);
@@ -603,7 +603,7 @@ function dropDupEn(t, card) {
   if (parts.length < 2) return t;
   const ns = x => String(x).replace(/\s+/g, ' ').trim().replace(/\.$/, '').toLowerCase();
   const itIn = ns(t).includes(ns(card.orac)), enAll = ns(card.oracEn || '');
-  const keep = parts.filter(p => { if (!enIsh(p)) return true; if (itIn && ns(p).length > 15 && enAll.includes(ns(p))) return false; const pi = paraIt(p, card); if (!pi) return true; const pc = pi.replace(/[.\s]+$/, ''); return !(String(t).includes(pc.slice(-40)) && String(t).includes(pc.slice(0, 40))); });
+  const keep = parts.filter(p => { if (!enIsh(p)) return true; if (itIn && ns(p).length > 15 && enAll.includes(ns(p))) return false; const pi = paraIt(p, card); if (!pi) return true; const pc = pi.replace(/[.\s]+$/, ''); const body = pc.replace(/^[^:]{1,60}:\s*/, ''); return !(String(t).includes(pc.slice(-40)) && (String(t).includes(pc.slice(0, 40)) || String(t).includes(body.slice(0, 40)))); });
   return keep.length && keep.length < parts.length ? keep.join(' ') : t;
 }
 const swName = (t, en, it) => String(t).replace(new RegExp('(?<![\\wÀ-ÿ])' + en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\wÀ-ÿ])', 'g'), () => it);
@@ -611,7 +611,7 @@ function stackTxt(s) {
   let t = cleanText(s.text || '');
   if (!s.src) return t;
   t = dropDupEn(t, s.src);
-  if (enIsh(t)) { const raw = String(s.text || '').replace(/^[^-]{1,60} - /, ''); const pi = paraIt(raw, s.src); if (pi) return pi; }
+  if (enIsh(t)) { const raw = String(s.text || '').replace(/^[^-]{1,60} - /, ''); const pi = paraIt(raw, s.src); if (pi) { const tn = [...(s.tc || []).map(id => nameById[id]).filter(Boolean), ...(s.tp || []).map(id => id === myId ? 'Tu' : 'IA')]; return cleanText(pi) + (tn.length ? ' → ' + tn.join(', ') : ''); } }
   const names = [s.src.tname, s.src.name, s.src.tname && tokName(s.src.tname)].filter(Boolean);
   for (const n of names) { if (t === n) return ''; if (t.startsWith(n + ' - ')) t = t.slice(n.length + 3); else if (t.startsWith(n + ' ')) t = t.slice(n.length + 1); }
   return t;
@@ -650,13 +650,12 @@ function openZoom(c) {
   const z = $('#zoom'); z.innerHTML = '';
   const big = cardEl(Object.assign({}, c, {sel: false, act: false, att: false, blk: false, hi: false}), Math.min(innerWidth * .78, 340), {noBind: true});
   big.classList.add('big'); z.appendChild(big);
-  if (!c.hidden) z.insertAdjacentHTML('beforeend', `<div class="txt">${c.stackText ? '<b style="color:var(--acc)">Sulla pila:</b> ' + esc(cleanText(c.stackText)) + '<br><br>' : ''}<b>${esc(c.tname || c.name)}</b>${c.tname && c.name && c.tname !== c.name && !c.fdHidden ? ` <small style="color:var(--muted)">(${esc(c.name)})</small>` : ''}<br><small style="color:var(--muted)">${esc(c.ttype || c.type || '')} ${esc(c.cost || '')}</small><br>${esc(zoomTxt(c))}${zoomExtra(c)}</div>`);
+  if (!c.hidden) z.insertAdjacentHTML('beforeend', `<div class="txt">${c.stackText ? '<b style="color:var(--acc)">Sulla pila:</b> ' + esc(cleanText(c.stackText)) + '<br><br>' : ''}${c.room ? '<b style="color:var(--acc)">Stanza attuale: ' + esc(cleanText(c.room)) + '</b><br><br>' : ''}${c.ringBearer ? '<b style="color:var(--acc)">💍 Portatore dell\'Anello</b><br><br>' : ''}<b>${esc(c.tname || c.name)}</b>${c.tname && c.name && c.tname !== c.name && !c.fdHidden ? ` <small style="color:var(--muted)">(${esc(c.name)})</small>` : ''}<br><small style="color:var(--muted)">${esc(c.ttype || c.type || '')} ${esc(c.cost || '')}</small><br>${esc(zoomTxt(c))}${zoomExtra(c)}</div>`);
   z.classList.add('on');
 }
 function zoomExtra(c) {
   const x = [];
   if (c.facedown) x.push(c.fdHidden ? "<i>Carta a faccia in giù dell'IA: non puoi vedere cos'è.</i>" : '<i>Carta a faccia in giù: solo tu la vedi.</i>');
-  if (c.room) x.push('Stanza attuale: <b>' + esc(cleanText(c.room)) + '</b>');
   if (c.named) x.push('Carta nominata: <b>' + esc(c.named) + '</b>');
   if (c.chosenType) x.push('Tipo scelto: <b>' + esc(c.chosenType) + '</b>');
   if (c.chosenColors) x.push('Colore scelto: <b>' + esc(itColors(c.chosenColors)) + '</b>');
@@ -804,9 +803,9 @@ function renderGame() {
   if ((b.optPay || unlessCost) && l2 && !pendingAsk) { l2 = 'Non pagare'; $('#pmsg').textContent = $('#pmsg').textContent + (b.optPay && !e1 ? ' Non hai abbastanza mana: tocca "Non pagare".' : unlessCost ? ' Il pagamento è facoltativo: paga oppure tocca "Non pagare".' : ` Il pagamento è facoltativo: paga con le terre${l1 ? ' o con "' + cleanText(l1) + '"' : ''}, oppure tocca "Non pagare".`); }
   else if (!pendingAsk && (G.stack || []).some(x => x.sel) && !G.players.some(pl => pl.sel || ['hand', 'battlefield', 'graveyard', 'exile', 'command'].some(z => (pl[z] || []).some(c => c.sel)))) $('#pmsg').textContent = $('#pmsg').textContent.replace(/([^.!?])$/, '$1.') + ' Tocca nella pila (sopra) la magia o abilità bersaglio.';
   if (b.noAuto && !pendingAsk) $('#pmsg').textContent += ' Tocca le terre una alla volta per pagare.';
-  else if (!pendingAsk && /^Auto$/i.test(String(l1 || '').trim()) && !e1 && /Paga|Pay/.test(G.prompt || '')) $('#pmsg').textContent += ' Il mana disponibile non basta per pagare in automatico: tocca le terre a mano oppure Annulla.';
+  else if (!pendingAsk && /^Auto$/i.test(String(l1 || '').trim()) && !e1 && /Paga|Pay/.test(G.prompt || '')) { const ph = /\/P\}/.test(G.prompt || ''); const note = ph ? 'Per il mana phyrexiano tocca il tuo totale di punti vita (o le terre adatte).' : 'Il mana disponibile non basta per pagare tutto il costo: Annulla, oppure tocca le terre a mano se ne hai di adatte.'; const ls = $('#pmsg').textContent.split('\n'); ls.splice(1, 0, note); $('#pmsg').textContent = ls.join('\n'); }
   if (pendingAsk) $('#pmsg').textContent = 'Rispondi alla domanda qui sotto.';
-  setBtn($('#b1'), l1, e1, () => { const before = G && G.prompt, isAuto = /^Auto$/i.test(String(l1 || '').trim()); act({a: 'ok'}); if (isAuto) setTimeout(() => { if (G && G.prompt === before && /Paga|Pay/.test(before || '')) toast('Il mana disponibile non basta per pagare in automatico: tocca le terre a mano oppure Annulla.', 3800); }, 1500); });
+  setBtn($('#b1'), l1, e1, () => { const before = G && G.prompt, isAuto = /^Auto$/i.test(String(l1 || '').trim()); act({a: 'ok'}); if (isAuto) setTimeout(() => { if (G && G.prompt === before && /Paga|Pay/.test(before || '') && !pendingAsk && !$('#sheet').classList.contains('on')) toast('Il mana disponibile non basta per pagare in automatico: tocca le terre a mano oppure Annulla.', 3800); }, 1500); });
   setBtn($('#b2'), l2, b.e2, () => act({a: b.undo ? 'endturn' : 'cancel'}));
   const b3 = $('#b3'); b3.classList.toggle('hide', !b.undo); b3.onclick = () => act({a: 'undo'});
 }
@@ -1219,6 +1218,22 @@ TXT.unshift(...E06_PRE); TXT.push(...E06_POST);
 /* round 5 extra rules */
 const T0 = {creature: ['creatura', 'f'], artifact: ['artefatto', 'm'], land: ['terra', 'f'], enchantment: ['incantesimo', 'm'], permanent: ['permanente', 'm'], token: ['pedina', 'f'], 'artifact, enchantment or token': ['artefatto, un incantesimo o una pedina', 'm'], 'artifact or creature': ['artefatto o una creatura', 'm'], creatura: ['creatura', 'f'], terra: ['terra', 'f'], artefatto: ['artefatto', 'm'], Gate: ['Cancello', 'm'], gate: ['Cancello', 'm']};
 const R5_PRE = [
+  // round 15 (v2.3)
+  [/\b(?:Undercity|Sottocittà)(?: \(\d+\))? - /g, 'Sottocittà - '],
+  [/\bReveal the top ten cards of your library\. Put a creature card from among them onto the battlefield with three \+1\/\+1 counters on it\. It gains hexproof until your next turn\. Then shuffle\./g, 'Rivela le prime dieci carte del tuo grimorio. Metti sul campo di battaglia una carta creatura tra esse con tre segnalini +1/+1. Ha anti-malocchio fino al tuo prossimo turno. Poi rimescola.'],
+  [/\bYour Ring-bearer is legendary\./gi, "Il tuo Portatore dell'Anello è leggendario."], [/\bYour Ring-bearer can't be blocked by creatures with greater power\./gi, "Il tuo Portatore dell'Anello non può essere bloccato da creature con forza superiore."],
+  [/\bWhenever your Ring-bearer attacks, draw a card, (?:then|poi) (?:discard|scarti) a card\./gi, "Ogniqualvolta il tuo Portatore dell'Anello attacca, pesca una carta, poi scarta una carta."],
+  [/\bWhenever your Ring-bearer becomes blocked by a creature, that creature's controller sacrifices it at end of combat\./gi, "Ogniqualvolta il tuo Portatore dell'Anello viene bloccato da una creatura, il controllore di quella creatura la sacrifica alla fine del combattimento."],
+  [/\bWhenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life\./gi, "Ogniqualvolta il tuo Portatore dell'Anello infligge danno da combattimento a un giocatore, ogni avversario perde 3 punti vita."],
+  [/\bL'anello\b/g, "L'Anello"],
+  [/\bWhenever one or more creatures a player controls deal combat damage to you, that player takes the initiative\./g, "Ogniqualvolta una o più creature controllate da un giocatore ti infliggono danno da combattimento, quel giocatore prende l'iniziativa."],
+  [/\bmacinare (one|two|three|four|five|six|seven|eight|nine|ten) cards?\b/g, (m, n) => 'macinare ' + (n === 'one' ? 'una carta' : ({two: 'due', three: 'tre', four: 'quattro', five: 'cinque', six: 'sei', seven: 'sette', eight: 'otto', nine: 'nove', ten: 'dieci'})[n] + ' carte')],
+  [/(^| - |\n)Select up to (one|two|three|\d+) /g, (m, a, n) => a + 'Scegli fino a ' + (({one: 'un', two: 'due', three: 'tre'})[n] || n) + ' '], [/(^| - |\n|\. )Select (?=un|una|uno|il|la|le|i |gli)/g, '$1Scegli '],
+  [/\?\s*(?:Attaccante|Attacker|Bloccante|Blocker|Fase|Phase):\s[^\n]*$/g, '?'],
+  [/\bTu ha votato\b/g, 'Hai votato'], [/(^|\s)IA ha votato\b/g, "$1L'IA ha votato"], [/\bsegnalin([oi]) dream\b/g, 'segnalin$1 sogno'],
+  [/\bTu discards their hand\./g, 'Scarti la tua mano.'], [/\bClash with an opponent\./g, 'Scontrati con un avversario.'],
+  [/\bDiscard CARDNAME\b/g, 'scarta questa carta'], [/(^|· |\n)Cycling (\{)/g, '$1Ciclo $2'], [/(^|\n|\d)Sacrifice an artifact$/gm, '$1Sacrifica un artefatto'], [/(^|\n|\d)Sacrifice a creature$/gm, '$1Sacrifica una creatura'],
+  [/\bSeleziona (\d+) nontoken creature\/i per sacrifica\.?/g, (m, n) => n === '1' ? 'Scegli una creatura non pedina da sacrificare.' : `Scegli ${n} creature non pedina da sacrificare.`],
   // round 14 (v2.2)
   [/\s*\[(?:Attaccante|Attacker|Numero di bloccanti|Numero di attaccanti|Bloccante|Blocker|Fase|Phase|Giocatore|Player|Room)[^\[\]]*(?:\[[^\]]*\][^\[\]]*)*\]/g, ''],
   [/\b(IA|Tu) mills (one|two|three|four|five|six|seven|eight|nine|ten|\d+) cards\./g, (m, w, n) => `${w === 'Tu' ? 'Macini' : "L'IA macina"} ${({one: 'una', two: 'due', three: 'tre', four: 'quattro', five: 'cinque', six: 'sei', seven: 'sette', eight: 'otto', nine: 'nove', ten: 'dieci'})[n] || n} carte.`],
@@ -1233,13 +1248,13 @@ const R5_PRE = [
   [/\bSeparate all cards (Tu|IA) controls into two piles\./g, (m, w) => w === 'Tu' ? 'Separa in due pile tutte le carte che controlli.' : "Separa in due pile tutte le carte controllate dall'IA."],
   [/\bSeparate all creature cards (Tu|IA) controls into two piles\./g, (m, w) => w === 'Tu' ? 'Separa in due pile tutte le creature che controlli.' : "Separa in due pile tutte le creature controllate dall'IA."],
   [/\bSTAPpa all valid cards\./g, 'STAPpa tutte le carte valide.'],
-  [/\b(Fa tornare|Fai tornare) target nonland permanent\b/g, '$1 un permanente non terra bersaglio'], [/\btarget nonland permanent\b/g, 'un permanente non terra bersaglio'],
+  [/\b(Fa tornare|Fai tornare) target nonland permanent\b/g, '$1 un permanente non terra bersaglio'], 
   [/\bExile an? (\w+);(\w+) card from your graveyard\b/g, (m, a, b) => `Esilia una carta ${({Instant: 'istantaneo', Sorcery: 'stregoneria', Creature: 'creatura', Artifact: 'artefatto', Enchantment: 'incantesimo', Land: 'terra'})[a] || a} o ${({Instant: 'istantaneo', Sorcery: 'stregoneria', Creature: 'creatura', Artifact: 'artefatto', Enchantment: 'incantesimo', Land: 'terra'})[b] || b} dal tuo cimitero`],
   [/\battaccare come branco\b/g, 'attaccare in banda'], [/\babilità "branco"/g, 'abilità "banda"'], [/\bbranco\b/g, 'banda'],
   [/\b(?:Undercity|Sottocittà) - /g, 'Sottocittà - '], [/(^|\(Porta a: |, | - )Archive(?= —|,|\)|$)/gm, '$1Archivi'],
   [/You can't enter this dungeon unless you "venture into Undercity\."/g, 'Non puoi entrare in questo dungeon a meno che non ti "avventuri nella Sottocittà".'],
   [/\bDeals X damage to each creature without flying and each player\./g, 'Infligge X danni a ogni creatura senza volare e a ogni giocatore.'], [/\bDeals (\d+) damage to each creature without flying and each player\./g, 'Infligge $1 danni a ogni creatura senza volare e a ogni giocatore.'], [/\bDeals (X|\d+) damage to each creature with flying and each player\./g, 'Infligge $1 danni a ogni creatura con volare e a ogni giocatore.'],
-  [/\bcreature without flying\b/g, 'creatura senza volare'],
+  
   [/\bTu takes an extra turn after this one\./g, 'Effettui un turno extra dopo questo.'], [/\bIA takes an extra turn after this one\./g, "L'IA effettua un turno extra dopo questo."],
   [/\bCrei a token that's a copy of ([^.]+?)\./g, 'Crei una pedina che è una copia di $1.'], [/\bSacrifica (it|them) all'inizio/g, (m, x) => (x === 'it' ? 'Sacrificala' : 'Sacrificale') + " all'inizio"],
   [/\b(Tu|IA) gains control of ([^.]+?)\./g, (m, w, x) => w === 'Tu' ? `Prendi il controllo di ${x}.` : `L'IA prende il controllo di ${x}.`],
@@ -1272,7 +1287,7 @@ const R5_PRE = [
   [/(^|\(Porta a: |, |\d\s?| - )(Secret Entrance|Forge|Lost Well|Trap!|Arena|Stash|Archives|Archive|Catacombs|Throne of the Dead Three)(?= —|,|\)|$)/gm, (m, a, r) => a + ({Archive: 'Archivi', 'Secret Entrance': 'Entrata Segreta', Forge: 'Forgia', 'Lost Well': 'Pozzo Perduto', 'Trap!': 'Trappola!', Arena: 'Arena', Stash: 'Nascondiglio', Archives: 'Archivi', Catacombs: 'Catacombe', 'Throne of the Dead Three': 'Trono dei Tre Morti'})[r]],
   [/\bSearch your library for a basic land card, reveal it, put it into your hand, then shuffle\./g, 'Cerca nel tuo grimorio una carta terra base, rivelala, aggiungila alla tua mano, poi rimescola.'], [/\bPut two \+1\/\+1 counters on target creature\./g, 'Metti due segnalini +1/+1 su una creatura bersaglio.'], [/\bTarget player loses 5 life\./g, 'Un giocatore bersaglio perde 5 punti vita.'], [/\bGoad target creature\./g, 'Provoca una creatura bersaglio.'], [/\bCreate a Treasure token\./g, 'Crea una pedina Tesoro.'], [/\bCreate a 4\/1 black Skeleton creature token with menace\./g, 'Crea una pedina creatura Scheletro 4/1 nera con minacciare.'], [/^Scry (\d+)\./gm, 'Profetizza $1.'], [/ — Scry (\d+)\./g, ' — Profetizza $1.'], [/ — Draw a card\./g, ' — Pesca una carta.'],
   // round 12 b
-  [/\bWhich room do you want to venture into\?/g, 'In quale stanza vuoi avventurarti?'], [/\(Leads to: ([^)]*)\)/g, (m, x) => '(Porta a: ' + x.split(/, /).map(r => ({'Secret Entrance': 'Entrata Segreta', Forge: 'Forgia', 'Lost Well': 'Pozzo Perduto', 'Trap!': 'Trappola!', Stash: 'Nascondiglio', Archives: 'Archivi', Catacombs: 'Catacombe', 'Throne of the Dead Three': 'Trono dei Tre Morti'})[r] || r).join(', ') + ')'], [/\bUndercityDungeon\b/g, 'Sottocittà'],
+  [/\bWhich room do you want to venture into\?/g, 'In quale stanza vuoi avventurarti?'], [/\(Leads to: ([^)]*)\)/g, (m, x) => '(Porta a: ' + x.split(/, /).map(r => ({Archive: 'Archivi', 'Secret Entrance': 'Entrata Segreta', Forge: 'Forgia', 'Lost Well': 'Pozzo Perduto', 'Trap!': 'Trappola!', Stash: 'Nascondiglio', Archives: 'Archivi', Catacombs: 'Catacombe', 'Throne of the Dead Three': 'Trono dei Tre Morti'})[r] || r).join(', ') + ')'], [/\bUndercityDungeon\b/g, 'Sottocittà'],
   [/\b(?:[^\n]{2,60} - )?Cannot target this card \(must have different controllers\)/g, 'Non puoi scegliere questa carta: i bersagli devono avere controllori diversi'], [/\bCannot target this card \(mana value limit exceeded\)/g, 'Non puoi scegliere questa carta: supereresti il valore di mana massimo'], [/\bCannot target this card \(power limit exceeded\)/g, 'Non puoi scegliere questa carta: supereresti la forza massima'], [/\bCannot target this card \(must have same controller\)/g, 'Non puoi scegliere questa carta: i bersagli devono avere lo stesso controllore'], [/\bCannot target this card \(must have different names\)/g, 'Non puoi scegliere questa carta: i bersagli devono avere nomi diversi'], [/\bCannot target this card \(must have different mana values\)/g, 'Non puoi scegliere questa carta: servono valori di mana diversi'], [/\bCannot target this card[^\n]*/g, 'Non puoi scegliere questa carta come bersaglio'], [/\bCannot target this player[^\n]*/g, 'Non puoi scegliere questo giocatore come bersaglio'], [/\bThe selected card\b/g, 'La carta scelta'],
   [/\bTap an untapped ([A-Z]\w+) you control\b/g, (m, t) => 'TAPpa un ' + ((typeof CTYPE !== 'undefined' && CTYPE[t]) || t) + ' STAPpato che controlli'], [/\bSacrifice a land\b/g, 'Sacrifica una terra'], [/\beach nonland permanent\b/g, 'ogni permanente non terra'], [/\binvece that creature prende\b/g, 'invece quella creatura prende'], [/^Exile ([^.\n]+)\.$/gm, 'Esilia $1.'], [/ Exile ([^.\n]+)\.$/gm, ' Esilia $1.'], [/\bQuante volte paghi il multikicker\b/g, 'Quante volte paghi il multipotenziamento'],
   [/\bDeals (\d+) damage to each creature\./g, 'Infligge $1 danni a ogni creatura.'],
@@ -1432,6 +1447,9 @@ const R5_PRE = [
   [/\bIl valore dell'effetto di (.+?) per (?:IA|Tu) è (?:IA|Tu) sceglie la Pila (\d+):/g, "Per $1 l'IA ha scelto la pila $2:"],
 ];
 const R5_POST = [
+  [/\bogni creatura without flying\b/g, 'ogni creatura senza volare'], [/\bReturn ([^.\n]+?) to its owner's hand\./g, 'Fai tornare $1 in mano al suo proprietario.'],
+  [/\btarget nonland permanent\b/g, 'un permanente non terra bersaglio'],
+  [/\bcreature without flying\b/g, 'creatura senza volare'],
   [/\bCreate (una|un|due|tre|quattro|cinque) pedin/g, 'Crea $1 pedin'], [/[ \t]+-[ \t]*$/gm, ''], [/^[ \t]*-[ \t]*$/gm, ''],
   [/([a-zà-ù]) (Profetizzi \d|Peschi una carta\.)/g, '$1. $2'],
   [/\b1 punti vita\b/g, '1 punto vita'], [/(^|[^\d])1 danni\b/g, '$11 danno'],
