@@ -195,17 +195,35 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
-    public void winterOrbIsNotCastAgainstControl() {
+    public void winterOrbWaitsUntilTheTableIsHeld() {
         counterOpponent();
         final Card orb = put("Winter Orb", ai, ZoneType.Hand);
+        put("Craw Wurm", 2, opp, ZoneType.Battlefield);
         AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, orb.getFirstSpellAbility()));
+        put("Ensnaring Bridge", ai, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(OswaldPilot.vetoed(ai, orb.getFirstSpellAbility()));
     }
 
     @Test
-    public void winterOrbIsCastAgainstSwarm() {
+    public void staticOrbIsOnlyPlayedOneSided() {
         aggroOpponent();
-        final Card orb = put("Winter Orb", ai, ZoneType.Hand);
+        final Card orb = put("Static Orb", ai, ZoneType.Hand);
+        AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, orb.getFirstSpellAbility()));
+        put("Relic Barrier", ai, ZoneType.Battlefield);
         AssertJUnit.assertFalse(OswaldPilot.vetoed(ai, orb.getFirstSpellAbility()));
+    }
+
+    @Test
+    public void relicBarrierTapsTheOrbAtTheOpponentsEndStep() {
+        aggroOpponent();
+        put("Static Orb", ai, ZoneType.Battlefield);
+        put("Relic Barrier", ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, opp);
+        AssertJUnit.assertEquals("nothing", hostOf(OswaldPilot.sureCast(ai, plays())));
+        at(PhaseType.END_OF_TURN, opp);
+        final SpellAbility sa = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Relic Barrier", hostOf(sa));
+        AssertJUnit.assertEquals("Static Orb", sa.getTargets().getFirstTargetedCard().getName());
     }
 
     @Test

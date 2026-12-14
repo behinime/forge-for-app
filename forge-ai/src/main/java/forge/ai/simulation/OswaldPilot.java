@@ -319,6 +319,10 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
+        sa = barrierOnOrb(ai, all);
+        if (sa != null) {
+            return sa;
+        }
         if (!myMain) {
             return null;
         }
@@ -346,7 +350,104 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
-        return dumpUnderBridge(ai, all);
+        sa = dumpUnderBridge(ai, all);
+        if (sa != null) {
+            return sa;
+        }
+        return castLock(ai, all, opp);
+    }
+
+    // ------------------------------------------------------------------------------------ the symmetric locks
+    static int count(final CardCollectionView cards, final java.util.function.Predicate<Card> p) {
+        int n = 0;
+        for (final Card c : cards) {
+            n += p.test(c) ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** The pilot is not losing the race on the table: a combat lock is in play, or its creatures are not outnumbered. */
+    static boolean boardHeld(final Player ai) {
+        return mine(ai, "Ensnaring Bridge") != null || mine(ai, "Moat") != null
+                || opponent(ai).getCreaturesInPlay().size() <= ai.getCreaturesInPlay().size();
+    }
+
+    /**
+     * Whether a symmetric lock helps now. A lock freezes the game as it stands, so it goes down when the pilot is the
+     * one who is ahead or who needs less:
+     * <ul>
+     * <li><b>Winter Orb</b>: Oswald is in play (his chain costs one mana a turn, the opponent's deck needs all of its
+     * lands) and the table is held; with Relic Barrier it is one sided;</li>
+     * <li><b>Static Orb</b>: only one sided, with Relic Barrier in play or under Orim's Chant or Silence on the
+     * Scepter;</li>
+     * <li><b>Tangle Wire</b>: the pilot has more permanents than the opponent (it taps its spare artifacts and the
+     * Wire itself), early, or when the table is held;</li>
+     * <li><b>Trinisphere</b>: in the first turns against anyone, later against counterspells and swarms.</li>
+     * </ul>
+     */
+    static boolean lockTime(final Player ai, final String name, final Opp opp) {
+        final Player o = opponent(ai);
+        final CardCollectionView mineBf = ai.getCardsIn(ZoneType.Battlefield);
+        final CardCollectionView theirsBf = o.getCardsIn(ZoneType.Battlefield);
+        final boolean barrier = mine(ai, "Relic Barrier") != null;
+        final Card scepter = mine(ai, SCEPTER);
+        final boolean scepterLock = scepter != null && !scepter.getImprintedCards().isEmpty()
+                && (CHANT.equals(scepter.getImprintedCards().get(0).getName())
+                        || SILENCE.equals(scepter.getImprintedCards().get(0).getName()));
+        switch (name) {
+            case "Winter Orb":
+                return barrier && boardHeld(ai) || mine(ai, OSWALD) != null && boardHeld(ai)
+                        && count(mineBf, Card::isLand) >= 2;
+            case "Static Orb":
+                return (barrier || scepterLock) && boardHeld(ai);
+            case "Tangle Wire":
+                return mineBf.size() > theirsBf.size() && (boardHeld(ai) || count(mineBf, Card::isLand) <= 4);
+            case "Trinisphere":
+                return count(mineBf, Card::isLand) <= 4 || opp.counterDeck() || opp.swarmOrAggro() && !opp.burnDeck();
+            default:
+                return true;
+        }
+    }
+
+    /** A lock from the hand when it is its time, after everything else the turn had to do (so it taps the pilot last). */
+    static SpellAbility castLock(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        for (final String n : Arrays.asList("Winter Orb", "Static Orb", "Tangle Wire", "Trinisphere")) {
+            if (inHand(ai, n) == null || mine(ai, n) != null || !lockTime(ai, n, opp)) {
+                continue;
+            }
+            final SpellAbility s = spellOf(all, n);
+            if (s != null && playable(ai, s)) {
+                log(ai, "lock: casts " + n);
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** Relic Barrier taps the pilot's own Orb at the opponent's end step: the pilot untaps everything, the opponent did not. */
+    static SpellAbility barrierOnOrb(final Player ai, final List<SpellAbility> all) {
+        final Card barrier = mine(ai, "Relic Barrier");
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (barrier == null || barrier.isTapped() || ph.isPlayerTurn(ai) || !ph.is(PhaseType.END_OF_TURN)) {
+            return null;
+        }
+        for (final String n : Arrays.asList("Static Orb", "Winter Orb")) {
+            final Card orb = mine(ai, n);
+            if (orb == null || orb.isTapped()) {
+                continue;
+            }
+            for (final SpellAbility sa : all) {
+                if (sa != null && barrier.equals(sa.getHostCard()) && sa.isAbility() && sa.getApi() == ApiType.Tap) {
+                    sa.resetTargets();
+                    if (sa.canTarget(orb) && sa.getTargets().add(orb) && playable(ai, sa)) {
+                        log(ai, "Relic Barrier taps " + n + " at the opponent's end step");
+                        return sa;
+                    }
+                    sa.resetTargets();
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -625,12 +726,13 @@ public final class OswaldPilot {
             case "Ensnaring Bridge":
                 return opp.swarmOrAggro() || oppCreatures >= 2 ? 75 : bigCommander(ai) ? 65 : 25;
             case "Tangle Wire":
-                return opp.swarmOrAggro() && !opp.burnDeck() ? 60 : 0;
+                return mine(ai, n) == null && lockTime(ai, n, opp) ? 60 : 0;
             case "Winter Orb":
+                return mine(ai, n) == null && lockTime(ai, n, opp) ? (opp.controlDeck() || mine(ai, "Relic Barrier") != null ? 65 : 50) : 0;
             case "Static Orb":
-                return opp.swarmOrAggro() && !opp.burnDeck() ? 45 : 0;
+                return mine(ai, n) == null && lockTime(ai, n, opp) ? 55 : 0;
             case "Trinisphere":
-                return opp.swarmOrAggro() && !opp.burnDeck() ? 50 : opp.controlDeck() ? 50 : opp.counterDeck() ? 35 : 0;
+                return mine(ai, n) != null || !lockTime(ai, n, opp) ? 0 : opp.controlDeck() || opp.swarmOrAggro() ? 50 : 35;
             case "Grafdigger's Cage":
                 return opp.fromLibrary ? 70 : opp.graveyardDeck() ? 55 : 5;
             case "Soulless Jailer":
@@ -673,7 +775,8 @@ public final class OswaldPilot {
             case "Walking Ballista":
                 return opp.swarmOrAggro() ? 35 : 20;
             case "Relic Barrier":
-                return 15;
+                // with an Orb in play it taps the Orb at the opponent's end step: only the pilot untaps everything
+                return mine(ai, n) == null && (mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null) ? 70 : 15;
             case "Hope of Ghirapur":
                 return opp.controlDeck() ? 45 : opp.counterDeck() ? 30 : 10;
             default:
@@ -694,6 +797,9 @@ public final class OswaldPilot {
             return Integer.MAX_VALUE;
         }
         if (SCEPTER.equals(n) && (!c.getImprintedCards().isEmpty() || inHand(ai, CHANT) != null || inHand(ai, SILENCE) != null)) {
+            return Integer.MAX_VALUE;
+        }
+        if ("Relic Barrier".equals(n) && (have(ai, "Winter Orb") || have(ai, "Static Orb"))) {
             return Integer.MAX_VALUE;
         }
         if (COMBAT_LOCKS.contains(n) || SYMMETRIC_LOCKS.contains(n)) {
@@ -1029,8 +1135,11 @@ public final class OswaldPilot {
         if (GRINDSTONE.equals(n) && sa.isAbility() && mine(ai, SERVANT) == null) {
             return true; // never without Painter's Servant
         }
-        if (sa.isSpell() && SYMMETRIC_LOCKS.contains(n) && (!opp.swarmOrAggro() || opp.burnDeck())) {
-            return !("Trinisphere".equals(n) && opp.counterDeck());
+        if (sa.isSpell() && SYMMETRIC_LOCKS.contains(n)) {
+            return !lockTime(ai, n, opp);
+        }
+        if (sa.isAbility() && "Relic Barrier".equals(n)) {
+            return true; // only the pilot uses it, on its own Orb at the opponent's end step
         }
         if (sa.isSpell() && (CHANT.equals(n) || SILENCE.equals(n)) && h.isInZone(ZoneType.Hand)) {
             // kept for the Scepter or to protect the kill
