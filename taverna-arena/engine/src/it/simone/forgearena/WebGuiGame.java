@@ -80,7 +80,10 @@ public class WebGuiGame extends AbstractGuiGame {
     private volatile boolean muted = false, conceding = false;
     private void send(JsonObject o) { if (!muted) out.send(o.toString()); }
 
+    private volatile Thread building;
     private void markDirty() {
+        // the snapshot itself can make Forge fire update events (getAllPossibleAbilities on a face-down card): ignore them
+        if (building == Thread.currentThread()) return;
         if (dirty) return;
         dirty = true;
         try { pusher.schedule(this::pushState, 40, TimeUnit.MILLISECONDS); } catch (java.util.concurrent.RejectedExecutionException ignored) { dirty = false; }
@@ -100,7 +103,11 @@ public class WebGuiGame extends AbstractGuiGame {
 
     public void pushState() {
         dirty = false;
-        try { send(snapshot()); } catch (Throwable t) { sendError(t); }
+        building = Thread.currentThread();
+        JsonObject snap;
+        try { snap = snapshot(); } catch (Throwable t) { building = null; sendError(t); return; }
+        building = null;
+        send(snap);
     }
 
     void sendError(Throwable t) {
@@ -142,6 +149,9 @@ public class WebGuiGame extends AbstractGuiGame {
             } else if (curInput instanceof forge.gamemodes.match.input.InputSelectTargets ist) {
                 if (TARGETS_F == null) { TARGETS_F = forge.gamemodes.match.input.InputSelectTargets.class.getDeclaredField("targets"); TARGETS_F.setAccessible(true); }
                 for (Object o : (java.util.Collection<?>) TARGETS_F.get(ist)) if (o instanceof forge.game.card.Card k && k.getId() == c.getId()) hi = true;
+            } else if (curInput instanceof forge.player.HumanCostDecision.InputSelectCardToRemoveCounter rc) {
+                forge.game.card.Card real = curPc.getCard(c);
+                if (real != null && rc.getActivateAction(real) != null) sel = true;
             } else if (curInput instanceof forge.gamemodes.match.input.InputSelectCardsForConvokeOrImprovise cv) {
                 forge.game.card.Card real = curPc.getCard(c);
                 if (real != null) {
@@ -382,7 +392,7 @@ public class WebGuiGame extends AbstractGuiGame {
         j.addProperty("sel", (isSelectable(c) && !staleSel) || x[0]);
         boolean paying = curInput instanceof forge.gamemodes.match.input.InputPayMana;
         boolean actZ = false;
-        if (!isActionable(c) && curPc != null && curInput instanceof forge.gamemodes.match.input.InputPassPriority && (c.getZone() == ZoneType.Graveyard || c.getZone() == ZoneType.Exile)) {
+        if (!isActionable(c) && curPc != null && curInput instanceof forge.gamemodes.match.input.InputPassPriority && (c.getZone() == ZoneType.Graveyard || c.getZone() == ZoneType.Exile) && !c.isFaceDown()) {
             // Forge's actionable scan skips graveyard cards cast by a static alternative cost (Scourge of Nel Toth)
             try {
                 forge.game.card.Card real = curPc.getCard(c);
@@ -409,7 +419,7 @@ public class WebGuiGame extends AbstractGuiGame {
             }
         } catch (Throwable ignored) { }
         j.addProperty("auto", getActionableStrength(c) > 1);
-        j.addProperty("hi", isHighlighted(c) || x[1]);
+        j.addProperty("hi", (curInput instanceof forge.gamemodes.match.input.InputSelectCardsForConvokeOrImprovise ? false : isHighlighted(c)) || x[1]);
         return j;
     }
 
