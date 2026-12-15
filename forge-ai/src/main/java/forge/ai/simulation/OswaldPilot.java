@@ -324,6 +324,10 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
+        sa = combatDefense(ai, all);
+        if (sa != null) {
+            return sa;
+        }
         if (!myMain) {
             return null;
         }
@@ -356,6 +360,10 @@ public final class OswaldPilot {
             return sa;
         }
         sa = dumpUnderBridge(ai, all);
+        if (sa != null) {
+            return sa;
+        }
+        sa = castWave(ai, all);
         if (sa != null) {
             return sa;
         }
@@ -434,9 +442,8 @@ public final class OswaldPilot {
 
     /** Relic Barrier taps the pilot's own Orb at the opponent's end step: the pilot untaps everything, the opponent did not. */
     static SpellAbility barrierOnOrb(final Player ai, final List<SpellAbility> all) {
-        final Card barrier = mine(ai, "Relic Barrier");
         final PhaseHandler ph = ai.getGame().getPhaseHandler();
-        if (barrier == null || barrier.isTapped() || ph.isPlayerTurn(ai) || !ph.is(PhaseType.END_OF_TURN)) {
+        if (ph.isPlayerTurn(ai) || !ph.is(PhaseType.END_OF_TURN)) {
             return null;
         }
         for (final String n : Arrays.asList("Static Orb", "Winter Orb")) {
@@ -444,16 +451,105 @@ public final class OswaldPilot {
             if (orb == null || orb.isTapped()) {
                 continue;
             }
-            for (final SpellAbility sa : all) {
-                if (sa != null && barrier.equals(sa.getHostCard()) && sa.isAbility() && sa.getApi() == ApiType.Tap) {
-                    sa.resetTargets();
-                    if (sa.canTarget(orb) && sa.getTargets().add(orb) && playable(ai, sa)) {
-                        log(ai, "Relic Barrier taps " + n + " at the opponent's end step");
-                        return sa;
+            for (final String t : Arrays.asList("Relic Barrier", "Pacification Array", "Blinkmoth Well")) {
+                final Card tapper = mine(ai, t);
+                if (tapper == null || tapper.isTapped()) {
+                    continue;
+                }
+                for (final SpellAbility sa : all) {
+                    if (sa != null && tapper.equals(sa.getHostCard()) && sa.isAbility() && sa.getApi() == ApiType.Tap) {
+                        sa.resetTargets();
+                        if (sa.canTarget(orb) && sa.getTargets().add(orb) && playable(ai, sa)) {
+                            log(ai, t + " taps " + n + " at the opponent's end step");
+                            return sa;
+                        }
+                        sa.resetTargets();
                     }
-                    sa.resetTargets();
                 }
             }
+        }
+        return null;
+    }
+
+    /**
+     * The opponent's combat: Pacification Array taps the biggest creature before attackers are declared (when no Orb of
+     * the pilot waits for it), Parallax Wave exiles the biggest attacker, Eiganjo is channelled on an attacker it kills.
+     */
+    static SpellAbility combatDefense(final Player ai, final List<SpellAbility> all) {
+        final Game game = ai.getGame();
+        final PhaseHandler ph = game.getPhaseHandler();
+        if (ph.isPlayerTurn(ai)) {
+            return null;
+        }
+        if (ph.is(PhaseType.COMBAT_BEGIN)) {
+            final Card array = mine(ai, "Pacification Array");
+            final boolean orbWaits = mine(ai, "Relic Barrier") == null
+                    && (mine(ai, "Static Orb") != null || mine(ai, "Winter Orb") != null);
+            if (array == null || array.isTapped() || orbWaits || mine(ai, "Ensnaring Bridge") != null || mine(ai, "Moat") != null) {
+                return null;
+            }
+            Card big = null;
+            for (final Card c : opponent(ai).getCreaturesInPlay()) {
+                if (!c.isTapped() && c.getNetPower() >= 3 && (big == null || c.getNetPower() > big.getNetPower())) {
+                    big = c;
+                }
+            }
+            final SpellAbility sa = big == null ? null : abilityOf(all, array, ApiType.Tap);
+            if (sa != null) {
+                sa.resetTargets();
+                if (sa.canTarget(big) && sa.getTargets().add(big) && playable(ai, sa)) {
+                    log(ai, "Pacification Array taps " + big.getName() + " before the attack");
+                    return sa;
+                }
+                sa.resetTargets();
+            }
+            return null;
+        }
+        if (!ph.is(PhaseType.COMBAT_DECLARE_ATTACKERS) || game.getCombat() == null) {
+            return null;
+        }
+        Card big = null;
+        for (final Card c : game.getCombat().getAttackers()) {
+            if (big == null || c.getNetPower() > big.getNetPower()) {
+                big = c;
+            }
+        }
+        if (big == null || big.getNetPower() < 2) {
+            return null;
+        }
+        final Card wave = mine(ai, "Parallax Wave");
+        SpellAbility sa = wave == null ? null : abilityOf(all, wave, ApiType.ChangeZone);
+        if (sa != null) {
+            sa.resetTargets();
+            if (sa.canTarget(big) && sa.getTargets().add(big) && playable(ai, sa)) {
+                log(ai, "Parallax Wave exiles the attacker " + big.getName());
+                return sa;
+            }
+            sa.resetTargets();
+        }
+        final Card eiganjo = inHand(ai, "Eiganjo, Seat of the Empire");
+        sa = eiganjo == null || big.getNetPower() < 3 || big.getNetToughness() - big.getDamage() > 4
+                || count(ai.getCardsIn(ZoneType.Battlefield), Card::isLand) < 4 ? null : abilityOf(all, eiganjo, ApiType.DealDamage);
+        if (sa != null) {
+            sa.resetTargets();
+            if (sa.canTarget(big) && sa.getTargets().add(big) && playable(ai, sa)) {
+                log(ai, "Eiganjo is channelled on the attacker " + big.getName());
+                return sa;
+            }
+            sa.resetTargets();
+        }
+        return null;
+    }
+
+    /** Parallax Wave comes down when the opponent has two or more creatures to hold back. */
+    static SpellAbility castWave(final Player ai, final List<SpellAbility> all) {
+        if (opponent(ai).getCreaturesInPlay().size() < 2 || mine(ai, "Parallax Wave") != null) {
+            return null;
+        }
+        final SpellAbility s = spellOf(all, "Parallax Wave");
+        if (s != null && playable(ai, s)) {
+            log(ai, "casts Parallax Wave against " + opponent(ai).getCreaturesInPlay().size() + " creatures");
+            return s;
         }
         return null;
     }
@@ -533,6 +629,15 @@ public final class OswaldPilot {
             }
         }
         final SpellAbility act = abilityOf(all, grind, ApiType.Repeat);
+        final Card captain = mine(ai, "Ranger-Captain of Eos");
+        if (act != null && myMain && !protectedNow(ai) && captain != null
+                && count(opponent(ai).getCardsIn(ZoneType.Battlefield), c -> c.isLand() && !c.isTapped()) > 0) {
+            final SpellAbility quiet = abilityOf(all, captain, ApiType.Effect);
+            if (quiet != null && playable(ai, quiet)) {
+                log(ai, "protects the kill with Ranger-Captain of Eos");
+                return quiet;
+            }
+        }
         if (act != null && targetOpponent(ai, act) && playable(ai, act)) {
             log(ai, "KILL: Grindstone with Painter's Servant (" + servant.getChosenColor() + ")");
             return act;
@@ -1343,6 +1448,9 @@ public final class OswaldPilot {
         }
         if (sa.isAbility() && RACK.equals(n)) {
             return true; // only the pilot uses it, right before a shuffle
+        }
+        if (sa.isAbility() && sa.getApi() == ApiType.Tap && ("Pacification Array".equals(n) || "Blinkmoth Well".equals(n))) {
+            return true; // only the pilot uses them: on its own Orb, or on the biggest creature before the attack
         }
         if (sa.isAbility() && "Relic Barrier".equals(n)) {
             return true; // only the pilot uses it, on its own Orb at the opponent's end step

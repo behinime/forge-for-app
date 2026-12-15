@@ -165,6 +165,29 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void pacificationArrayTapsTheOrbWhenThereIsNoBarrier() {
+        aggroOpponent();
+        put("Static Orb", ai, ZoneType.Battlefield);
+        put("Pacification Array", ai, ZoneType.Battlefield);
+        at(PhaseType.END_OF_TURN, opp);
+        final SpellAbility sa = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Pacification Array", hostOf(sa));
+        AssertJUnit.assertEquals("Static Orb", sa.getTargets().getFirstTargetedCard().getName());
+    }
+
+    @Test
+    public void pacificationArrayTapsTheBiggestCreatureBeforeTheAttack() {
+        aggroOpponent();
+        put("Pacification Array", ai, ZoneType.Battlefield);
+        put("Goblin Guide", opp, ZoneType.Battlefield);
+        final Card big = put("Serra Angel", opp, ZoneType.Battlefield);
+        at(PhaseType.COMBAT_BEGIN, opp);
+        final SpellAbility sa = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Pacification Array", hostOf(sa));
+        AssertJUnit.assertEquals(big, sa.getTargets().getFirstTargetedCard());
+    }
+
+    @Test
     public void oswaldNeverSacrificesPainterServant() {
         aggroOpponent();
         at(PhaseType.MAIN1, ai);
