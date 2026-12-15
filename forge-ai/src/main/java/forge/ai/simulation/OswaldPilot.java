@@ -737,7 +737,7 @@ public final class OswaldPilot {
                 return shod(ai) ? 10
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
             case "Pithing Needle":
-                return 30;
+                return mine(ai, n) == null && needleCommander(ai) != null ? 55 : 30;
             case "Torpor Orb": {
                 // the opponent's creatures do their work when they enter (Atraxa, Solitude, Fury, Snapcaster Mage, the monarch of Aragorn)
                 if (mine(ai, n) != null) {
@@ -971,6 +971,80 @@ public final class OswaldPilot {
         }
         if (best != null) {
             log(ai, "feeds Oswald with " + best.getHostCard().getName());
+        }
+        return best;
+    }
+
+    // ------------------------------------------------------------------------------------ Pithing Needle, Disruptor Flute
+    static boolean hasActivated(final Card c) {
+        if (c.isPlaneswalker()) {
+            return true;
+        }
+        for (final SpellAbility sa : c.getSpellAbilities()) {
+            if (sa.isActivatedAbility() && !sa.isManaAbility()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The opponent's commander when Pithing Needle switches it off: it has an activated ability that is not a mana ability. */
+    static Card needleCommander(final Player ai) {
+        for (final Card cmd : opponent(ai).getCommanders()) {
+            if (hasActivated(cmd) && mine(ai, "Pithing Needle") == null) {
+                return cmd;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The name for Pithing Needle and Disruptor Flute, or null to leave it to the rest of the AI: the opponent's commander
+     * when it has an activated ability, then the strongest permanent in play that has one; the Flute otherwise taxes the commander.
+     */
+    public static String cardName(final Player ai, final SpellAbility sa) {
+        if (!active(ai) || sa == null || sa.getHostCard() == null) {
+            return null;
+        }
+        final String host = sa.getHostCard().getName();
+        final boolean flute = "Disruptor Flute".equals(host);
+        if (!flute && !"Pithing Needle".equals(host)) {
+            return null;
+        }
+        final Player opp = opponent(ai);
+        final Set<String> taken = new HashSet<>();
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (!c.equals(sa.getHostCard()) && c.getNamedCard() != null) {
+                taken.add(c.getNamedCard());
+            }
+        }
+        String best = null;
+        int bestScore = 0;
+        for (final Card cmd : opp.getCommanders()) {
+            if (hasActivated(cmd) && !taken.contains(cmd.getName())) {
+                best = cmd.getName();
+                bestScore = 1000;
+            }
+        }
+        for (final Card c : opp.getCardsIn(ZoneType.Battlefield)) {
+            if (c.isToken() || taken.contains(c.getName()) || !hasActivated(c)) {
+                continue;
+            }
+            final int score = (c.isPlaneswalker() ? 200 : c.isLand() ? 20 : 50) + 10 * c.getCMC() + (c.isCreature() ? c.getNetPower() : 0);
+            if (score > bestScore) {
+                bestScore = score;
+                best = c.getName();
+            }
+        }
+        if (best == null && flute) {
+            for (final Card cmd : opp.getCommanders()) {
+                if (!taken.contains(cmd.getName())) {
+                    best = cmd.getName(); // three more mana every time it is cast
+                }
+            }
+        }
+        if (best != null) {
+            log(ai, host + " names " + best);
         }
         return best;
     }

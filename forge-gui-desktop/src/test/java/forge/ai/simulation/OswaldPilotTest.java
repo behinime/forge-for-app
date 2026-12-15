@@ -156,6 +156,15 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void pithingNeedleNamesTheCommanderWithAnActivatedAbility() {
+        final Card krenko = put("Krenko, Mob Boss", opp, ZoneType.Command);
+        opp.addCommander(krenko);
+        put("Goblin Guide", 25, opp, ZoneType.Library);
+        final Card needle = put("Pithing Needle", ai, ZoneType.Hand);
+        AssertJUnit.assertEquals("Krenko, Mob Boss", OswaldPilot.cardName(ai, needle.getFirstSpellAbility()));
+    }
+
+    @Test
     public void oswaldNeverSacrificesPainterServant() {
         aggroOpponent();
         at(PhaseType.MAIN1, ai);
