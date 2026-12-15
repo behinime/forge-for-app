@@ -82,4 +82,30 @@ public class MetaPilotTest extends FlatMcTestBase {
         AssertJUnit.assertEquals("nothing", hostOf(MetaPilot.sureCast(ai, plays())));
         AssertJUnit.assertEquals(DeckPlan.Archetype.CONTROL, MetaPilot.archetype(ai));
     }
+
+    @Test
+    public void removalGoesOnThePieceOfTheComboBeforeTheCommander() {
+        commander("Zurgo Bellstriker");
+        final Card oswald = put("Oswald Fiddlebender", opp, ZoneType.Battlefield);
+        opp.addCommander(oswald);
+        final Card servant = put("Painter's Servant", opp, ZoneType.Battlefield);
+        put("Mountain", 2, ai, ZoneType.Battlefield);
+        put("Lightning Bolt", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        final SpellAbility sa = MetaPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Lightning Bolt", hostOf(sa));
+        AssertJUnit.assertTrue(sa.getTargets().contains(servant));
+    }
+
+    @Test
+    public void aGrindstoneAloneIsNotWorthTheRemoval() {
+        commander("Zurgo Bellstriker");
+        final Card oswald = put("Oswald Fiddlebender", opp, ZoneType.Battlefield);
+        opp.addCommander(oswald);
+        put("Grindstone", opp, ZoneType.Battlefield);
+        put("Mountain", 2, ai, ZoneType.Battlefield);
+        put("Smash to Smithereens", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        AssertJUnit.assertEquals("nothing", hostOf(MetaPilot.sureCast(ai, plays())));
+    }
 }

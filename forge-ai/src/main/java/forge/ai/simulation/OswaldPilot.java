@@ -867,7 +867,7 @@ public final class OswaldPilot {
             case GRINDSTONE:
                 return grind ? 0 : servant ? 100 : opp.comboFirst() ? 80 : 15;
             case SERVANT:
-                return servant ? 0 : grind ? 100 : opp.comboFirst() ? 80 : 45;
+                return servant ? 0 : holdServant(ai, opp, 1) ? 0 : grind ? 100 : opp.comboFirst() ? 80 : 45;
             case "Nettlecyst":
                 return mine(ai, n) != null ? 0 : opp.controlDeck() || mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null ? 65 : 45;
             case "Meekstone": {
@@ -1205,6 +1205,22 @@ public final class OswaldPilot {
             log(ai, host + " names " + best);
         }
         return best;
+    }
+
+    /**
+     * Plan B, the protected kill: against decks with removal Painter's Servant is the piece that dies, so it comes last,
+     * in the turn the Grindstone is already in play and three mana are left to activate it at once.
+     */
+    static boolean holdServant(final Player ai, final Opp opp, final int cost) {
+        if (!(opp.removalDeck() || opp.burnDeck()) || mine(ai, SERVANT) != null || protectedNow(ai)) {
+            return false;
+        }
+        final Card grind = mine(ai, GRINDSTONE);
+        final int mana = forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false);
+        if (count(ai.getCardsIn(ZoneType.Battlefield), Card::isLand) >= 8) {
+            return false; // late in the game it only gets worse
+        }
+        return !(grind != null && !grind.isTapped() && mana >= cost + 3);
     }
 
     // ------------------------------------------------------------------------------------ answers to removal
@@ -1598,6 +1614,9 @@ public final class OswaldPilot {
         final String imprint = scepter.getImprintedCards().get(0).getName();
         final PhaseHandler ph = ai.getGame().getPhaseHandler();
         final boolean lockSpell = CHANT.equals(imprint) || SILENCE.equals(imprint);
+        if (!IMPRINT_ORDER.contains(imprint)) {
+            return null; // a card that is no lock and no removal (Brave the Elements): never fired as if it were one
+        }
         if (lockSpell && !(ph.is(PhaseType.UPKEEP) && !ph.isPlayerTurn(ai))) {
             return null;
         }
@@ -1694,6 +1713,9 @@ public final class OswaldPilot {
         }
         if (sa.isSpell() && SYMMETRIC_LOCKS.contains(n)) {
             return !lockTime(ai, n, opp);
+        }
+        if (sa.isSpell() && SERVANT.equals(n) && holdServant(ai, opp, 2)) {
+            return true; // the Servant waits for the turn of the kill
         }
         if (sa.isSpell() && "Cataclysm".equals(n)) {
             return true; // only when the pilot decides it costs the opponent more

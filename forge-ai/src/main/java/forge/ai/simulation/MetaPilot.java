@@ -126,9 +126,72 @@ public final class MetaPilot {
      * The commander, when its deck casts it now: in the AI's own main phase with an empty stack, from the command zone,
      * while the tax is at most {2} (after that the game has changed and the rollouts decide).
      */
+    /** The pieces of the Painter's Servant kill and of the Scepter lock, in the order an opponent should remove them. */
+    private static final List<String> COMBO_PIECES = java.util.Arrays.asList("Painter's Servant", "Isochron Scepter", "Grindstone");
+
+    /** True when the ability takes {@code target} off the battlefield for good: destruction, exile, bounce, enough damage. */
+    static boolean removes(final SpellAbility sa, final Card target) {
+        final forge.game.ability.ApiType api = sa.getApi();
+        if (api == forge.game.ability.ApiType.Destroy) {
+            return !target.hasKeyword(forge.game.keyword.Keyword.INDESTRUCTIBLE);
+        }
+        if (api == forge.game.ability.ApiType.ChangeZone) {
+            return "Battlefield".equals(sa.getParamOrDefault("Origin", "")) && !"Battlefield".equals(sa.getParamOrDefault("Destination", ""));
+        }
+        if (api == forge.game.ability.ApiType.DealDamage && target.isCreature() && sa.hasParam("NumDmg")) {
+            try {
+                return forge.game.ability.AbilityUtils.calculateAmount(sa.getHostCard(), sa.getParam("NumDmg"), sa)
+                        >= target.getNetToughness() - target.getDamage() && !target.hasKeyword(forge.game.keyword.Keyword.INDESTRUCTIBLE);
+            } catch (final RuntimeException e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Against the Painter's Servant deck: a piece of the kill on the battlefield is removed at once, at any moment the
+     * AI has priority (also in answer to the Grindstone), before the removal goes anywhere else. The Servant first,
+     * then a Scepter with a card under it, then the Grindstone when the Servant is already there.
+     */
+    static SpellAbility answerCombo(final Player ai, final List<SpellAbility> all) {
+        for (final Player o : ai.getOpponents()) {
+            if (!OswaldPilot.active(o)) {
+                continue;
+            }
+            final boolean servantHere = OswaldPilot.mine(o, "Painter's Servant") != null;
+            for (final String piece : COMBO_PIECES) {
+                final Card target = OswaldPilot.mine(o, piece);
+                if (target == null || "Isochron Scepter".equals(piece) && target.getImprintedCards().isEmpty()
+                        || "Grindstone".equals(piece) && !servantHere) {
+                    continue;
+                }
+                for (final SpellAbility sa : all) {
+                    if (sa == null || sa.getHostCard() == null || !sa.usesTargeting() || sa.getSubAbility() != null && sa.getApi() == forge.game.ability.ApiType.Charm
+                            || !removes(sa, target)) {
+                        continue;
+                    }
+                    sa.resetTargets();
+                    if (sa.canTarget(target) && sa.getTargets().add(target) && OswaldPilot.playable(ai, sa)) {
+                        if (System.getProperty("oswald.log") != null) {
+                            System.out.println("[Meta] T" + ai.getGame().getPhaseHandler().getTurn() + " " + sa.getHostCard().getName() + " removes the combo piece " + piece);
+                        }
+                        return sa;
+                    }
+                    sa.resetTargets();
+                }
+            }
+        }
+        return null;
+    }
+
     public static SpellAbility sureCast(final Player ai, final List<SpellAbility> all) {
         if (ai == null || all == null || all.isEmpty() || OswaldPilot.active(ai)) {
             return null;
+        }
+        final SpellAbility answer = answerCombo(ai, all);
+        if (answer != null) {
+            return answer;
         }
         final Deck deck = of(ai);
         if (deck == null || deck.cast == Cast.FREE) {
