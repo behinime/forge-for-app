@@ -796,6 +796,18 @@ public final class OswaldPilot {
         final Card oswald = mine(ai, OSWALD);
         final Card boots = mine(ai, "Lightning Greaves") != null ? mine(ai, "Lightning Greaves")
                 : mine(ai, "Swiftfoot Boots") != null ? mine(ai, "Swiftfoot Boots") : mine(ai, "Lavaspur Boots");
+        final SpellAbility shoes = equip(ai, all, boots, oswald);
+        if (shoes != null) {
+            return shoes;
+        }
+        // Cathar's Shield: Oswald as a 2/5 lives through the burn; against the other decks it stays food for him
+        final Opp opp = opp(ai);
+        return opp.burnDeck() || opp.removalDeck() ? equip(ai, all, mine(ai, SHIELD), oswald) : null;
+    }
+
+    static final String SHIELD = "Cathar's Shield";
+
+    static SpellAbility equip(final Player ai, final List<SpellAbility> all, final Card boots, final Card oswald) {
         if (oswald == null || boots == null || oswald.equals(boots.getEquipping())) {
             return null;
         }
@@ -896,6 +908,8 @@ public final class OswaldPilot {
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
             case "Winter Moon":
                 return mine(ai, n) == null && lockTime(ai, n, opp) ? 60 : 0;
+            case SHIELD:
+                return mine(ai, n) == null && mine(ai, OSWALD) != null && opp.burnDeck() ? 60 : 20;
             case "Mithril Coat":
                 return mine(ai, n) == null && mine(ai, OSWALD) != null && (opp.removalDeck() || opp.burnDeck()) ? 70 : 30;
             case "Pithing Needle":
@@ -1001,7 +1015,8 @@ public final class OswaldPilot {
         if (COMBAT_LOCKS.contains(n) || SYMMETRIC_LOCKS.contains(n)) {
             return opp.swarmOrAggro() || !opponent(ai).getCreaturesInPlay().isEmpty() ? Integer.MAX_VALUE : 30;
         }
-        if (("Lavaspur Boots".equals(n) || "Lightning Greaves".equals(n) || "Swiftfoot Boots".equals(n) || "Mithril Coat".equals(n))
+        if (("Lavaspur Boots".equals(n) || "Lightning Greaves".equals(n) || "Swiftfoot Boots".equals(n) || "Mithril Coat".equals(n)
+                || SHIELD.equals(n) && opp.burnDeck())
                 && mine(ai, OSWALD) != null
                 || "Defense Grid".equals(n) && opp.counterDeck()) {
             return Integer.MAX_VALUE;

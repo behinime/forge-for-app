@@ -456,4 +456,16 @@ public class OswaldPilotTest extends FlatMcTestBase {
         AssertJUnit.assertEquals("Mother of Runes", hostOf(answer));
         AssertJUnit.assertTrue(answer.getTargets().contains(oswald));
     }
+
+    @Test
+    public void catharsShieldGoesOnOswaldAgainstBurn() {
+        put("Lightning Bolt", 12, opp, ZoneType.Library);
+        put("Goblin Guide", 15, opp, ZoneType.Library);
+        put("Mountain", 15, opp, ZoneType.Library);
+        put("Cathar's Shield", ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN2, ai);
+        final SpellAbility sa = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Cathar's Shield", hostOf(sa));
+        AssertJUnit.assertTrue(sa.isEquip());
+    }
 }
