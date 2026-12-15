@@ -491,4 +491,24 @@ public class OswaldPilotTest extends FlatMcTestBase {
         game.getAction().checkStaticAbilities();
         AssertJUnit.assertEquals("Ensnaring Bridge", hostOf(OswaldPilot.sureCast(ai, plays())));
     }
+
+    @Test
+    public void pithingNeedleInPlayIsNoRungOfTheLadder() {
+        aggroOpponent();
+        final Card needle = put("Pithing Needle", ai, ZoneType.Battlefield);
+        final Card sphere = put("Shield Sphere", ai, ZoneType.Battlefield);
+        final OswaldPilot.Opp o = OswaldPilot.opp(ai);
+        AssertJUnit.assertTrue(OswaldPilot.keep(ai, needle, o) > OswaldPilot.keep(ai, sphere, o) + 50);
+    }
+
+    @Test
+    public void withMotherOfRunesTheBootsGoOnBeforeTheGreaves() {
+        aggroOpponent();
+        put("Mother of Runes", ai, ZoneType.Battlefield);
+        put("Lightning Greaves", ai, ZoneType.Battlefield);
+        put("Swiftfoot Boots", ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        final SpellAbility sa = OswaldPilot.equipBoots(ai, plays());
+        AssertJUnit.assertEquals("Swiftfoot Boots", hostOf(sa));
+    }
 }

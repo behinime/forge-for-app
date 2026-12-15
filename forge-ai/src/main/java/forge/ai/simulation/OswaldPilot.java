@@ -334,6 +334,10 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
+        sa = stoneforge(ai, all, ph);
+        if (sa != null) {
+            return sa;
+        }
         if (!myMain) {
             return null;
         }
@@ -823,8 +827,19 @@ public final class OswaldPilot {
 
     static SpellAbility equipBoots(final Player ai, final List<SpellAbility> all) {
         final Card oswald = mine(ai, OSWALD);
-        final Card boots = mine(ai, "Lightning Greaves") != null ? mine(ai, "Lightning Greaves")
-                : mine(ai, "Swiftfoot Boots") != null ? mine(ai, "Swiftfoot Boots") : mine(ai, "Lavaspur Boots");
+        // the shroud of the Greaves also stops Mother of Runes, Giver of Runes, Skrelv and the other equipment:
+        // with one of them around the Boots go first
+        final boolean targetsWanted = mine(ai, "Mother of Runes") != null || mine(ai, "Giver of Runes") != null
+                || mine(ai, "Skrelv, Defector Mite") != null || inHand(ai, "Mithril Coat") != null;
+        final Card other = mine(ai, "Swiftfoot Boots") != null ? mine(ai, "Swiftfoot Boots") : mine(ai, "Lavaspur Boots");
+        final Card greaves = mine(ai, "Lightning Greaves");
+        final Card boots;
+        if (oswald != null && (other != null && oswald.equals(other.getEquipping())
+                || greaves != null && oswald.equals(greaves.getEquipping()))) {
+            boots = null; // shod already: no moving around
+        } else {
+            boots = targetsWanted && other != null ? other : greaves != null ? greaves : other;
+        }
         final SpellAbility shoes = equip(ai, all, boots, oswald);
         if (shoes != null) {
             return shoes;
@@ -841,6 +856,29 @@ public final class OswaldPilot {
         final long lands = ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count();
         return lands < 5 && (inHand(ai, SILENCE) != null || inHand(ai, CHANT) != null || inHand(ai, ABOLISHER) != null);
     }
+
+    /** Stoneforge Mystic puts the equipment in her controller's hand onto the battlefield at the opponent's end step. */
+    static SpellAbility stoneforge(final Player ai, final List<SpellAbility> all, final PhaseHandler ph) {
+        final Card mystic = mine(ai, "Stoneforge Mystic");
+        if (mystic == null || mystic.isTapped() || mystic.isSick() || ph.isPlayerTurn(ai) || !ph.is(PhaseType.END_OF_TURN)) {
+            return null;
+        }
+        boolean equipment = false;
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            equipment |= c.isEquipment();
+        }
+        final SpellAbility put = equipment ? abilityOf(all, mystic, ApiType.ChangeZone) : null;
+        if (put != null && playable(ai, put)) {
+            log(ai, "Stoneforge Mystic puts an equipment onto the battlefield");
+            return put;
+        }
+        return null;
+    }
+
+    /** What a seven-card hand needs against the fastest decks: a wall, the way to find it, or cheap removal. */
+    static final Set<String> EARLY_DEFENSE = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Meekstone", "Enlightened Tutor",
+            "Urza's Saga", "Portable Hole", "Swords to Plowshares", "Path to Exile", "On Thin Ice", "Solitude",
+            "Burrenton Forge-Tender", "Shield Sphere", "Pacification Array", "Dusk Rose Reliquary", "Authority of the Consuls"));
 
     static final String ZIRDA = "Zirda, the Dawnwaker";
     static final List<String> ARMAGEDDONS = Arrays.asList("Armageddon", "Ravages of War");
@@ -1075,6 +1113,9 @@ public final class OswaldPilot {
                 return 20;
             case "Walking Ballista":
                 return opp.swarmOrAggro() ? 35 : 20;
+            case "Pacification Array":
+                return mine(ai, n) == null && mine(ai, "Relic Barrier") == null
+                        && (mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null) ? 65 : 20;
             case "Relic Barrier":
                 // with an Orb in play it taps the Orb at the opponent's end step: only the pilot untaps everything
                 return mine(ai, n) == null && (mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null) ? 70 : 15;
@@ -1107,6 +1148,21 @@ public final class OswaldPilot {
         }
         if (RACK.equals(n)) {
             return 25;
+        }
+        // utilities are no rungs of the ladder: only the kill is worth them
+        if (("Pithing Needle".equals(n) || "Disruptor Flute".equals(n)) && c.isInZone(ZoneType.Battlefield)) {
+            return 80;
+        }
+        if ("Meekstone".equals(n)) {
+            boolean big = opp.swarmOrAggro();
+            for (final Card oc : opponent(ai).getCreaturesInPlay()) {
+                big |= oc.getNetPower() >= 3;
+            }
+            return big ? 80 : 50;
+        }
+        if ("Pacification Array".equals(n)) {
+            return have(ai, "Winter Orb") || have(ai, "Static Orb") ? Integer.MAX_VALUE
+                    : opponent(ai).getCreaturesInPlay().isEmpty() ? 50 : 80;
         }
         if ("Relic Barrier".equals(n) && (have(ai, "Winter Orb") || have(ai, "Static Orb"))) {
             return Integer.MAX_VALUE;
@@ -1405,6 +1461,14 @@ public final class OswaldPilot {
                 sa.resetTargets();
             }
         }
+        if (oswald && !leaves && mine(ai, "Mithril Coat") == null && inHand(ai, "Mithril Coat") != null
+                && mine(ai, "Stoneforge Mystic") != null) {
+            final SpellAbility put = abilityOf(all, mine(ai, "Stoneforge Mystic"), ApiType.ChangeZone);
+            if (put != null && playable(ai, put)) {
+                log(ai, "Stoneforge Mystic brings Mithril Coat against " + top.getHostCard().getName());
+                return put;
+            }
+        }
         if (oswald && !leaves && mine(ai, "Mithril Coat") == null) {
             final SpellAbility s = spellOf(all, "Mithril Coat");
             if (s != null && playable(ai, s)) {
@@ -1692,6 +1756,14 @@ public final class OswaldPilot {
             }
             return null;
         }
+        if ("Stoneforge Mystic".equals(hn) && origin.contains(ZoneType.Hand)) {
+            for (final String n : Arrays.asList("Mithril Coat", "Nettlecyst", "Swiftfoot Boots", "Lavaspur Boots", "Lightning Greaves")) {
+                if (named(options, n) != null) {
+                    return named(options, n);
+                }
+            }
+            return null;
+        }
         if (!origin.contains(ZoneType.Library)) {
             return null;
         }
@@ -1880,6 +1952,10 @@ public final class OswaldPilot {
                 && waitForSilence(ai)) {
             return true; // Oswald waits for the Silence that covers him
         }
+        if (sa.isAbility() && sa.isEquip() && ("Lightning Greaves".equals(n) || "Swiftfoot Boots".equals(n)
+                || "Lavaspur Boots".equals(n) || "Mithril Coat".equals(n))) {
+            return true; // they are for Oswald and only the pilot puts them on him: no walking from creature to creature
+        }
         if (sa.isSpell() && ARMAGEDDONS.contains(n)) {
             return !armageddonTime(ai);
         }
@@ -1988,7 +2064,17 @@ public final class OswaldPilot {
         final boolean white = kept.stream().anyMatch(OswaldPilot::whiteSource);
         final boolean act = kept.stream().anyMatch(OswaldPilot::action);
         final boolean keep;
-        if (size >= 7) {
+        boolean fast;
+        try {
+            final Opp opp = opp(ai);
+            fast = opp.burnDeck() && opp.swarmOrAggro();
+        } catch (final RuntimeException e) {
+            fast = false;
+        }
+        final boolean holds = kept.stream().anyMatch(c -> EARLY_DEFENSE.contains(c.getName()));
+        if (size >= 7 && fast && !holds) {
+            keep = false; // against burn with many creatures a hand without an early defence loses the race
+        } else if (size >= 7) {
             // three or four lands with white are a keep on their own; two lands need a play for Oswald
             keep = white && (lands == 3 || lands == 4 || lands == 2 && act);
         } else if (size == 6) {
