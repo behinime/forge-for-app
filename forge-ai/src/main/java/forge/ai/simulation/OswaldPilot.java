@@ -781,6 +781,16 @@ public final class OswaldPilot {
                 return null;
             }
         }
+        // against burn: Absolute Law (no creature can be burnt any more), then Crimson Acolyte, before Oswald
+        if (opp.burnDeck()) {
+            for (final String shield : Arrays.asList("Absolute Law", "Crimson Acolyte")) {
+                final SpellAbility w = spellOf(all, shield);
+                if (w != null && mine(ai, shield) == null && inHand(ai, shield) != null && playable(ai, w)) {
+                    log(ai, shield + " before Oswald against burn");
+                    return w;
+                }
+            }
+        }
         // against burn with many creatures Oswald dies at once: the Bridge or the Meekstone from the hand come first
         if (opp.burnDeck() && opp.swarmOrAggro()) {
             for (final String wall : Arrays.asList("Ensnaring Bridge", "Meekstone")) {
@@ -883,7 +893,7 @@ public final class OswaldPilot {
     /** What a seven-card hand needs against the fastest decks: a wall, the way to find it, or cheap removal. */
     static final Set<String> EARLY_DEFENSE = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Meekstone", "Enlightened Tutor",
             "Urza's Saga", "Portable Hole", "Swords to Plowshares", "Path to Exile", "On Thin Ice", "Solitude",
-            "Burrenton Forge-Tender", "Shield Sphere", "Pacification Array", "Dusk Rose Reliquary", "Authority of the Consuls"));
+            "Burrenton Forge-Tender", "Shield Sphere", "Pacification Array", "Absolute Law", "Crimson Acolyte", "Dusk Rose Reliquary", "Authority of the Consuls"));
 
     static final String HOPE = "Hope of Ghirapur";
 
@@ -959,7 +969,7 @@ public final class OswaldPilot {
             "Hope of Ghirapur", "Thraben Inspector", "Novice Inspector", "Servo Schematic", "Stoneforge Mystic"));
     static final Set<String> PROTECT_HAND = new HashSet<>(Arrays.asList(ABOLISHER, SILENCE, CHANT, "Hope of Ghirapur", SCEPTER,
             "Winter Orb", "Esper Sentinel", "Giver of Runes", "Mother of Runes", "Enlightened Tutor", "Tangle Wire",
-            "Benevolent Bodyguard", "Skrelv, Defector Mite"));
+            "Benevolent Bodyguard", "Skrelv, Defector Mite", "Voice of Victory"));
     static final Set<String> STAX_HAND = new HashSet<>(Arrays.asList("Winter Orb", "Static Orb", "Tangle Wire", SCEPTER, CHANT,
             SILENCE, "Esper Sentinel", "Palantír of Orthanc", "Scroll Rack", "Tezzeret, Cruel Captain", "Urza's Saga",
             "Nettlecyst", "Stoneforge Mystic", "Enlightened Tutor", "Torpor Orb", "Winter Moon", "Ensnaring Bridge",
@@ -1538,6 +1548,23 @@ public final class OswaldPilot {
             return null;
         }
         final boolean leaves = top.getApi() == ApiType.ChangeZone || top.getApi() == ApiType.ChangeZoneAll;
+        final Card acolyte = mine(ai, "Crimson Acolyte");
+        if (acolyte != null && top.getHostCard().getColor().hasRed()) {
+            final SpellAbility sa = abilityOf(all, acolyte, ApiType.Protection);
+            if (sa != null) {
+                for (final Card t : top.getTargets().getTargetCards()) {
+                    if (t.getController() != ai || !(OSWALD.equals(t.getName()) || SERVANT.equals(t.getName()))) {
+                        continue;
+                    }
+                    sa.resetTargets();
+                    if (sa.canTarget(t) && sa.getTargets().add(t) && playable(ai, sa)) {
+                        log(ai, "Crimson Acolyte protects " + t.getName() + " from " + top.getHostCard().getName());
+                        return sa;
+                    }
+                    sa.resetTargets();
+                }
+            }
+        }
         final Card tender = mine(ai, "Burrenton Forge-Tender");
         if (tender != null && !leaves && top.getHostCard().getColor().hasRed()) {
             final SpellAbility sa = abilityOf(all, tender, ApiType.ChooseSource);

@@ -527,4 +527,31 @@ public class OswaldPilotTest extends FlatMcTestBase {
         at(PhaseType.MAIN1, ai);
         AssertJUnit.assertFalse("Painter's Servant".equals(hostOf(OswaldPilot.sureCast(ai, plays()))));
     }
+
+    @Test
+    public void crimsonAcolyteProtectsOswaldFromTheBolt() {
+        aggroOpponent();
+        put("Crimson Acolyte", ai, ZoneType.Battlefield).setSickness(false);
+        final Card bolt = put("Lightning Bolt", opp, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        final SpellAbility sa = bolt.getFirstSpellAbility();
+        sa.setActivatingPlayer(opp);
+        sa.getTargets().add(oswald);
+        game.getStack().add(sa);
+        final SpellAbility answer = OswaldPilot.respond(ai, plays());
+        AssertJUnit.assertEquals("Crimson Acolyte", hostOf(answer));
+        AssertJUnit.assertTrue(answer.getTargets().contains(oswald));
+    }
+
+    @Test
+    public void absoluteLawComesBeforeOswaldAgainstBurn() {
+        put("Lightning Bolt", 12, opp, ZoneType.Library);
+        put("Goblin Guide", 25, opp, ZoneType.Library);
+        put("Mountain", 15, opp, ZoneType.Library);
+        game.getAction().moveTo(ZoneType.Command, oswald, null, null);
+        put("Absolute Law", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertEquals("Absolute Law", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
 }
