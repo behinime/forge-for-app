@@ -785,7 +785,7 @@ public final class OswaldPilot {
         if (opp.burnDeck()) {
             for (final String shield : Arrays.asList("Absolute Law", "Crimson Acolyte")) {
                 final SpellAbility w = spellOf(all, shield);
-                if (w != null && mine(ai, shield) == null && inHand(ai, shield) != null && playable(ai, w)) {
+                if (w != null && !("Absolute Law".equals(shield) && servantNamesRed(ai)) && mine(ai, shield) == null && inHand(ai, shield) != null && playable(ai, w)) {
                     log(ai, shield + " before Oswald against burn");
                     return w;
                 }
@@ -984,6 +984,11 @@ public final class OswaldPilot {
             case PROTECT: return PROTECT_HAND;
             default: return STAX_HAND;
         }
+    }
+
+    static boolean servantNamesRed(final Player ai) {
+        final Card servant = mine(ai, SERVANT);
+        return servant != null && servant.hasChosenColor() && servant.getChosenColors().contains("red");
     }
 
     static final String ZIRDA = "Zirda, the Dawnwaker";
@@ -2097,6 +2102,9 @@ public final class OswaldPilot {
         if (sa.isAbility() && HOPE.equals(n)) {
             return true; // only the pilot sacrifices it
         }
+        if (sa.isSpell() && "Absolute Law".equals(n) && servantNamesRed(ai)) {
+            return true; // everything is red already: the Law would shield every creature from all our cards
+        }
         if (sa.isSpell() && ARMAGEDDONS.contains(n)) {
             return !armageddonTime(ai);
         }
@@ -2134,7 +2142,11 @@ public final class OswaldPilot {
         if (!active(ai)) {
             return null;
         }
-        final String c = opp(ai).mainColor;
+        String c = opp(ai).mainColor;
+        if ("red".equals(c) && have(ai, "Absolute Law")) {
+            // with Absolute Law a red world gives every creature protection from all our own cards
+            c = choices.contains("green") ? "green" : c;
+        }
         if (c != null && choices.contains(c)) {
             log(ai, "Painter's Servant names " + c);
             return c;
