@@ -441,8 +441,14 @@ public final class OswaldPilot {
         if (("Winter Orb".equals(name) || "Static Orb".equals(name)) && !barrier && have(ai, SERVANT) && have(ai, GRINDSTONE)) {
             return false; // both halves of the kill are at hand: the mana goes to Grindstone, not under an Orb
         }
+        if (vsDeadpool(ai) && ("Winter Orb".equals(name) || "Static Orb".equals(name) || "Tangle Wire".equals(name))) {
+            return false; // his cheap removal and creatures do not care: the locks only slow the kill down
+        }
         switch (name) {
             case "Winter Orb":
+                if (opp.counterDeck() && count(mineBf, Card::isLand) >= 2 && count(theirsBf, Card::isLand) >= 2) {
+                    return true; // under the Orb nobody keeps counterspell mana open: it comes before Oswald
+                }
                 return barrier && boardHeld(ai) || mine(ai, OSWALD) != null && boardHeld(ai)
                         && count(mineBf, Card::isLand) >= 2;
             case "Static Orb":
@@ -770,6 +776,15 @@ public final class OswaldPilot {
                 }
             }
         }
+        // against counterspells: Winter Orb before Oswald (their mana for counterspells dries up)
+        if (opp.counterDeck() && mine(ai, "Winter Orb") == null && inHand(ai, "Winter Orb") != null
+                && lockTime(ai, "Winter Orb", opp)) {
+            final SpellAbility orb = spellOf(all, "Winter Orb");
+            if (orb != null && playable(ai, orb)) {
+                log(ai, "Winter Orb before Oswald against counterspells");
+                return orb;
+            }
+        }
         // against counterspells: Silence or Orim's Chant first when the mana pays both, else one more land for it
         if (opp.counterDeck() && !protectedNow(ai)) {
             final SpellAbility guard = protection(ai, all, osw.getPayCosts().getTotalMana().getCMC());
@@ -991,6 +1006,16 @@ public final class OswaldPilot {
         return servant != null && servant.hasChosenColor("red");
     }
 
+    /** Deadpool, Trading Card: cheap removal and creatures the locks do not stop. The kill from the hand is the plan. */
+    static boolean vsDeadpool(final Player ai) {
+        for (final Card c : opponent(ai).getCommanders()) {
+            if (MetaPilot.DEADPOOL.equals(c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static final String ZIRDA = "Zirda, the Dawnwaker";
     static final List<String> ARMAGEDDONS = Arrays.asList("Armageddon", "Ravages of War");
 
@@ -1091,7 +1116,7 @@ public final class OswaldPilot {
             return false;
         }
         final long lands = ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count();
-        if (lands >= 4) {
+        if (lands >= 6) {
             return false;
         }
         boolean open = false;
@@ -1125,9 +1150,9 @@ public final class OswaldPilot {
         }
         switch (n) {
             case GRINDSTONE:
-                return grind ? 0 : servant ? 100 : opp.comboFirst() ? 80 : 15;
+                return grind ? 0 : servant ? 100 : opp.comboFirst() || vsDeadpool(ai) ? 80 : 15;
             case SERVANT:
-                return servant ? 0 : holdServant(ai, opp, 1) ? 0 : grind ? 100 : opp.comboFirst() ? 80 : 45;
+                return servant ? 0 : holdServant(ai, opp, 1) ? 0 : grind ? 100 : opp.comboFirst() || vsDeadpool(ai) ? 80 : 45;
             case "Nettlecyst":
                 return mine(ai, n) != null ? 0 : opp.controlDeck() || mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null ? 65 : 45;
             case "Meekstone": {
@@ -2231,8 +2256,10 @@ public final class OswaldPilot {
         if (size >= 7 && !holds && !(white && act && (lands == 3 || lands == 4))) {
             keep = false; // seven cards with neither a card of the plan nor a sound start: six cards find it more often
         } else if (size >= 7) {
-            // three or four lands with white are a keep on their own; two lands need a play for Oswald
-            keep = white && (lands == 3 || lands == 4 || lands == 2 && act);
+            // three or four lands with white are a keep on their own; two lands need a play for Oswald, and are
+            // not enough against counterspells and against Deadpool, where the fourth land decides
+            final boolean needLands = plan == Plan.PROTECT || vsDeadpool(ai);
+            keep = white && (lands == 3 || lands == 4 || lands == 2 && act && !needLands);
         } else if (size == 6) {
             keep = lands >= 2 && white;
         } else {
