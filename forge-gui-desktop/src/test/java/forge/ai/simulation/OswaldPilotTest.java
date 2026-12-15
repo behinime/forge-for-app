@@ -126,6 +126,36 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void grindstoneIsNeverFoodForOswald() {
+        aggroOpponent();
+        at(PhaseType.MAIN1, ai);
+        put("Grindstone", ai, ZoneType.Battlefield);
+        put("Painter's Servant", ai, ZoneType.Library);
+        AssertJUnit.assertEquals("nothing", hostOf(OswaldPilot.sureCast(ai, plays())));
+        put("Grindstone", ai, ZoneType.Hand);
+        AssertJUnit.assertEquals("nothing", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void scrollRackCleansTheHandOnlyBeforeAShuffle() {
+        aggroOpponent();
+        at(PhaseType.MAIN1, ai);
+        put("Snow-Covered Plains", 2, ai, ZoneType.Battlefield);
+        put("Scroll Rack", ai, ZoneType.Battlefield);
+        final Card spare = put("Snow-Covered Plains", ai, ZoneType.Hand);
+        put("Painter's Servant", ai, ZoneType.Hand);
+        oswald.setTapped(true);
+        AssertJUnit.assertEquals("nothing", hostOf(OswaldPilot.sureCast(ai, plays())));
+        oswald.setTapped(false);
+        put("Shield Sphere", ai, ZoneType.Battlefield);
+        put("Ensnaring Bridge", ai, ZoneType.Library);
+        final SpellAbility sa = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Scroll Rack", hostOf(sa));
+        AssertJUnit.assertEquals(spare, OswaldPilot.rackPick(ai, ai.getCardsIn(ZoneType.Hand)));
+        AssertJUnit.assertNull(OswaldPilot.rackPick(ai, ai.getCardsIn(ZoneType.Hand)));
+    }
+
+    @Test
     public void oswaldNeverSacrificesPainterServant() {
         aggroOpponent();
         at(PhaseType.MAIN1, ai);

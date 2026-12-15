@@ -339,6 +339,10 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
+        sa = rackStep(ai, all, opp);
+        if (sa != null) {
+            return sa;
+        }
         sa = oswaldStep(ai, all, opp);
         if (sa != null) {
             return sa;
@@ -817,11 +821,19 @@ public final class OswaldPilot {
         if (c.isToken()) {
             return 0;
         }
-        if (SERVANT.equals(n) || GRINDSTONE.equals(n) && have(ai, SERVANT)) {
-            return Integer.MAX_VALUE;
+        if (SERVANT.equals(n) || GRINDSTONE.equals(n) || SCEPTER.equals(n)) {
+            return Integer.MAX_VALUE; // the halves of the kill and the Scepter are never food for Oswald
         }
-        if (SCEPTER.equals(n) && (!c.getImprintedCards().isEmpty() || inHand(ai, CHANT) != null || inHand(ai, SILENCE) != null)) {
-            return Integer.MAX_VALUE;
+        if ("Torpor Orb".equals(n)) {
+            for (final Card cmd : opponent(ai).getCommanders()) {
+                if ("Atraxa, Grand Unifier".equals(cmd.getName()) || "Aragorn, King of Gondor".equals(cmd.getName())) {
+                    return Integer.MAX_VALUE;
+                }
+            }
+            return 30;
+        }
+        if (RACK.equals(n)) {
+            return 25;
         }
         if ("Relic Barrier".equals(n) && (have(ai, "Winter Orb") || have(ai, "Static Orb"))) {
             return Integer.MAX_VALUE;
@@ -961,6 +973,99 @@ public final class OswaldPilot {
             log(ai, "feeds Oswald with " + best.getHostCard().getName());
         }
         return best;
+    }
+
+    // ------------------------------------------------------------------------------------ Scroll Rack
+    static final String RACK = "Scroll Rack";
+    static final Set<String> FETCHES = new HashSet<>(Arrays.asList("Arid Mesa", "Flooded Strand", "Marsh Flats",
+            "Windswept Heath", "Prismatic Vista"));
+    /** The cards the current activation of Scroll Rack puts back, read when the ability asks for them. */
+    private static final Map<Player, List<Card>> RACK_OUT = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** The cards in hand that do nothing now: spare lands, locks whose time has not come, hate and fetch targets already met. */
+    static List<Card> rackJunk(final Player ai, final Opp opp) {
+        final List<Card> junk = new java.util.ArrayList<>();
+        final int lands = count(ai.getCardsIn(ZoneType.Battlefield), Card::isLand);
+        int landsKept = lands >= 6 ? 0 : lands >= 4 ? 1 : 9;
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            final String n = c.getName();
+            if (c.isLand()) {
+                if (landsKept-- <= 0) {
+                    junk.add(c);
+                }
+                continue;
+            }
+            if (SERVANT.equals(n) || GRINDSTONE.equals(n) || SCEPTER.equals(n) || CHANT.equals(n) || SILENCE.equals(n)
+                    || PROTECTION.contains(n) || COMBAT_LOCKS.contains(n)) {
+                continue;
+            }
+            if (SYMMETRIC_LOCKS.contains(n) ? !lockTime(ai, n, opp) : mine(ai, n) != null || want(ai, c, opp) <= 15) {
+                junk.add(c);
+            }
+        }
+        return junk;
+    }
+
+    /** A search that shuffles the library can follow this turn, with the mana left after Scroll Rack. */
+    static boolean shuffleFollows(final Player ai, final int manaLeft) {
+        final Card oswald = mine(ai, OSWALD);
+        if (oswald != null && !oswald.isTapped() && !oswald.isSick() && manaLeft >= 1
+                && count(ai.getCardsIn(ZoneType.Battlefield), c -> c.isArtifact() && !c.isLand() && !RACK.equals(c.getName())) > 0) {
+            return true;
+        }
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (FETCHES.contains(c.getName()) && !c.isTapped()
+                    || "Expedition Map".equals(c.getName()) && !c.isTapped() && manaLeft >= 2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Scroll Rack cleans the hand only when a shuffle follows, so the cards put back are not drawn again. */
+    static SpellAbility rackStep(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        final Card rack = mine(ai, RACK);
+        if (rack == null || rack.isTapped()) {
+            return null;
+        }
+        final int mana = forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false);
+        if (mana < 1 || !shuffleFollows(ai, mana - 1)) {
+            return null;
+        }
+        final List<Card> junk = rackJunk(ai, opp);
+        if (junk.isEmpty() || junk.size() > ai.getCardsIn(ZoneType.Library).size()) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            if (sa != null && rack.equals(sa.getHostCard()) && sa.isAbility() && sa.getApi() == ApiType.ChangeZone && playable(ai, sa)) {
+                RACK_OUT.put(ai, junk);
+                log(ai, "Scroll Rack puts back " + junk + " before a shuffle");
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    /** True when the choice belongs to an activation of Scroll Rack by the pilot. */
+    public static boolean rackChoice(final Player ai, final SpellAbility sa) {
+        return active(ai) && sa != null && sa.getHostCard() != null && RACK.equals(sa.getHostCard().getName());
+    }
+
+    /** The next card Scroll Rack puts back, or null when the planned ones are all gone. */
+    public static Card rackPick(final Player ai, final CardCollectionView options) {
+        final List<Card> out = RACK_OUT.get(ai);
+        if (out == null) {
+            return null;
+        }
+        for (final java.util.Iterator<Card> it = out.iterator(); it.hasNext();) {
+            final Card c = it.next();
+            it.remove();
+            if (options.contains(c)) {
+                return c;
+            }
+        }
+        RACK_OUT.remove(ai);
+        return null;
     }
 
     /** Getting closer to the missing half of the kill: the artifact one below it in mana value. */
@@ -1161,6 +1266,9 @@ public final class OswaldPilot {
         }
         if (sa.isSpell() && SYMMETRIC_LOCKS.contains(n)) {
             return !lockTime(ai, n, opp);
+        }
+        if (sa.isAbility() && RACK.equals(n)) {
+            return true; // only the pilot uses it, right before a shuffle
         }
         if (sa.isAbility() && "Relic Barrier".equals(n)) {
             return true; // only the pilot uses it, on its own Orb at the opponent's end step

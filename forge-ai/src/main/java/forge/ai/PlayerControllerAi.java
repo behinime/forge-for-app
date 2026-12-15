@@ -478,6 +478,9 @@ public class PlayerControllerAi extends PlayerController {
 
     @Override
     public boolean confirmAction(SpellAbility sa, PlayerActionConfirmMode mode, String message, List<String> options, Card cardToShow, Map<String, Object> params) {
+        if (mode == PlayerActionConfirmMode.ChangeZoneGeneral && forge.ai.simulation.OswaldPilot.rackChoice(player, sa)) {
+            return true; // Scroll Rack: no more cards to put back
+        }
         return getAi().confirmAction(sa, mode, message, params);
     }
 
@@ -2072,6 +2075,9 @@ public class PlayerControllerAi extends PlayerController {
             String selectPrompt, boolean isOptional, Player decider) {
         if (delayedReveal != null) {
             reveal(delayedReveal);
+        }
+        if (decider == player && forge.ai.simulation.OswaldPilot.rackChoice(player, sa)) {
+            return forge.ai.simulation.OswaldPilot.rackPick(player, fetchList);
         }
         return brains.chooseCardToHiddenOriginChangeZone(destination, origin, sa, fetchList, player, decider);
     }
