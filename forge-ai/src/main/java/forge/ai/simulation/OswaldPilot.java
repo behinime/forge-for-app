@@ -87,8 +87,8 @@ public final class OswaldPilot {
             return false;
         }
         for (final Card c : ai.getCommanders()) {
-            if (OSWALD.equals(c.getName())) {
-                return true;
+            if (OSWALD.equals(c.getName()) || ZIRDA.equals(c.getName())) {
+                return true; // Zirda: the red-white build of the same deck, with Oswald among the 99
             }
         }
         return false;
@@ -342,6 +342,14 @@ public final class OswaldPilot {
             return sa;
         }
         sa = castOswald(ai, all, opp);
+        if (sa != null) {
+            return sa;
+        }
+        sa = castZirda(ai, all);
+        if (sa != null) {
+            return sa;
+        }
+        sa = armageddon(ai, all);
         if (sa != null) {
             return sa;
         }
@@ -806,6 +814,67 @@ public final class OswaldPilot {
     }
 
     static final String SHIELD = "Cathar's Shield";
+
+    static final String ZIRDA = "Zirda, the Dawnwaker";
+    static final List<String> ARMAGEDDONS = Arrays.asList("Armageddon", "Ravages of War");
+
+    /** Zirda from the command zone as soon as the mana is there (the first two casts; later the rest of the AI decides). */
+    static SpellAbility castZirda(final Player ai, final List<SpellAbility> all) {
+        if (mine(ai, ZIRDA) != null) {
+            return null;
+        }
+        for (final SpellAbility s : all) {
+            final Card h = s == null ? null : s.getHostCard();
+            if (h != null && s.isSpell() && ZIRDA.equals(h.getName()) && h.isInZone(ZoneType.Command)
+                    && ai.getCommanderCast(h) <= 1 && playable(ai, s)) {
+                log(ai, "casts Zirda");
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** Mana that survives an Armageddon: permanents that are no land and make mana. */
+    static int manaWithoutLands(final Player ai) {
+        int n = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            n += !c.isLand() && !c.getManaAbilities().isEmpty() ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** Armageddon when the table is ours afterwards: mana without lands, or the board in hand (Bridge, more power). */
+    static boolean armageddonTime(final Player ai) {
+        final Player o = opponent(ai);
+        int oppLands = 0;
+        for (final Card c : o.getCardsIn(ZoneType.Battlefield)) {
+            oppLands += c.isLand() ? 1 : 0;
+        }
+        if (oppLands < 3) {
+            return false;
+        }
+        int mine = 0;
+        int theirs = 0;
+        for (final Card c : ai.getCreaturesInPlay()) {
+            mine += c.getNetPower();
+        }
+        for (final Card c : o.getCreaturesInPlay()) {
+            theirs += c.getNetPower();
+        }
+        final boolean held = mine(ai, "Ensnaring Bridge") != null || mine > theirs && mine >= 3;
+        return manaWithoutLands(ai) >= 2 && manaWithoutLands(ai) > manaWithoutLands(o) && theirs <= mine + 2 || held;
+    }
+
+    static SpellAbility armageddon(final Player ai, final List<SpellAbility> all) {
+        for (final String n : ARMAGEDDONS) {
+            final SpellAbility s = spellOf(all, n);
+            if (s != null && armageddonTime(ai) && playable(ai, s)) {
+                log(ai, "casts " + n + " with " + manaWithoutLands(ai) + " mana that stays");
+                return s;
+            }
+        }
+        return null;
+    }
 
     static SpellAbility equip(final Player ai, final List<SpellAbility> all, final Card boots, final Card oswald) {
         if (oswald == null || boots == null || oswald.equals(boots.getEquipping())) {
@@ -1776,6 +1845,9 @@ public final class OswaldPilot {
         }
         if (sa.isSpell() && SERVANT.equals(n) && holdServant(ai, opp, 2)) {
             return true; // the Servant waits for the turn of the kill
+        }
+        if (sa.isSpell() && ARMAGEDDONS.contains(n)) {
+            return !armageddonTime(ai);
         }
         if (sa.isSpell() && "Cataclysm".equals(n)) {
             return true; // only when the pilot decides it costs the opponent more
