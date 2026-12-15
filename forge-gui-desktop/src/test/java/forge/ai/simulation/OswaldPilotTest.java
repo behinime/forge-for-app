@@ -498,6 +498,11 @@ public class OswaldPilotTest extends FlatMcTestBase {
         final Card needle = put("Pithing Needle", ai, ZoneType.Battlefield);
         final Card sphere = put("Shield Sphere", ai, ZoneType.Battlefield);
         final OswaldPilot.Opp o = OswaldPilot.opp(ai);
+        // nothing held back: a rung of last resort, still above the plain rungs
+        AssertJUnit.assertTrue(OswaldPilot.keep(ai, needle, o) > OswaldPilot.keep(ai, sphere, o));
+        AssertJUnit.assertTrue(OswaldPilot.keep(ai, needle, o) < 50);
+        // it holds back the commander's ability: only the kill is worth it
+        opp.addCommander(put("Krenko, Mob Boss", opp, ZoneType.Command));
         AssertJUnit.assertTrue(OswaldPilot.keep(ai, needle, o) > OswaldPilot.keep(ai, sphere, o) + 50);
     }
 

@@ -942,6 +942,9 @@ public final class OswaldPilot {
     enum Plan { WALL, COMBO, PROTECT, STAX }
 
     static Plan plan(final Opp opp) {
+        if (opp.counterDeck()) {
+            return Plan.PROTECT; // also when the deck burns (Aragorn): the counterspells decide how the kill is cast
+        }
         if (opp.burnDeck() && opp.swarmOrAggro()) {
             return Plan.WALL;
         }
@@ -1245,20 +1248,29 @@ public final class OswaldPilot {
         if (HOPE.equals(n) && answersDeck(opp)) {
             return 70;
         }
-        // utilities are no rungs of the ladder: only the kill is worth them
+        // utilities are rungs of the ladder only when Oswald has nothing else (25 is above every plain rung) and
+        // giving them up frees no bigger threat of the opponent; while they hold something back only the kill
+        // (a goal worth 100) is worth them
         if (("Pithing Needle".equals(n) || "Disruptor Flute".equals(n)) && c.isInZone(ZoneType.Battlefield)) {
-            return 80;
+            boolean holdsBack = false;
+            for (final Card cmd : opponent(ai).getCommanders()) {
+                holdsBack |= hasActivated(cmd);
+            }
+            return holdsBack ? 80 : 25;
         }
         if ("Meekstone".equals(n)) {
-            boolean big = opp.swarmOrAggro();
+            boolean big = false;
             for (final Card oc : opponent(ai).getCreaturesInPlay()) {
                 big |= oc.getNetPower() >= 3;
             }
-            return big ? 80 : 50;
+            for (final Card cmd : opponent(ai).getCommanders()) {
+                big |= cmd.getNetPower() >= 3;
+            }
+            return big ? 80 : 25;
         }
         if ("Pacification Array".equals(n)) {
             return have(ai, "Winter Orb") || have(ai, "Static Orb") ? Integer.MAX_VALUE
-                    : opponent(ai).getCreaturesInPlay().isEmpty() ? 50 : 80;
+                    : opponent(ai).getCreaturesInPlay().isEmpty() ? 25 : 80;
         }
         if ("Relic Barrier".equals(n) && (have(ai, "Winter Orb") || have(ai, "Static Orb"))) {
             return Integer.MAX_VALUE;
@@ -2177,8 +2189,8 @@ public final class OswaldPilot {
         if (plan != null) {
             log(ai, "plan " + plan);
         }
-        if (size >= 7 && !holds) {
-            keep = false; // seven cards without one card of the plan against this deck: six cards find it more often
+        if (size >= 7 && !holds && !(white && act && (lands == 3 || lands == 4))) {
+            keep = false; // seven cards with neither a card of the plan nor a sound start: six cards find it more often
         } else if (size >= 7) {
             // three or four lands with white are a keep on their own; two lands need a play for Oswald
             keep = white && (lands == 3 || lands == 4 || lands == 2 && act);
