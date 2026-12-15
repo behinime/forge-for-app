@@ -2049,13 +2049,13 @@ public final class OswaldPilot {
                 return named(options, goal);
             }
         }
-        if ("Stoneforge Mystic".equals(hn)) {
+        if ("Stoneforge Mystic".equals(hn) || "Cloud, Midgar Mercenary".equals(hn)) {
             final boolean danger = opp.removalDeck() || opp.burnDeck();
             for (final String n : danger ? Arrays.asList("Mithril Coat", "Lightning Greaves", "Swiftfoot Boots", "Nettlecyst")
                     : Arrays.asList("Lightning Greaves", "Nettlecyst", "Mithril Coat", "Swiftfoot Boots")) {
                 final Card c = named(options, n);
                 if (c != null && !have(ai, n)) {
-                    log(ai, "Stoneforge Mystic finds " + n);
+                    log(ai, hn + " finds " + n);
                     return c;
                 }
             }
