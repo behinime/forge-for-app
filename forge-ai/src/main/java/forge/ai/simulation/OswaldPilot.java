@@ -341,11 +341,16 @@ public final class OswaldPilot {
         if (!myMain) {
             return null;
         }
-        sa = assemble(ai, all, opp);
+        sa = hopeStep(ai, all, opp);
         if (sa != null) {
             return sa;
         }
-        sa = castOswald(ai, all, opp);
+        final boolean afterHope = hopeWillConnect(ai, opp); // the kill and Oswald wait for the second main phase
+        sa = afterHope ? null : assemble(ai, all, opp);
+        if (sa != null) {
+            return sa;
+        }
+        sa = afterHope ? null : castOswald(ai, all, opp);
         if (sa != null) {
             return sa;
         }
@@ -880,6 +885,94 @@ public final class OswaldPilot {
             "Urza's Saga", "Portable Hole", "Swords to Plowshares", "Path to Exile", "On Thin Ice", "Solitude",
             "Burrenton Forge-Tender", "Shield Sphere", "Pacification Array", "Dusk Rose Reliquary", "Authority of the Consuls"));
 
+    static final String HOPE = "Hope of Ghirapur";
+
+    static boolean answersDeck(final Opp opp) {
+        return opp.hate() || opp.removalDeck() || opp.burnDeck();
+    }
+
+    /** Hope of Ghirapur is about to hit: untapped, able to attack, no flyer or reach creature to stop it. */
+    static boolean hopeWillConnect(final Player ai, final Opp opp) {
+        final Card hope = mine(ai, HOPE);
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (hope == null || hope.isTapped() || hope.isSick() || !answersDeck(opp) || !ph.isPlayerTurn(ai) || !ph.is(PhaseType.MAIN1)) {
+            return false;
+        }
+        for (final Card c : opponent(ai).getCreaturesInPlay()) {
+            if (!c.isTapped() && (c.hasKeyword(forge.game.keyword.Keyword.FLYING) || c.hasKeyword(forge.game.keyword.Keyword.REACH))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * After Hope of Ghirapur has hit, in the second main phase: sacrificed when the opponent's deck has answers and
+     * Oswald or a piece of the kill is about to come down or to be defended through the opponent's turn.
+     */
+    static SpellAbility hopeStep(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        final Card hope = mine(ai, HOPE);
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (hope == null || !answersDeck(opp) || !ph.isPlayerTurn(ai) || !ph.is(PhaseType.MAIN2)) {
+            return null;
+        }
+        final boolean worth = mine(ai, OSWALD) != null || mine(ai, SERVANT) != null || inHand(ai, SERVANT) != null
+                || inHand(ai, GRINDSTONE) != null || spellOf(all, OSWALD) != null;
+        final SpellAbility sa = worth ? abilityOf(all, hope, ApiType.Effect) : null;
+        if (sa == null) {
+            return null;
+        }
+        sa.resetTargets();
+        final Player o = opponent(ai);
+        if (sa.canTarget(o) && sa.getTargets().add(o) && playable(ai, sa)) {
+            log(ai, "Hope of Ghirapur: no noncreature spells for the opponent until the next turn");
+            return sa;
+        }
+        sa.resetTargets();
+        return null;
+    }
+
+    /**
+     * The four plans of the deck, one per kind of opposing deck:
+     * WALL against burn with many creatures (Bridge, Meekstone and removal first, Oswald only with the Boots);
+     * COMBO against creature decks without answers (the kill as fast as it comes);
+     * PROTECT against counterspells (Silence, Abolisher, Hope of Ghirapur, then the kill; Winter Orb on their mana);
+     * STAX against control and removal-heavy midrange (locks and the Scepter, the kill behind them).
+     */
+    enum Plan { WALL, COMBO, PROTECT, STAX }
+
+    static Plan plan(final Opp opp) {
+        if (opp.burnDeck() && opp.swarmOrAggro()) {
+            return Plan.WALL;
+        }
+        if (opp.comboFirst()) {
+            return Plan.COMBO;
+        }
+        return opp.counterDeck() ? Plan.PROTECT : Plan.STAX;
+    }
+
+    static final Set<String> COMBO_HAND = new HashSet<>(Arrays.asList(SERVANT, GRINDSTONE, "Enlightened Tutor", "Urza's Saga",
+            "Ornithopter", "Phyrexian Walker", "Shield Sphere", "Nesting Bot", "Arcum's Astrolabe", "Portable Hole",
+            "Hope of Ghirapur", "Thraben Inspector", "Novice Inspector", "Servo Schematic", "Stoneforge Mystic"));
+    static final Set<String> PROTECT_HAND = new HashSet<>(Arrays.asList(ABOLISHER, SILENCE, CHANT, "Hope of Ghirapur", SCEPTER,
+            "Winter Orb", "Esper Sentinel", "Giver of Runes", "Mother of Runes", "Enlightened Tutor", "Tangle Wire",
+            "Benevolent Bodyguard", "Skrelv, Defector Mite"));
+    static final Set<String> STAX_HAND = new HashSet<>(Arrays.asList("Winter Orb", "Static Orb", "Tangle Wire", SCEPTER, CHANT,
+            SILENCE, "Esper Sentinel", "Palantír of Orthanc", "Scroll Rack", "Tezzeret, Cruel Captain", "Urza's Saga",
+            "Nettlecyst", "Stoneforge Mystic", "Enlightened Tutor", "Torpor Orb", "Winter Moon", "Ensnaring Bridge",
+            "Mother of Runes", "Giver of Runes", "Lightning Greaves", "Swiftfoot Boots", "Lavaspur Boots", "Mithril Coat",
+            SERVANT, GRINDSTONE));
+
+    /** The cards one of which a seven-card hand must hold for the plan against this opponent. */
+    static Set<String> planHand(final Plan plan) {
+        switch (plan) {
+            case WALL: return EARLY_DEFENSE;
+            case COMBO: return COMBO_HAND;
+            case PROTECT: return PROTECT_HAND;
+            default: return STAX_HAND;
+        }
+    }
+
     static final String ZIRDA = "Zirda, the Dawnwaker";
     static final List<String> ARMAGEDDONS = Arrays.asList("Armageddon", "Ravages of War");
 
@@ -1120,7 +1213,7 @@ public final class OswaldPilot {
                 // with an Orb in play it taps the Orb at the opponent's end step: only the pilot untaps everything
                 return mine(ai, n) == null && (mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null) ? 70 : 15;
             case "Hope of Ghirapur":
-                return opp.controlDeck() ? 45 : opp.counterDeck() ? 30 : 10;
+                return have(ai, n) ? 0 : plan(opp) == Plan.PROTECT ? 70 : answersDeck(opp) ? 45 : 10;
             default:
                 return c.isCreature() ? 15 : 10;
         }
@@ -1148,6 +1241,9 @@ public final class OswaldPilot {
         }
         if (RACK.equals(n)) {
             return 25;
+        }
+        if (HOPE.equals(n) && answersDeck(opp)) {
+            return 70;
         }
         // utilities are no rungs of the ladder: only the kill is worth them
         if (("Pithing Needle".equals(n) || "Disruptor Flute".equals(n)) && c.isInZone(ZoneType.Battlefield)) {
@@ -1956,6 +2052,12 @@ public final class OswaldPilot {
                 || "Lavaspur Boots".equals(n) || "Mithril Coat".equals(n))) {
             return true; // they are for Oswald and only the pilot puts them on him: no walking from creature to creature
         }
+        if (sa.isSpell() && (SERVANT.equals(n) || GRINDSTONE.equals(n) || OSWALD.equals(n)) && hopeWillConnect(ai, opp)) {
+            return true; // after the hit of Hope of Ghirapur nothing answers them
+        }
+        if (sa.isAbility() && HOPE.equals(n)) {
+            return true; // only the pilot sacrifices it
+        }
         if (sa.isSpell() && ARMAGEDDONS.contains(n)) {
             return !armageddonTime(ai);
         }
@@ -2064,16 +2166,19 @@ public final class OswaldPilot {
         final boolean white = kept.stream().anyMatch(OswaldPilot::whiteSource);
         final boolean act = kept.stream().anyMatch(OswaldPilot::action);
         final boolean keep;
-        boolean fast;
+        Plan plan;
         try {
-            final Opp opp = opp(ai);
-            fast = opp.burnDeck() && opp.swarmOrAggro();
+            plan = plan(opp(ai));
         } catch (final RuntimeException e) {
-            fast = false;
+            plan = null;
         }
-        final boolean holds = kept.stream().anyMatch(c -> EARLY_DEFENSE.contains(c.getName()));
-        if (size >= 7 && fast && !holds) {
-            keep = false; // against burn with many creatures a hand without an early defence loses the race
+        final Set<String> needed = plan == null ? null : planHand(plan);
+        final boolean holds = needed == null || kept.stream().anyMatch(c -> needed.contains(c.getName()));
+        if (plan != null) {
+            log(ai, "plan " + plan);
+        }
+        if (size >= 7 && !holds) {
+            keep = false; // seven cards without one card of the plan against this deck: six cards find it more often
         } else if (size >= 7) {
             // three or four lands with white are a keep on their own; two lands need a play for Oswald
             keep = white && (lands == 3 || lands == 4 || lands == 2 && act);

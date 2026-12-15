@@ -511,4 +511,15 @@ public class OswaldPilotTest extends FlatMcTestBase {
         final SpellAbility sa = OswaldPilot.equipBoots(ai, plays());
         AssertJUnit.assertEquals("Swiftfoot Boots", hostOf(sa));
     }
+
+    @Test
+    public void theKillWaitsForTheHitOfHopeOfGhirapur() {
+        counterOpponent();
+        put("Island", 2, opp, ZoneType.Battlefield);
+        put("Hope of Ghirapur", ai, ZoneType.Battlefield).setSickness(false);
+        put("Grindstone", ai, ZoneType.Battlefield);
+        put("Painter's Servant", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertFalse("Painter's Servant".equals(hostOf(OswaldPilot.sureCast(ai, plays()))));
+    }
 }
