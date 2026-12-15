@@ -98,7 +98,7 @@ public class MetaPilotTest extends FlatMcTestBase {
     }
 
     @Test
-    public void aGrindstoneAloneIsNotWorthTheRemoval() {
+    public void aGrindstoneOnTheTableIsRemovedAtOnce() {
         commander("Zurgo Bellstriker");
         final Card oswald = put("Oswald Fiddlebender", opp, ZoneType.Battlefield);
         opp.addCommander(oswald);
@@ -106,6 +106,20 @@ public class MetaPilotTest extends FlatMcTestBase {
         put("Mountain", 2, ai, ZoneType.Battlefield);
         put("Smash to Smithereens", ai, ZoneType.Hand);
         at(PhaseType.MAIN1, opp);
-        AssertJUnit.assertEquals("nothing", hostOf(MetaPilot.sureCast(ai, plays())));
+        AssertJUnit.assertEquals("Smash to Smithereens", hostOf(MetaPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void withACounterspellInHandTheManaStaysOpen() {
+        commander("Aragorn, King of Gondor");
+        final Card oswald = put("Oswald Fiddlebender", opp, ZoneType.Command);
+        opp.addCommander(oswald);
+        put("Island", 3, ai, ZoneType.Battlefield);
+        put("Counterspell", ai, ZoneType.Hand);
+        final Card bear = put("Grizzly Bears", ai, ZoneType.Hand);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, ai, 6);
+        AssertJUnit.assertTrue(MetaPilot.vetoed(ai, bear.getFirstSpellAbility()));
+        put("Island", 1, ai, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(MetaPilot.vetoed(ai, bear.getFirstSpellAbility()));
     }
 }

@@ -159,11 +159,14 @@ public final class MetaPilot {
             if (!OswaldPilot.active(o)) {
                 continue;
             }
+            final SpellAbility counter = counterCombo(ai, o, all);
+            if (counter != null) {
+                return counter;
+            }
             final boolean servantHere = OswaldPilot.mine(o, "Painter's Servant") != null;
             for (final String piece : COMBO_PIECES) {
                 final Card target = OswaldPilot.mine(o, piece);
-                if (target == null || "Isochron Scepter".equals(piece) && target.getImprintedCards().isEmpty()
-                        || "Grindstone".equals(piece) && !servantHere) {
+                if (target == null || "Isochron Scepter".equals(piece) && target.getImprintedCards().isEmpty()) {
                     continue;
                 }
                 for (final SpellAbility sa : all) {
@@ -183,6 +186,70 @@ public final class MetaPilot {
             }
         }
         return null;
+    }
+
+    /** What a counterspell is kept for against the Oswald deck: the commander, the pieces of the kill and of the lock. */
+    private static final List<String> COUNTER_THESE = java.util.Arrays.asList("Oswald Fiddlebender", "Painter's Servant",
+            "Grindstone", "Isochron Scepter", "Ensnaring Bridge");
+
+    /** A counterspell on the commander or on a piece of the combo of the Oswald deck, when one is on the stack. */
+    static SpellAbility counterCombo(final Player ai, final Player oswald, final List<SpellAbility> all) {
+        final forge.game.spellability.SpellAbilityStackInstance top = ai.getGame().getStack().peek();
+        if (top == null || top.getActivatingPlayer() != oswald || !top.isSpell() || top.getSourceCard() == null
+                || !COUNTER_THESE.contains(top.getSourceCard().getName())) {
+            return null;
+        }
+        final SpellAbility topSa = top.getSpellAbility();
+        for (final SpellAbility sa : all) {
+            if (sa == null || sa.getHostCard() == null || sa.getApi() != forge.game.ability.ApiType.Counter || !sa.usesTargeting()) {
+                continue;
+            }
+            sa.resetTargets();
+            if (sa.canTargetSpellAbility(topSa) && sa.getTargets().add(topSa) && OswaldPilot.playable(ai, sa)) {
+                if (System.getProperty("oswald.log") != null && !ai.getGame().isSimulationCopy()) {
+                    System.out.println("[Meta] T" + ai.getGame().getPhaseHandler().getTurn() + " " + sa.getHostCard().getName()
+                            + " counters " + top.getSourceCard().getName());
+                }
+                return sa;
+            }
+            sa.resetTargets();
+        }
+        return null;
+    }
+
+    /** The mana of the cheapest counterspell in hand (at most three mana), or 0 without one. */
+    static int counterMana(final Player ai) {
+        int best = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            final SpellAbility first = c.getFirstSpellAbility();
+            if (first != null && first.getApi() == forge.game.ability.ApiType.Counter && c.getCMC() >= 1 && c.getCMC() <= 3
+                    && (best == 0 || c.getCMC() < best)) {
+                best = c.getCMC();
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Against the Oswald deck a player with a counterspell in hand plays slowly: from the turn Oswald can come down, a
+     * spell at sorcery speed that would leave less mana than the counterspell costs waits.
+     */
+    static boolean keepsCounterMana(final Player ai, final SpellAbility sa) {
+        final Card h = sa.getHostCard();
+        if (!sa.isSpell() || h.isLand() || h.isInstant() || h.hasKeyword(forge.game.keyword.Keyword.FLASH)
+                || sa.getApi() == forge.game.ability.ApiType.Counter) {
+            return false;
+        }
+        final Game game = ai.getGame();
+        if (game.getPhaseHandler().getTurn() < 5 || !game.getPhaseHandler().isPlayerTurn(ai)) {
+            return false;
+        }
+        boolean oswald = false;
+        for (final Player o : ai.getOpponents()) {
+            oswald |= OswaldPilot.active(o);
+        }
+        final int counter = oswald ? counterMana(ai) : 0;
+        return counter > 0 && ComputerUtilMana.getAvailableManaEstimate(ai) - h.getCMC() < counter;
     }
 
     public static SpellAbility sureCast(final Player ai, final List<SpellAbility> all) {
@@ -297,7 +364,13 @@ public final class MetaPilot {
      */
     public static boolean vetoed(final Player ai, final SpellAbility sa) {
         final Card h = sa == null ? null : sa.getHostCard();
-        return h != null && sa.isSpell() && DEADPOOL.equals(h.getName()) && h.isInZone(ZoneType.Command)
+        if (h == null || ai == null || OswaldPilot.active(ai)) {
+            return false;
+        }
+        if (keepsCounterMana(ai, sa)) {
+            return true;
+        }
+        return sa.isSpell() && DEADPOOL.equals(h.getName()) && h.isInZone(ZoneType.Command)
                 && ai.getCommanderCast(h) >= 1;
     }
 

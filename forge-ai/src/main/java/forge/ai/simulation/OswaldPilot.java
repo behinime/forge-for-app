@@ -863,6 +863,9 @@ public final class OswaldPilot {
         final boolean servant = have(ai, SERVANT);
         final boolean grind = have(ai, GRINDSTONE);
         final int oppCreatures = opponent(ai).getCreaturesInPlay().size();
+        if (c.isCreature() && mine(ai, "Grafdigger's Cage") != null) {
+            return 0; // its own Cage keeps creature cards in the library: Oswald would sacrifice for nothing
+        }
         switch (n) {
             case GRINDSTONE:
                 return grind ? 0 : servant ? 100 : opp.comboFirst() ? 80 : 15;
