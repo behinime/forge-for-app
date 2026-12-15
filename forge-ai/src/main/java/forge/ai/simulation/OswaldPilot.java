@@ -801,7 +801,7 @@ public final class OswaldPilot {
             }
         }
         // against burn: Absolute Law (no creature can be burnt any more), then Crimson Acolyte, before Oswald
-        if (opp.burnDeck() && mine(ai, BARRICADE) == null && mine(ai, ASYLUM) == null) {
+        if (opp.burnDeck() && !opp.counterDeck() && mine(ai, BARRICADE) == null && mine(ai, ASYLUM) == null) {
             for (final String shield : Arrays.asList(BARRICADE, ASYLUM, "Absolute Law", "Crimson Acolyte")) {
                 final SpellAbility w = spellOf(all, shield);
                 if (w != null && !("Absolute Law".equals(shield) && servantNamesRed(ai)) && mine(ai, shield) == null && inHand(ai, shield) != null && playable(ai, w)) {
@@ -1198,7 +1198,8 @@ public final class OswaldPilot {
         }
         switch (n) {
             case GRINDSTONE:
-                return grind ? 0 : servant ? 100 : opp.comboFirst() || vsDeadpool(ai) ? 80 : 15;
+                // against counterspells Oswald's search is the way around them: the Grindstone comes from the library
+                return grind ? 0 : servant ? 100 : opp.comboFirst() || vsDeadpool(ai) || plan(opp) == Plan.PROTECT ? 80 : 15;
             case SERVANT:
                 return servant ? 0 : holdServant(ai, opp, 1) ? 0 : grind ? 100 : opp.comboFirst() || vsDeadpool(ai) ? 80 : 45;
             case "Nettlecyst":
@@ -1304,7 +1305,7 @@ public final class OswaldPilot {
                 // with an Orb in play it taps the Orb at the opponent's end step: only the pilot untaps everything
                 return mine(ai, n) == null && (mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null) ? 70 : 15;
             case BARRICADE:
-                return have(ai, n) ? 0 : opp.burnDeck() ? 85 : 20;
+                return have(ai, n) ? 0 : vsDeadpool(ai) ? 20 : plan(opp) == Plan.WALL ? 85 : opp.burnDeck() ? 40 : 20;
             case FLAIL:
                 return have(ai, n) ? 0 : opp.counterDeck() ? 75 : answersDeck(opp) ? 45 : 10;
             case ASYLUM:

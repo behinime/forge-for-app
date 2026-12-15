@@ -603,4 +603,14 @@ public class OswaldPilotTest extends FlatMcTestBase {
         final SpellAbility sa = OswaldPilot.barrierOnOrb(ai, plays());
         AssertJUnit.assertEquals("Auriok Transfixer", hostOf(sa));
     }
+
+    @Test
+    public void againstCounterspellsOswaldLooksForTheGrindstone() {
+        counterOpponent();
+        final OswaldPilot.Opp o = OswaldPilot.opp(ai);
+        final Card grind = put("Grindstone", ai, ZoneType.Library);
+        final Card barricade = put("Crystal Barricade", ai, ZoneType.Library);
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, grind, o) > OswaldPilot.want(ai, barricade, o));
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, grind, o) >= 80);
+    }
 }
