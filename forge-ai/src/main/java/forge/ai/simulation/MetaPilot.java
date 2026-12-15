@@ -94,7 +94,7 @@ public final class MetaPilot {
         deck("Phlage, Titan of Fire's Fury", mid, Cast.FREE);
         deck("Asmoranomardicadaistinaculdacar", mid, Cast.FREE);
         deck("Magda, Brazen Outlaw", aggro, Cast.ON_CURVE);
-        deck("Muxus, Goblin Grandee", null, Cast.ON_CURVE);
+        deck("Muxus, Goblin Grandee", aggro, Cast.ON_CURVE); // turbo Muxus: all in on the attack
         deck("Krenko, Mob Boss", aggro, Cast.ON_CURVE);
         deck("The Great Goblin", aggro, Cast.ON_CURVE);
         deck("Geist of Saint Traft", aggro, Cast.ON_CURVE);
