@@ -554,4 +554,53 @@ public class OswaldPilotTest extends FlatMcTestBase {
         game.getAction().checkStaticAbilities();
         AssertJUnit.assertEquals("Absolute Law", hostOf(OswaldPilot.sureCast(ai, plays())));
     }
+
+    @Test
+    public void rebuffTheWickedCountersTheRemovalOnTheGrindstone() {
+        put("Grindstone", ai, ZoneType.Battlefield);
+        put("Rebuff the Wicked", ai, ZoneType.Hand);
+        final Card shatter = put("Shatter", opp, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        final SpellAbility sa = shatter.getFirstSpellAbility();
+        sa.setActivatingPlayer(opp);
+        sa.getTargets().add(ai.getCardsIn(ZoneType.Battlefield).stream().filter(c -> c.getName().equals("Grindstone")).findFirst().get());
+        game.getStack().add(sa);
+        AssertJUnit.assertEquals("Rebuff the Wicked", hostOf(OswaldPilot.respond(ai, plays())));
+    }
+
+    @Test
+    public void galadrielsDismissalPhasesOswaldOutOfTheBolt() {
+        aggroOpponent();
+        put("Galadriel's Dismissal", ai, ZoneType.Hand);
+        final Card bolt = put("Lightning Bolt", opp, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        final SpellAbility sa = bolt.getFirstSpellAbility();
+        sa.setActivatingPlayer(opp);
+        sa.getTargets().add(oswald);
+        game.getStack().add(sa);
+        final SpellAbility answer = OswaldPilot.respond(ai, plays());
+        AssertJUnit.assertEquals("Galadriel's Dismissal", hostOf(answer));
+        AssertJUnit.assertTrue(answer.getTargets().contains(oswald));
+    }
+
+    @Test
+    public void crystalBarricadeComesBeforeOswaldAgainstBurn() {
+        put("Lightning Bolt", 12, opp, ZoneType.Library);
+        put("Goblin Guide", 25, opp, ZoneType.Library);
+        put("Mountain", 15, opp, ZoneType.Library);
+        game.getAction().moveTo(ZoneType.Command, oswald, null, null);
+        put("Crystal Barricade", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertEquals("Crystal Barricade", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void aurioksTransfixerTapsTheOrbAtTheOpponentsEndStep() {
+        put("Winter Orb", ai, ZoneType.Battlefield);
+        put("Auriok Transfixer", ai, ZoneType.Battlefield).setSickness(false);
+        at(PhaseType.END_OF_TURN, opp);
+        final SpellAbility sa = OswaldPilot.barrierOnOrb(ai, plays());
+        AssertJUnit.assertEquals("Auriok Transfixer", hostOf(sa));
+    }
 }

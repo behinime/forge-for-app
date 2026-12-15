@@ -249,6 +249,10 @@ public final class OswaldPilot {
                 return true; // the effect of Silence or Orim's Chant this turn
             }
         }
+        final Card flail = mine(ai, FLAIL);
+        if (flail != null && flail.getEquipping() != null && ai.getGame().getPhaseHandler().isPlayerTurn(ai)) {
+            return true; // Conqueror's Flail on a creature: no spells of the opponent in the pilot's turn
+        }
         return false;
     }
 
@@ -433,7 +437,7 @@ public final class OswaldPilot {
         final Player o = opponent(ai);
         final CardCollectionView mineBf = ai.getCardsIn(ZoneType.Battlefield);
         final CardCollectionView theirsBf = o.getCardsIn(ZoneType.Battlefield);
-        final boolean barrier = mine(ai, "Relic Barrier") != null;
+        final boolean barrier = mine(ai, "Relic Barrier") != null || mine(ai, TRANSFIXER) != null;
         final Card scepter = mine(ai, SCEPTER);
         final boolean scepterLock = scepter != null && !scepter.getImprintedCards().isEmpty()
                 && (CHANT.equals(scepter.getImprintedCards().get(0).getName())
@@ -495,7 +499,7 @@ public final class OswaldPilot {
             if (orb == null || orb.isTapped()) {
                 continue;
             }
-            for (final String t : Arrays.asList("Relic Barrier", "Pacification Array", "Blinkmoth Well")) {
+            for (final String t : Arrays.asList("Relic Barrier", TRANSFIXER, "Pacification Array", "Blinkmoth Well")) {
                 final Card tapper = mine(ai, t);
                 if (tapper == null || tapper.isTapped()) {
                     continue;
@@ -797,8 +801,8 @@ public final class OswaldPilot {
             }
         }
         // against burn: Absolute Law (no creature can be burnt any more), then Crimson Acolyte, before Oswald
-        if (opp.burnDeck()) {
-            for (final String shield : Arrays.asList("Absolute Law", "Crimson Acolyte")) {
+        if (opp.burnDeck() && mine(ai, BARRICADE) == null && mine(ai, ASYLUM) == null) {
+            for (final String shield : Arrays.asList(BARRICADE, ASYLUM, "Absolute Law", "Crimson Acolyte")) {
                 final SpellAbility w = spellOf(all, shield);
                 if (w != null && !("Absolute Law".equals(shield) && servantNamesRed(ai)) && mine(ai, shield) == null && inHand(ai, shield) != null && playable(ai, w)) {
                     log(ai, shield + " before Oswald against burn");
@@ -815,6 +819,10 @@ public final class OswaldPilot {
                     return w;
                 }
             }
+        }
+        final SpellAbility flailSa = flailFirst(ai, all, opp);
+        if (flailSa != null) {
+            return flailSa;
         }
         final SpellAbility grid = defenseGridFirst(ai, all, opp);
         if (grid != null) {
@@ -880,6 +888,46 @@ public final class OswaldPilot {
     }
 
     static final String SHIELD = "Cathar's Shield";
+    static final String FLAIL = "Conqueror's Flail";
+    static final String BARRICADE = "Crystal Barricade";
+    static final String ASYLUM = "Mark of Asylum";
+    static final String TRANSFIXER = "Auriok Transfixer";
+    /** What Rebuff the Wicked defends beyond Oswald and the Servant. */
+    static final Set<String> REBUFF_FOR = new HashSet<>(Arrays.asList(OSWALD, SERVANT, GRINDSTONE, SCEPTER, "Ensnaring Bridge",
+            "Winter Orb", "Static Orb", BARRICADE, FLAIL, "Grand Abolisher", "Torpor Orb"));
+
+    /**
+     * Conqueror's Flail against decks with counterspells or instant answers: cast with a creature on the table, then
+     * equipped (to the sturdiest creature that is not Oswald, so that the Greaves stay free for him).
+     */
+    static SpellAbility flailFirst(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        if (!opp.counterDeck() && !answersDeck(opp)) {
+            return null;
+        }
+        final Card flail = mine(ai, FLAIL);
+        if (flail == null) {
+            final SpellAbility cast = ai.getCreaturesInPlay().isEmpty() ? null : spellOf(all, FLAIL);
+            if (cast != null && playable(ai, cast)) {
+                log(ai, "Conqueror's Flail before the key spells");
+                return cast;
+            }
+            return null;
+        }
+        if (flail.getEquipping() != null) {
+            return null;
+        }
+        Card best = null;
+        for (final Card c : ai.getCreaturesInPlay()) {
+            if (c.hasKeyword(forge.game.keyword.Keyword.SHROUD)) {
+                continue;
+            }
+            final int v = (OSWALD.equals(c.getName()) || SERVANT.equals(c.getName()) ? 0 : 100) + c.getNetToughness();
+            if (best == null || v > (OSWALD.equals(best.getName()) || SERVANT.equals(best.getName()) ? 0 : 100) + best.getNetToughness()) {
+                best = c;
+            }
+        }
+        return equip(ai, all, flail, best);
+    }
 
     /** Silence, Orim's Chant or Grand Abolisher are in hand and one or two more lands pay them together with Oswald. */
     static boolean waitForSilence(final Player ai) {
@@ -908,7 +956,7 @@ public final class OswaldPilot {
     /** What a seven-card hand needs against the fastest decks: a wall, the way to find it, or cheap removal. */
     static final Set<String> EARLY_DEFENSE = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Meekstone", "Enlightened Tutor",
             "Urza's Saga", "Portable Hole", "Swords to Plowshares", "Path to Exile", "On Thin Ice", "Solitude",
-            "Burrenton Forge-Tender", "Shield Sphere", "Pacification Array", "Absolute Law", "Crimson Acolyte", "Dusk Rose Reliquary", "Authority of the Consuls"));
+            "Burrenton Forge-Tender", "Shield Sphere", "Pacification Array", "Absolute Law", "Crimson Acolyte", "Dusk Rose Reliquary", "Authority of the Consuls", "Crystal Barricade", "Mark of Asylum"));
 
     static final String HOPE = "Hope of Ghirapur";
 
@@ -984,7 +1032,7 @@ public final class OswaldPilot {
             "Hope of Ghirapur", "Thraben Inspector", "Novice Inspector", "Servo Schematic", "Stoneforge Mystic"));
     static final Set<String> PROTECT_HAND = new HashSet<>(Arrays.asList(ABOLISHER, SILENCE, CHANT, "Hope of Ghirapur", SCEPTER,
             "Winter Orb", "Esper Sentinel", "Giver of Runes", "Mother of Runes", "Enlightened Tutor", "Tangle Wire",
-            "Benevolent Bodyguard", "Skrelv, Defector Mite", "Voice of Victory"));
+            "Benevolent Bodyguard", "Skrelv, Defector Mite", "Voice of Victory", "Conqueror's Flail", "Rebuff the Wicked"));
     static final Set<String> STAX_HAND = new HashSet<>(Arrays.asList("Winter Orb", "Static Orb", "Tangle Wire", SCEPTER, CHANT,
             SILENCE, "Esper Sentinel", "Palantír of Orthanc", "Scroll Rack", "Tezzeret, Cruel Captain", "Urza's Saga",
             "Nettlecyst", "Stoneforge Mystic", "Enlightened Tutor", "Torpor Orb", "Winter Moon", "Ensnaring Bridge",
@@ -1085,7 +1133,7 @@ public final class OswaldPilot {
             if (sa != null && boots.equals(sa.getHostCard()) && sa.isEquip()) {
                 sa.resetTargets();
                 if (sa.canTarget(oswald) && sa.getTargets().add(oswald) && playable(ai, sa)) {
-                    log(ai, "equips " + boots.getName() + " to Oswald");
+                    log(ai, "equips " + boots.getName() + " to " + oswald.getName());
                     return sa;
                 }
                 sa.resetTargets();
@@ -1255,6 +1303,16 @@ public final class OswaldPilot {
             case "Relic Barrier":
                 // with an Orb in play it taps the Orb at the opponent's end step: only the pilot untaps everything
                 return mine(ai, n) == null && (mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null) ? 70 : 15;
+            case BARRICADE:
+                return have(ai, n) ? 0 : opp.burnDeck() ? 85 : 20;
+            case FLAIL:
+                return have(ai, n) ? 0 : opp.counterDeck() ? 75 : answersDeck(opp) ? 45 : 10;
+            case ASYLUM:
+                return have(ai, n) || have(ai, BARRICADE) ? 0 : opp.burnDeck() ? 75 : 5;
+            case "Skullclamp":
+                return have(ai, n) ? 0 : 35;
+            case "Ghost Vacuum":
+                return have(ai, n) ? 0 : opp.graveyardDeck() ? 40 : 10;
             case "Hope of Ghirapur":
                 return have(ai, n) ? 0 : plan(opp) == Plan.PROTECT ? 70 : answersDeck(opp) ? 45 : 10;
             default:
@@ -1284,6 +1342,15 @@ public final class OswaldPilot {
         }
         if (RACK.equals(n)) {
             return 25;
+        }
+        if (BARRICADE.equals(n) && opp.burnDeck() || FLAIL.equals(n) && (opp.counterDeck() || answersDeck(opp))) {
+            return Integer.MAX_VALUE; // the wall against burn and the silence in the pilot's turn are no food for Oswald
+        }
+        if ("Skullclamp".equals(n)) {
+            return 30;
+        }
+        if ("Ghost Vacuum".equals(n) && opp.graveyardDeck()) {
+            return 60;
         }
         if (HOPE.equals(n) && answersDeck(opp)) {
             return 70;
@@ -1575,6 +1642,11 @@ public final class OswaldPilot {
             oswald |= t.getController() == ai && OSWALD.equals(t.getName());
         }
         if (!aimed) {
+            for (final Card t : top.getTargets().getTargetCards()) {
+                if (t.getController() == ai && REBUFF_FOR.contains(t.getName())) {
+                    return rebuff(ai, all, top);
+                }
+            }
             return null;
         }
         final boolean leaves = top.getApi() == ApiType.ChangeZone || top.getApi() == ApiType.ChangeZoneAll;
@@ -1653,6 +1725,27 @@ public final class OswaldPilot {
         if (shield != null) {
             return shield;
         }
+        final SpellAbility no = rebuff(ai, all, top);
+        if (no != null) {
+            return no;
+        }
+        // Galadriel's Dismissal without kicker: the creature phases out and the spell finds nothing
+        for (final SpellAbility sa : all) {
+            if (sa == null || !sa.isSpell() || sa.getHostCard() == null || !"Galadriel's Dismissal".equals(sa.getHostCard().getName())) {
+                continue;
+            }
+            for (final Card t : top.getTargets().getTargetCards()) {
+                if (t.getController() != ai || !(OSWALD.equals(t.getName()) || SERVANT.equals(t.getName()))) {
+                    continue;
+                }
+                sa.resetTargets();
+                if (sa.canTarget(t) && sa.getTargets().add(t) && playable(ai, sa)) {
+                    log(ai, "Galadriel's Dismissal phases out " + t.getName() + " against " + top.getHostCard().getName());
+                    return sa;
+                }
+                sa.resetTargets();
+            }
+        }
         // last resort for the Servant: Parallax Wave takes it out of the way (it comes back when the Wave leaves)
         final Card wave = mine(ai, "Parallax Wave");
         final SpellAbility out = wave == null ? null : abilityOf(all, wave, ApiType.ChangeZone);
@@ -1668,6 +1761,24 @@ public final class OswaldPilot {
                 }
             }
         }
+        return null;
+    }
+
+    /** Rebuff the Wicked counters the spell that aims at a permanent of the pilot. */
+    static SpellAbility rebuff(final Player ai, final List<SpellAbility> all, final SpellAbility top) {
+        if (!top.isSpell() || inHand(ai, "Rebuff the Wicked") == null) {
+            return null;
+        }
+        final SpellAbility sa = spellOf(all, "Rebuff the Wicked");
+        if (sa == null) {
+            return null;
+        }
+        sa.resetTargets();
+        if (sa.canTargetSpellAbility(top) && sa.getTargets().add(top) && playable(ai, sa)) {
+            log(ai, "Rebuff the Wicked counters " + top.getHostCard().getName());
+            return sa;
+        }
+        sa.resetTargets();
         return null;
     }
 
@@ -2071,6 +2182,9 @@ public final class OswaldPilot {
     /** The kicker of Orim's Chant (no attacks) when the opponent's creatures hurt; null for any other choice. */
     public static List<forge.game.spellability.OptionalCostValue> optionalCosts(final Player ai, final SpellAbility sa,
             final List<forge.game.spellability.OptionalCostValue> options) {
+        if (active(ai) && sa != null && sa.getHostCard() != null && "Galadriel's Dismissal".equals(sa.getHostCard().getName())) {
+            return new ArrayList<>(); // never kicked: it only takes Oswald or the Servant out of the way of a removal
+        }
         if (!active(ai) || sa == null || sa.getHostCard() == null || !CHANT.equals(sa.getHostCard().getName())) {
             return null;
         }
@@ -2136,13 +2250,16 @@ public final class OswaldPilot {
         if (sa.isSpell() && "Cataclysm".equals(n)) {
             return true; // only when the pilot decides it costs the opponent more
         }
+        if (sa.isSpell() && ("Galadriel's Dismissal".equals(n) || "Rebuff the Wicked".equals(n))) {
+            return true; // only the pilot casts them, in answer to a removal
+        }
         if (sa.isAbility() && RACK.equals(n)) {
             return true; // only the pilot uses it, right before a shuffle
         }
         if (sa.isAbility() && sa.getApi() == ApiType.Tap && ("Pacification Array".equals(n) || "Blinkmoth Well".equals(n))) {
             return true; // only the pilot uses them: on its own Orb, or on the biggest creature before the attack
         }
-        if (sa.isAbility() && "Relic Barrier".equals(n)) {
+        if (sa.isAbility() && ("Relic Barrier".equals(n) || TRANSFIXER.equals(n))) {
             return true; // only the pilot uses it, on its own Orb at the opponent's end step
         }
         if (sa.isSpell() && (CHANT.equals(n) || SILENCE.equals(n)) && h.isInZone(ZoneType.Hand)) {
