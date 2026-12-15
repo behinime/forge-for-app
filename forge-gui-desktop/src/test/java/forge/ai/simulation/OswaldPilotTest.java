@@ -441,4 +441,19 @@ public class OswaldPilotTest extends FlatMcTestBase {
         AssertJUnit.assertTrue(OswaldPilot.want(ai, greaves, profile) > OswaldPilot.want(ai, needle, profile));
         AssertJUnit.assertTrue(OswaldPilot.want(ai, greaves, profile) >= 60);
     }
+
+    @Test
+    public void motherOfRunesProtectsOswaldFromTheRemovalOnTheStack() {
+        aggroOpponent();
+        put("Mother of Runes", ai, ZoneType.Battlefield).setSickness(false);
+        final Card bolt = put("Lightning Bolt", opp, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        final SpellAbility sa = bolt.getFirstSpellAbility();
+        sa.setActivatingPlayer(opp);
+        sa.getTargets().add(oswald);
+        game.getStack().add(sa);
+        final SpellAbility answer = OswaldPilot.respond(ai, plays());
+        AssertJUnit.assertEquals("Mother of Runes", hostOf(answer));
+        AssertJUnit.assertTrue(answer.getTargets().contains(oswald));
+    }
 }

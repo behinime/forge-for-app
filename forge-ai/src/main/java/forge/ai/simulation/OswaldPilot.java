@@ -695,7 +695,7 @@ public final class OswaldPilot {
         if (s == null || !playable(ai, s)) {
             return null;
         }
-        if (opp.hate() && !protectedNow(ai)) {
+        if ((opp.hate() || opp.removalDeck() || opp.burnDeck()) && !protectedNow(ai)) {
             final SpellAbility abolisher = spellOf(all, ABOLISHER);
             if (abolisher != null && playable(ai, abolisher)) {
                 log(ai, "Grand Abolisher before " + cast);
@@ -1268,6 +1268,29 @@ public final class OswaldPilot {
                 return sa;
             }
         }
+        // Mother of Runes, Giver of Runes, then Benevolent Bodyguard: protection from the colour of the source
+        final boolean coloured = !top.getHostCard().getColor().isColorless();
+        for (final String guard : Arrays.asList("Mother of Runes", "Giver of Runes", "Benevolent Bodyguard")) {
+            final Card g = mine(ai, guard);
+            if (g == null || !coloured && !"Giver of Runes".equals(guard)) {
+                continue;
+            }
+            final SpellAbility sa = abilityOf(all, g, ApiType.Protection);
+            if (sa == null) {
+                continue;
+            }
+            for (final Card t : top.getTargets().getTargetCards()) {
+                if (t.getController() != ai || !(OSWALD.equals(t.getName()) || SERVANT.equals(t.getName()))) {
+                    continue;
+                }
+                sa.resetTargets();
+                if (sa.canTarget(t) && sa.getTargets().add(t) && playable(ai, sa)) {
+                    log(ai, guard + " protects " + t.getName() + " from " + top.getHostCard().getName());
+                    return sa;
+                }
+                sa.resetTargets();
+            }
+        }
         if (oswald && !leaves && mine(ai, "Mithril Coat") == null) {
             final SpellAbility s = spellOf(all, "Mithril Coat");
             if (s != null && playable(ai, s)) {
@@ -1283,7 +1306,26 @@ public final class OswaldPilot {
                 return sa;
             }
         }
-        return mantra(ai, all);
+        final SpellAbility shield = mantra(ai, all);
+        if (shield != null) {
+            return shield;
+        }
+        // last resort for the Servant: Parallax Wave takes it out of the way (it comes back when the Wave leaves)
+        final Card wave = mine(ai, "Parallax Wave");
+        final SpellAbility out = wave == null ? null : abilityOf(all, wave, ApiType.ChangeZone);
+        if (out != null) {
+            for (final Card t : top.getTargets().getTargetCards()) {
+                if (t.getController() == ai && SERVANT.equals(t.getName())) {
+                    out.resetTargets();
+                    if (out.canTarget(t) && out.getTargets().add(t) && playable(ai, out)) {
+                        log(ai, "Parallax Wave saves " + t.getName() + " from " + top.getHostCard().getName());
+                        return out;
+                    }
+                    out.resetTargets();
+                }
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------------------------ Reverent Mantra
