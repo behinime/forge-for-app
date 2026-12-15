@@ -174,6 +174,12 @@ public class ChooseCardAi extends SpellAbilityAi {
             logic = logic.replace("NotSelf", "");
         }
         Card choice = null;
+        if ("Cataclysm".equals(host.getName()) && forge.ai.simulation.OswaldPilot.active(ai)) {
+            final Card kept = forge.ai.simulation.OswaldPilot.cataclysmKeep(ai, new forge.game.card.CardCollection(options));
+            if (kept != null) {
+                return kept;
+            }
+        }
         if (forge.ai.simulation.MetaPilot.DEADPOOL.equals(host.getName())) {
             // Deadpool, Trading Card hands his drawback to an opposing creature, or keeps his text
             return forge.ai.simulation.MetaPilot.deadpoolExchange(ai, sa, options);

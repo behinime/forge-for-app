@@ -303,7 +303,7 @@ public final class OswaldPilot {
         }
         final Game game = ai.getGame();
         if (!game.getStack().isEmpty()) {
-            return null;
+            return mantra(ai, all);
         }
         final PhaseHandler ph = game.getPhaseHandler();
         final boolean myMain = ph.isPlayerTurn(ai) && (ph.is(PhaseType.MAIN1) || ph.is(PhaseType.MAIN2));
@@ -360,6 +360,10 @@ public final class OswaldPilot {
             return sa;
         }
         sa = dumpUnderBridge(ai, all);
+        if (sa != null) {
+            return sa;
+        }
+        sa = castCataclysm(ai, all);
         if (sa != null) {
             return sa;
         }
@@ -1165,6 +1169,125 @@ public final class OswaldPilot {
         return best;
     }
 
+    // ------------------------------------------------------------------------------------ Reverent Mantra
+    /** The colour Reverent Mantra names: the colour of the spell it answers. */
+    private static final Map<Player, String> MANTRA_COLOR = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** An opponent's spell or ability aims at Oswald or at Painter's Servant: Reverent Mantra, for free when a spare white card pays. */
+    static SpellAbility mantra(final Player ai, final List<SpellAbility> all) {
+        if (inHand(ai, "Reverent Mantra") == null) {
+            return null;
+        }
+        final SpellAbility top = ai.getGame().getStack().peekAbility();
+        if (top == null || top.getActivatingPlayer() == null || !top.getActivatingPlayer().isOpponentOf(ai)
+                || top.getHostCard() == null || !top.usesTargeting()) {
+            return null;
+        }
+        boolean aimed = false;
+        for (final Card t : top.getTargets().getTargetCards()) {
+            aimed |= t.getController() == ai && (OSWALD.equals(t.getName()) || SERVANT.equals(t.getName()));
+        }
+        String color = null;
+        for (final String c : forge.card.MagicColor.Constant.ONLY_COLORS) {
+            if (top.getHostCard().getColor().hasAnyColor(forge.card.MagicColor.fromName(c))) {
+                color = c;
+                break;
+            }
+        }
+        if (!aimed || color == null) {
+            return null;
+        }
+        SpellAbility best = null;
+        for (final SpellAbility sa : all) {
+            if (sa != null && sa.isSpell() && sa.getHostCard() != null && "Reverent Mantra".equals(sa.getHostCard().getName())
+                    && playable(ai, sa)) {
+                if (best == null || sa.getPayCosts() != null && sa.getPayCosts().getTotalMana().getCMC() == 0) {
+                    best = sa;
+                }
+            }
+        }
+        if (best != null) {
+            MANTRA_COLOR.put(ai, color);
+            log(ai, "Reverent Mantra (" + color + ") answers " + top.getHostCard().getName());
+        }
+        return best;
+    }
+
+    /** The colour for Reverent Mantra, or null to leave it to the rest of the AI. */
+    public static String mantraColor(final Player ai, final List<String> choices) {
+        final String c = MANTRA_COLOR.remove(ai);
+        return c != null && choices != null && choices.contains(c) ? c : null;
+    }
+
+    // ------------------------------------------------------------------------------------ Cataclysm
+    /**
+     * Cataclysm when it costs the opponent more than the pilot: Oswald or Ensnaring Bridge stays, the opponent has two
+     * or more creatures and at least as many permanents; or the table is lost anyway.
+     */
+    static SpellAbility castCataclysm(final Player ai, final List<SpellAbility> all) {
+        final SpellAbility s = spellOf(all, "Cataclysm");
+        if (s == null) {
+            return null;
+        }
+        final Player o = opponent(ai);
+        final int oppCreatures = o.getCreaturesInPlay().size();
+        int oppPower = 0;
+        for (final Card c : o.getCreaturesInPlay()) {
+            oppPower += Math.max(0, c.getNetPower());
+        }
+        final boolean anchor = mine(ai, OSWALD) != null || mine(ai, "Ensnaring Bridge") != null;
+        final boolean ahead = o.getCardsIn(ZoneType.Battlefield).size() >= ai.getCardsIn(ZoneType.Battlefield).size();
+        final boolean lost = oppCreatures >= 3 && oppPower * 2 >= ai.getLife() && mine(ai, "Ensnaring Bridge") == null
+                && mine(ai, "Moat") == null;
+        if (mine(ai, SERVANT) != null && mine(ai, GRINDSTONE) != null) {
+            return null;
+        }
+        if ((anchor && ahead && oppCreatures >= 2 || lost) && playable(ai, s)) {
+            log(ai, "casts Cataclysm: opponent " + o.getCardsIn(ZoneType.Battlefield).size() + " permanents, " + oppCreatures
+                    + " creatures; own " + ai.getCardsIn(ZoneType.Battlefield).size());
+            return s;
+        }
+        return null;
+    }
+
+    /** What the pilot keeps through Cataclysm among the options of one type, or null to leave it to the rest of the AI. */
+    public static Card cataclysmKeep(final Player ai, final CardCollectionView options) {
+        if (!active(ai) || options == null || options.isEmpty()) {
+            return null;
+        }
+        final boolean oppCreatures = !opponent(ai).getCreaturesInPlay().isEmpty();
+        Card best = null;
+        int bestScore = Integer.MIN_VALUE;
+        for (final Card c : options) {
+            final String n = c.getName();
+            int score = Math.min(40, want(ai, c, opp(ai)) / 2);
+            if (OSWALD.equals(n)) {
+                score = 200;
+            } else if (SCEPTER.equals(n) && !c.getImprintedCards().isEmpty()) {
+                score = 95;
+            } else if ("Ensnaring Bridge".equals(n) || "Moat".equals(n)) {
+                score = oppCreatures ? 100 : 30;
+            } else if (GRINDSTONE.equals(n) || SERVANT.equals(n)) {
+                score = 70;
+            } else if (c.isEquipment() && c.isEquipping() && OSWALD.equals(c.getEquipping().getName())) {
+                score = 60;
+            } else if (c.isLand()) {
+                score = (c.isEnchanted() ? 100 : 0) + (n.contains("Plains") ? 50 : c.isArtifact() ? 5 : 20);
+            } else if (c.isAura() && c.getEnchantingCard() != null && c.getEnchantingCard().isLand()) {
+                score = 45; // On Thin Ice holds a creature
+            }
+            if (c.isArtifact() && (c.isCreature() || c.isLand()) && !SERVANT.equals(n)) {
+                score -= 10; // the other choices can keep it
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = c;
+            }
+        }
+        log(ai, "Cataclysm keeps " + best.getName());
+        return best;
+    }
+
     // ------------------------------------------------------------------------------------ Scroll Rack
     static final String RACK = "Scroll Rack";
     static final Set<String> FETCHES = new HashSet<>(Arrays.asList("Arid Mesa", "Flooded Strand", "Marsh Flats",
@@ -1456,6 +1579,9 @@ public final class OswaldPilot {
         }
         if (sa.isSpell() && SYMMETRIC_LOCKS.contains(n)) {
             return !lockTime(ai, n, opp);
+        }
+        if (sa.isSpell() && "Cataclysm".equals(n)) {
+            return true; // only when the pilot decides it costs the opponent more
         }
         if (sa.isAbility() && RACK.equals(n)) {
             return true; // only the pilot uses it, right before a shuffle

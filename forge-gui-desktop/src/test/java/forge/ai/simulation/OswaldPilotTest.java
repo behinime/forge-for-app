@@ -200,6 +200,22 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void cataclysmIsCastWhenItCostsTheOpponentMoreAndKeepsTheBridge() {
+        aggroOpponent();
+        put("Goblin Guide", 4, opp, ZoneType.Battlefield);
+        put("Mountain", 5, opp, ZoneType.Battlefield);
+        final Card bridge = put("Ensnaring Bridge", ai, ZoneType.Battlefield);
+        final Card sphere = put("Shield Sphere", ai, ZoneType.Battlefield);
+        put("Cataclysm", ai, ZoneType.Hand);
+        at(PhaseType.MAIN2, ai);
+        AssertJUnit.assertEquals("Cataclysm", hostOf(OswaldPilot.sureCast(ai, plays())));
+        final CardCollection artifacts = new CardCollection();
+        artifacts.add(sphere);
+        artifacts.add(bridge);
+        AssertJUnit.assertEquals(bridge, OswaldPilot.cataclysmKeep(ai, artifacts));
+    }
+
+    @Test
     public void oswaldNeverSacrificesPainterServant() {
         aggroOpponent();
         at(PhaseType.MAIN1, ai);
