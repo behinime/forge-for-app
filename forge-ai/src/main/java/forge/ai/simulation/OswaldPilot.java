@@ -64,7 +64,8 @@ public final class OswaldPilot {
             "Ranger-Captain of Eos", "Defense Grid", "Mother of Runes", "Benevolent Bodyguard", "Lightning Greaves",
             "Swiftfoot Boots", "Voice of Victory"));
     static final Set<String> CHEAP_FODDER = new HashSet<>(Arrays.asList("Clue", "Servo", "Tormod's Crypt", "Shield Sphere",
-            "Phyrexian Walker", "Codex Shredder", "Ichor Wellspring", "Servo Schematic", "Arcum's Astrolabe"));
+            "Phyrexian Walker", "Codex Shredder", "Ichor Wellspring", "Servo Schematic", "Arcum's Astrolabe", "Ornithopter",
+            "Nesting Bot", "Clown Car", "Phyrexian Mite", "Food"));
 
     private static final boolean LOG = System.getProperty("oswald.log") != null;
 
@@ -115,6 +116,11 @@ public final class OswaldPilot {
 
         boolean swarmOrAggro() {
             return creatures >= 20 || cheapCreatures >= 14;
+        }
+
+        /** Plan A: an aggro deck with few answers, so the kill comes first and unprotected. */
+        boolean comboFirst() {
+            return swarmOrAggro() && !removalDeck() && !burnDeck() && !counterDeck();
         }
 
         boolean hate() {
@@ -859,9 +865,21 @@ public final class OswaldPilot {
         final int oppCreatures = opponent(ai).getCreaturesInPlay().size();
         switch (n) {
             case GRINDSTONE:
-                return grind ? 0 : servant ? 100 : 15;
+                return grind ? 0 : servant ? 100 : opp.comboFirst() ? 80 : 15;
             case SERVANT:
-                return servant ? 0 : grind ? 100 : 45;
+                return servant ? 0 : grind ? 100 : opp.comboFirst() ? 80 : 45;
+            case "Nettlecyst":
+                return mine(ai, n) != null ? 0 : opp.controlDeck() || mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null ? 65 : 45;
+            case "Meekstone": {
+                if (mine(ai, n) != null) {
+                    return 0;
+                }
+                int big = 0;
+                for (final Card oc : opponent(ai).getCreaturesInPlay()) {
+                    big += oc.getNetPower() >= 3 ? 1 : 0;
+                }
+                return big >= 2 ? 70 : big == 1 ? 50 : 15;
+            }
             case SCEPTER:
                 if (mine(ai, SCEPTER) != null) {
                     return 0;
@@ -935,8 +953,6 @@ public final class OswaldPilot {
                         || have(ai, "Dust Bowl") || have(ai, "Ghost Quarter") ? 35 : 15;
             case "Dusk Rose Reliquary":
                 return oppCreatures > 0 ? 40 : 5;
-            case "Meekstone":
-                return oppCreatures > 0 ? 20 : 5;
             case "Expedition Map":
                 return mine(ai, "Urza's Saga") == null ? 20 : 5;
             case "Disruptor Flute":
@@ -1240,6 +1256,14 @@ public final class OswaldPilot {
                 return s;
             }
         }
+        final Card spirit = mine(ai, "Selfless Spirit");
+        if (spirit != null && !leaves) {
+            final SpellAbility sa = abilityOf(all, spirit, ApiType.PumpAll);
+            if (sa != null && playable(ai, sa)) {
+                log(ai, "Selfless Spirit answers " + top.getHostCard().getName());
+                return sa;
+            }
+        }
         return mantra(ai, all);
     }
 
@@ -1249,7 +1273,12 @@ public final class OswaldPilot {
 
     /** An opponent's spell or ability aims at Oswald or at Painter's Servant: Reverent Mantra, for free when a spare white card pays. */
     static SpellAbility mantra(final Player ai, final List<SpellAbility> all) {
-        if (inHand(ai, "Reverent Mantra") == null) {
+        final SpellAbility brave = colourShield(ai, all, "Brave the Elements");
+        return brave != null ? brave : colourShield(ai, all, "Reverent Mantra");
+    }
+
+    static SpellAbility colourShield(final Player ai, final List<SpellAbility> all, final String shield) {
+        if (inHand(ai, shield) == null) {
             return null;
         }
         final SpellAbility top = ai.getGame().getStack().peekAbility();
@@ -1273,7 +1302,7 @@ public final class OswaldPilot {
         }
         SpellAbility best = null;
         for (final SpellAbility sa : all) {
-            if (sa != null && sa.isSpell() && sa.getHostCard() != null && "Reverent Mantra".equals(sa.getHostCard().getName())
+            if (sa != null && sa.isSpell() && sa.getHostCard() != null && shield.equals(sa.getHostCard().getName())
                     && playable(ai, sa)) {
                 if (best == null || sa.getPayCosts() != null && sa.getPayCosts().getTotalMana().getCMC() == 0) {
                     best = sa;
@@ -1282,7 +1311,7 @@ public final class OswaldPilot {
         }
         if (best != null) {
             MANTRA_COLOR.put(ai, color);
-            log(ai, "Reverent Mantra (" + color + ") answers " + top.getHostCard().getName());
+            log(ai, shield + " (" + color + ") answers " + top.getHostCard().getName());
         }
         return best;
     }
@@ -1496,6 +1525,18 @@ public final class OswaldPilot {
             if (goal != null && named(options, goal) != null) {
                 return named(options, goal);
             }
+        }
+        if ("Stoneforge Mystic".equals(hn)) {
+            final boolean danger = opp.removalDeck() || opp.burnDeck();
+            for (final String n : danger ? Arrays.asList("Mithril Coat", "Lightning Greaves", "Swiftfoot Boots", "Nettlecyst")
+                    : Arrays.asList("Lightning Greaves", "Nettlecyst", "Mithril Coat", "Swiftfoot Boots")) {
+                final Card c = named(options, n);
+                if (c != null && !have(ai, n)) {
+                    log(ai, "Stoneforge Mystic finds " + n);
+                    return c;
+                }
+            }
+            return null;
         }
         if (OSWALD.equals(hn) || "Urza's Saga".equals(hn) || "Enlightened Tutor".equals(hn) || "Expedition Map".equals(hn)) {
             Card best = null;

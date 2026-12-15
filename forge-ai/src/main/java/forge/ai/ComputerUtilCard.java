@@ -1246,7 +1246,8 @@ public class ComputerUtilCard {
         Player ai = sa.getActivatingPlayer();
         final Game game = ai.getGame();
         Player opp = ai.getStrongestOpponent();
-        if (sa.getHostCard() != null && "Reverent Mantra".equals(sa.getHostCard().getName())) {
+        if (sa.getHostCard() != null && ("Reverent Mantra".equals(sa.getHostCard().getName())
+                || "Brave the Elements".equals(sa.getHostCard().getName()))) {
             final String mantra = forge.ai.simulation.OswaldPilot.mantraColor(ai, colorChoices);
             if (mantra != null) {
                 chosen.add(mantra);

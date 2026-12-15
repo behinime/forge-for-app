@@ -238,6 +238,23 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void againstAggroWithoutAnswersTheKillComesBeforeTheBridge() {
+        put("Goblin Guide", 30, opp, ZoneType.Library);
+        put("Mountain", 15, opp, ZoneType.Library);
+        at(PhaseType.MAIN1, ai);
+        put("Shield Sphere", ai, ZoneType.Battlefield);
+        put("Pithing Needle", ai, ZoneType.Battlefield);
+        put("Grindstone", ai, ZoneType.Library);
+        put("Painter's Servant", ai, ZoneType.Library);
+        put("Ensnaring Bridge", ai, ZoneType.Library);
+        final SpellAbility sa = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals(OswaldPilot.OSWALD, hostOf(sa));
+        final CardCollection options = new CardCollection(ai.getCardsIn(ZoneType.Library));
+        final Card got = OswaldPilot.pick(ai, sa, ZoneType.Battlefield, Lists.newArrayList(ZoneType.Library), options);
+        AssertJUnit.assertTrue(got.getName(), "Grindstone".equals(got.getName()) || "Painter's Servant".equals(got.getName()));
+    }
+
+    @Test
     public void oswaldNeverSacrificesPainterServant() {
         aggroOpponent();
         at(PhaseType.MAIN1, ai);
