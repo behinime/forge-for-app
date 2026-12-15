@@ -761,6 +761,27 @@ public final class OswaldPilot {
                 }
             }
         }
+        // against counterspells: Silence or Orim's Chant first when the mana pays both, else one more land for it
+        if (opp.counterDeck() && !protectedNow(ai)) {
+            final SpellAbility guard = protection(ai, all, osw.getPayCosts().getTotalMana().getCMC());
+            if (guard != null) {
+                log(ai, guard.getHostCard().getName() + " before Oswald against counterspells");
+                return guard;
+            }
+            if (waitForSilence(ai)) {
+                return null;
+            }
+        }
+        // against burn with many creatures Oswald dies at once: the Bridge or the Meekstone from the hand come first
+        if (opp.burnDeck() && opp.swarmOrAggro()) {
+            for (final String wall : Arrays.asList("Ensnaring Bridge", "Meekstone")) {
+                final SpellAbility w = spellOf(all, wall);
+                if (w != null && mine(ai, wall) == null && inHand(ai, wall) != null && playable(ai, w)) {
+                    log(ai, wall + " before Oswald against burn");
+                    return w;
+                }
+            }
+        }
         final SpellAbility grid = defenseGridFirst(ai, all, opp);
         if (grid != null) {
             return grid;
@@ -814,6 +835,12 @@ public final class OswaldPilot {
     }
 
     static final String SHIELD = "Cathar's Shield";
+
+    /** Silence, Orim's Chant or Grand Abolisher are in hand and one or two more lands pay them together with Oswald. */
+    static boolean waitForSilence(final Player ai) {
+        final long lands = ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count();
+        return lands < 5 && (inHand(ai, SILENCE) != null || inHand(ai, CHANT) != null || inHand(ai, ABOLISHER) != null);
+    }
 
     static final String ZIRDA = "Zirda, the Dawnwaker";
     static final List<String> ARMAGEDDONS = Arrays.asList("Armageddon", "Ravages of War");
@@ -996,6 +1023,9 @@ public final class OswaldPilot {
                 return opp.creatures >= 20 ? 45 : 30;
             }
             case "Ensnaring Bridge":
+                if (opp.burnDeck() && opp.swarmOrAggro() && !have(ai, n)) {
+                    return 95; // the only plan that does not need Oswald alive
+                }
                 return opp.swarmOrAggro() || oppCreatures >= 2 ? 75 : bigCommander(ai) ? 65 : 25;
             case "Tangle Wire":
                 return mine(ai, n) == null && lockTime(ai, n, opp) ? 60 : 0;
@@ -1845,6 +1875,10 @@ public final class OswaldPilot {
         }
         if (sa.isSpell() && SERVANT.equals(n) && holdServant(ai, opp, 2)) {
             return true; // the Servant waits for the turn of the kill
+        }
+        if (sa.isSpell() && OSWALD.equals(n) && mine(ai, OSWALD) == null && opp.counterDeck() && !protectedNow(ai)
+                && waitForSilence(ai)) {
+            return true; // Oswald waits for the Silence that covers him
         }
         if (sa.isSpell() && ARMAGEDDONS.contains(n)) {
             return !armageddonTime(ai);

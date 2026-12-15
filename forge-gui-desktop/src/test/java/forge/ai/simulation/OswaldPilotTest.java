@@ -468,4 +468,27 @@ public class OswaldPilotTest extends FlatMcTestBase {
         AssertJUnit.assertEquals("Cathar's Shield", hostOf(sa));
         AssertJUnit.assertTrue(sa.isEquip());
     }
+
+    @Test
+    public void silenceComesBeforeOswaldAgainstCounterspells() {
+        counterOpponent();
+        put("Island", 2, opp, ZoneType.Battlefield);
+        game.getAction().moveTo(ZoneType.Command, oswald, null, null);
+        put("Silence", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertEquals("Silence", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void theBridgeComesBeforeOswaldAgainstBurnAggro() {
+        put("Lightning Bolt", 12, opp, ZoneType.Library);
+        put("Goblin Guide", 25, opp, ZoneType.Library);
+        put("Mountain", 15, opp, ZoneType.Library);
+        game.getAction().moveTo(ZoneType.Command, oswald, null, null);
+        put("Ensnaring Bridge", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertEquals("Ensnaring Bridge", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
 }
