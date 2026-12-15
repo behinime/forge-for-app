@@ -988,7 +988,7 @@ public final class OswaldPilot {
 
     static boolean servantNamesRed(final Player ai) {
         final Card servant = mine(ai, SERVANT);
-        return servant != null && servant.hasChosenColor() && servant.getChosenColors().contains("red");
+        return servant != null && servant.hasChosenColor("red");
     }
 
     static final String ZIRDA = "Zirda, the Dawnwaker";
