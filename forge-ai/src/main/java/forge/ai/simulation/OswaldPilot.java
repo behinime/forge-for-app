@@ -58,7 +58,7 @@ public final class OswaldPilot {
     static final List<String> IMPRINT_ORDER = Arrays.asList(CHANT, SILENCE, "Swords to Plowshares", "Path to Exile",
             "Erode", "Mana Tithe");
     static final Set<String> SYMMETRIC_LOCKS = new HashSet<>(Arrays.asList("Winter Orb", "Static Orb", "Tangle Wire",
-            "Trinisphere"));
+            "Trinisphere", "Winter Moon"));
     static final Set<String> COMBAT_LOCKS = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Moat"));
     static final Set<String> PROTECTION = new HashSet<>(Arrays.asList("Giver of Runes", ABOLISHER, "Lavaspur Boots",
             "Ranger-Captain of Eos", "Defense Grid", "Mother of Runes", "Benevolent Bodyguard", "Lightning Greaves",
@@ -303,7 +303,7 @@ public final class OswaldPilot {
         }
         final Game game = ai.getGame();
         if (!game.getStack().isEmpty()) {
-            return mantra(ai, all);
+            return respond(ai, all);
         }
         final PhaseHandler ph = game.getPhaseHandler();
         final boolean myMain = ph.isPlayerTurn(ai) && (ph.is(PhaseType.MAIN1) || ph.is(PhaseType.MAIN2));
@@ -367,6 +367,10 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
+        sa = coatNow(ai, all, opp);
+        if (sa != null) {
+            return sa;
+        }
         sa = castWave(ai, all);
         if (sa != null) {
             return sa;
@@ -420,6 +424,13 @@ public final class OswaldPilot {
                         && count(mineBf, Card::isLand) >= 2;
             case "Static Orb":
                 return (barrier || scepterLock) && boardHeld(ai);
+            case "Winter Moon": {
+                // one nonbasic land a turn: for decks of three or more colours, when the pilot stands on basics
+                final int theirs = count(theirsBf, c -> c.isLand() && !c.isBasicLand());
+                final int theirBasics = count(theirsBf, Card::isBasicLand);
+                final int ownBasics = count(mineBf, Card::isBasicLand);
+                return theirs >= 2 && theirs > theirBasics && ownBasics >= 2;
+            }
             case "Tangle Wire":
                 return mineBf.size() > theirsBf.size() && (boardHeld(ai) || count(mineBf, Card::isLand) <= 4);
             case "Trinisphere":
@@ -431,7 +442,7 @@ public final class OswaldPilot {
 
     /** A lock from the hand when it is its time, after everything else the turn had to do (so it taps the pilot last). */
     static SpellAbility castLock(final Player ai, final List<SpellAbility> all, final Opp opp) {
-        for (final String n : Arrays.asList("Winter Orb", "Static Orb", "Tangle Wire", "Trinisphere")) {
+        for (final String n : Arrays.asList("Winter Moon", "Winter Orb", "Static Orb", "Tangle Wire", "Trinisphere")) {
             if (inHand(ai, n) == null || mine(ai, n) != null || !lockTime(ai, n, opp)) {
                 continue;
             }
@@ -727,7 +738,8 @@ public final class OswaldPilot {
         }
         if ((opp.burnDeck() || opp.hate() || opp.removalDeck()) && mine(ai, "Giver of Runes") == null && mine(ai, ABOLISHER) == null
                 && mine(ai, "Mother of Runes") == null) {
-            for (final String guard : Arrays.asList("Giver of Runes", "Mother of Runes", ABOLISHER, "Voice of Victory")) {
+            for (final String guard : Arrays.asList("Giver of Runes", "Mother of Runes",
+                    opp.burnDeck() ? "Burrenton Forge-Tender" : "Giver of Runes", ABOLISHER, "Voice of Victory")) {
                 final SpellAbility g = spellOf(all, guard);
                 if (g != null && playable(ai, g)) {
                     log(ai, guard + " before Oswald");
@@ -754,6 +766,11 @@ public final class OswaldPilot {
                     && forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false)
                             < osw.getPayCosts().getTotalMana().getCMC() + 1) {
                 return null; // one more mana and the Boots go on at once
+            }
+            final int mana = forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false);
+            if (inHand(ai, "Mithril Coat") != null && !shod(ai) && mine(ai, "Giver of Runes") == null
+                    && mine(ai, "Mother of Runes") == null && mana == osw.getPayCosts().getTotalMana().getCMC() + 2) {
+                return null; // one more mana and the Coat answers the first removal
             }
         }
         if (softCounterRisk(ai, opp, osw)) {
@@ -856,6 +873,10 @@ public final class OswaldPilot {
             case "Lavaspur Boots":
                 return shod(ai) ? 10
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
+            case "Winter Moon":
+                return mine(ai, n) == null && lockTime(ai, n, opp) ? 60 : 0;
+            case "Mithril Coat":
+                return mine(ai, n) == null && mine(ai, OSWALD) != null && (opp.removalDeck() || opp.burnDeck()) ? 70 : 30;
             case "Pithing Needle":
                 return mine(ai, n) == null && needleCommander(ai) != null ? 55 : 30;
             case "Torpor Orb": {
@@ -961,7 +982,8 @@ public final class OswaldPilot {
         if (COMBAT_LOCKS.contains(n) || SYMMETRIC_LOCKS.contains(n)) {
             return opp.swarmOrAggro() || !opponent(ai).getCreaturesInPlay().isEmpty() ? Integer.MAX_VALUE : 30;
         }
-        if (("Lavaspur Boots".equals(n) || "Lightning Greaves".equals(n) || "Swiftfoot Boots".equals(n)) && mine(ai, OSWALD) != null
+        if (("Lavaspur Boots".equals(n) || "Lightning Greaves".equals(n) || "Swiftfoot Boots".equals(n) || "Mithril Coat".equals(n))
+                && mine(ai, OSWALD) != null
                 || "Defense Grid".equals(n) && opp.counterDeck()) {
             return Integer.MAX_VALUE;
         }
@@ -1167,6 +1189,58 @@ public final class OswaldPilot {
             log(ai, host + " names " + best);
         }
         return best;
+    }
+
+    // ------------------------------------------------------------------------------------ answers to removal
+    /** Mithril Coat in the own turn against decks full of removal, when the mana is left over: Oswald stays indestructible. */
+    static SpellAbility coatNow(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        if (mine(ai, OSWALD) == null || mine(ai, "Mithril Coat") != null || !(opp.removalDeck() || opp.burnDeck())) {
+            return null;
+        }
+        final SpellAbility s = spellOf(all, "Mithril Coat");
+        if (s != null && playable(ai, s)) {
+            log(ai, "Mithril Coat on Oswald");
+            return s;
+        }
+        return null;
+    }
+
+    /**
+     * An opponent's spell or ability aims at Oswald or Painter's Servant: Burrenton Forge-Tender against a red source,
+     * Mithril Coat against damage and destruction, Reverent Mantra against the rest.
+     */
+    static SpellAbility respond(final Player ai, final List<SpellAbility> all) {
+        final SpellAbility top = ai.getGame().getStack().peekAbility();
+        if (top == null || top.getActivatingPlayer() == null || !top.getActivatingPlayer().isOpponentOf(ai)
+                || top.getHostCard() == null || !top.usesTargeting()) {
+            return null;
+        }
+        boolean aimed = false;
+        boolean oswald = false;
+        for (final Card t : top.getTargets().getTargetCards()) {
+            aimed |= t.getController() == ai && (OSWALD.equals(t.getName()) || SERVANT.equals(t.getName()));
+            oswald |= t.getController() == ai && OSWALD.equals(t.getName());
+        }
+        if (!aimed) {
+            return null;
+        }
+        final boolean leaves = top.getApi() == ApiType.ChangeZone || top.getApi() == ApiType.ChangeZoneAll;
+        final Card tender = mine(ai, "Burrenton Forge-Tender");
+        if (tender != null && !leaves && top.getHostCard().getColor().hasRed()) {
+            final SpellAbility sa = abilityOf(all, tender, ApiType.ChooseSource);
+            if (sa != null && playable(ai, sa)) {
+                log(ai, "Burrenton Forge-Tender stops " + top.getHostCard().getName());
+                return sa;
+            }
+        }
+        if (oswald && !leaves && mine(ai, "Mithril Coat") == null) {
+            final SpellAbility s = spellOf(all, "Mithril Coat");
+            if (s != null && playable(ai, s)) {
+                log(ai, "Mithril Coat answers " + top.getHostCard().getName());
+                return s;
+            }
+        }
+        return mantra(ai, all);
     }
 
     // ------------------------------------------------------------------------------------ Reverent Mantra

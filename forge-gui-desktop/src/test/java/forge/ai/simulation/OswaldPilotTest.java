@@ -216,6 +216,28 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void winterMoonWaitsForAnOpponentOnNonbasicLands() {
+        counterOpponent();
+        put("Winter Moon", ai, ZoneType.Hand);
+        put("Island", 3, opp, ZoneType.Battlefield);
+        at(PhaseType.MAIN2, ai);
+        AssertJUnit.assertEquals("nothing", hostOf(OswaldPilot.sureCast(ai, plays())));
+        put("Tundra", 2, opp, ZoneType.Battlefield);
+        put("Volcanic Island", 2, opp, ZoneType.Battlefield);
+        AssertJUnit.assertEquals("Winter Moon", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void mithrilCoatGoesOnOswaldAgainstRemovalDecks() {
+        put("Lightning Bolt", 12, opp, ZoneType.Library);
+        put("Goblin Guide", 15, opp, ZoneType.Library);
+        put("Mountain", 15, opp, ZoneType.Library);
+        put("Mithril Coat", ai, ZoneType.Hand);
+        at(PhaseType.MAIN2, ai);
+        AssertJUnit.assertEquals("Mithril Coat", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
     public void oswaldNeverSacrificesPainterServant() {
         aggroOpponent();
         at(PhaseType.MAIN1, ai);
