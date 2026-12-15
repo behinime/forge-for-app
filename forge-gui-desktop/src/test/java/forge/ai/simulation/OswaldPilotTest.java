@@ -188,6 +188,18 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void commandBeaconBringsOswaldBackOnceTheTaxIsDue() {
+        aggroOpponent();
+        game.getAction().moveTo(ZoneType.Command, oswald, null, null);
+        put("Command Beacon", ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertEquals(OswaldPilot.OSWALD, hostOf(OswaldPilot.sureCast(ai, plays())));
+        ai.incCommanderCast(oswald);
+        AssertJUnit.assertEquals("Command Beacon", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
+
+    @Test
     public void oswaldNeverSacrificesPainterServant() {
         aggroOpponent();
         at(PhaseType.MAIN1, ai);

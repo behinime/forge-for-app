@@ -56,7 +56,7 @@ public final class OswaldPilot {
 
     /** What goes under the Scepter, best first. */
     static final List<String> IMPRINT_ORDER = Arrays.asList(CHANT, SILENCE, "Swords to Plowshares", "Path to Exile",
-            "Mana Tithe");
+            "Erode", "Mana Tithe");
     static final Set<String> SYMMETRIC_LOCKS = new HashSet<>(Arrays.asList("Winter Orb", "Static Orb", "Tangle Wire",
             "Trinisphere"));
     static final Set<String> COMBAT_LOCKS = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Moat"));
@@ -705,6 +705,17 @@ public final class OswaldPilot {
             if (h != null && sa.isSpell() && OSWALD.equals(h.getName())) {
                 osw = sa;
                 break;
+            }
+        }
+        // Command Beacon: once the commander tax is two or more, Oswald comes back through the hand at his printed cost
+        final Card beacon = mine(ai, "Command Beacon");
+        if (osw != null && beacon != null && !beacon.isTapped() && osw.getHostCard().isInZone(ZoneType.Command)
+                && ai.getCommanderCast(osw.getHostCard()) >= 1
+                && forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false) >= 3) {
+            final SpellAbility back = abilityOf(all, beacon, ApiType.ChangeZone);
+            if (back != null && playable(ai, back)) {
+                log(ai, "Command Beacon brings Oswald back to the hand");
+                return back;
             }
         }
         if (osw == null || !playable(ai, osw)) {
