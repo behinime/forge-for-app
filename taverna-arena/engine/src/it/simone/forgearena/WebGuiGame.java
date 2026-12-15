@@ -337,6 +337,7 @@ public class WebGuiGame extends AbstractGuiGame {
                     if (et != null) { txt = et; j.addProperty("orac", et); }
                 }
             } catch (Throwable ignored) { }
+            txt = txt.replaceAll("(?:\\r?\\n)+[^\\r\\n]+ \\(\\d+\\)\\s*$", ""); // remembered-object line ("Name (id)")
             txt = txt.replace("Tu's Commander", "Comandante tuo").replace("IA's Commander", "Comandante dell'IA");
             j.addProperty("text", txt);
             if (ss.isCreature()) { j.addProperty("pow", ss.getPower()); j.addProperty("tou", ss.getToughness()); }
@@ -710,6 +711,9 @@ public class WebGuiGame extends AbstractGuiGame {
             int give = (i == blockers.size() - 1 && defender == null) ? left : Math.min(left, lethal);
             def.put(b, give); left -= give;
         }
+        // banding on my side: I assign the opponent's damage, so by default none goes to me
+        boolean oppAttacker = me != null && attacker.getController() != null && attacker.getController().getId() != me.getId();
+        if (defender != null && oppAttacker && !blockers.isEmpty() && left > 0) { def.merge(blockers.get(blockers.size() - 1), left, Integer::sum); left = 0; }
         if (defender != null) def.put(null, left);
         else if (left > 0 && !blockers.isEmpty()) def.merge(blockers.get(blockers.size() - 1), left, Integer::sum);
         List<Object> targets = new ArrayList<>(def.keySet());

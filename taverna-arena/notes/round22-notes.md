@@ -1,0 +1,16 @@
+# Round 22 (v2.9, agents v01-v10) — notes
+
+Result: no blockers, no stalls, idle state check 0 everywhere, ~15 full pool games clean. v07 (full bot games) was stopped by the auto-mode safety check without a report. 2 majors (import, fixed in v2.10):
+- A companion in a [Sideboard] / "Sideboard" block was dropped when the deck had a commander header (Forge .dck written by the app itself, Moxfield/MTGA). parseList now keeps q=1 sideboard cards as possible companions next to a commander header; a compKw one becomes the companion, the others leave the deck.
+- MTGO sideboard with 4+ cards (pair + companion + other) lost everything. q=1 sideboard cards are now candidates; non-commanders leave the deck when a commander is found, stay in it otherwise.
+
+## Also fixed in v2.10
+- Minor regressions of v2.9: "Fai un dono (una carta) an opponent" (now a un avversario / a te / all'IA); "Quando lanci questa magia, counter it…" on English-only cards (only when the rest is Italian); counter-type option "P1P1" (+1/+1, -1/-1 and ~60 more counter names in CNTN/CNT: level, quest, verse, divinity, velocity…); Clockspinning "Cosa fare con il segnalino olio su X", "Rimuovi un segnalino da X o mettine un altro dello stesso tipo".
+- Delayed/rebound trigger leftover name "([Name (id)])" after a sentence end dropped; bridge strips the final "Name (id)" remembered line from card texts (rebound confirm).
+- Flytrap self-target kept in the gold header when it is one of several targets.
+- Banding: when you assign the AI attacker's damage, default puts nothing on you.
+- Texts: [Fonte: X, Bersaglio: Y] dump; EFFECTSOURCE must-attack tail; "Scegli un numero qualsiasi di bersagli"; Station "Seleziona un'altra creatura da TAPpare" (rule never fired); "L'IA ha ottenuto / L'IA sceglie N"; Borderpost "Fai tornare in mano una terra base che controlli"; Blustersquall "TAPpa ogni creatura"; Recoup "guadagna flashback fino alla fine del turno"; "Tap X." -> "TAPpa X." (Italian names only); "Scegli carte dalla mano/dal grimorio dell'IA"; Necromentia name title "diversa da una terra base"; "Fai salire di livello X"; "Metti sei segnalini carica su X"; "Rimuovi un segnalino da X"; Scent of Cinder reveal; Faithful Mending ", poi scarti due carte"; Release to Memory duplicate token sentence; Long Rest duplicate "Exile X."; Serra's Hymn prompt tail; Mirrorpool prompt noun; Tilonalli end-step text; Gyrus "alla fine del combattimento"; ".." double period.
+
+## Still open (minor)
+- Cling to Dust escape: target prompt shows the escape reminder; pay/stack list both branches. Ghired's Belligerence delayed populate shows the whole oracle. Fireball paragraph order (cost vs damage). Rebound order sheet keeps English card names. Apprentice Necromancer sacrifice-confirm mixed text. Tragic Arrogance prompt doesn't say whose permanents. Trap the Trespassers vote prompt. Penance cost prompt English/cut. Long Rest pay prompt shows the sub-ability. Necromentia "creates X … tokens" English. Pressure/Ojutai "TAPpa X. TAPpa una creatura bersaglio" duplicate. Horn of Greed mixed. Floodchaser "becomes an Island". Tymna X=0 confirm (Forge). Non-snow land tapped while paying {S} floats mana (Forge). Cartel Aristocrat protection colours English (known).
+- Plus round-21 "Still open" list.
