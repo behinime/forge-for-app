@@ -354,6 +354,10 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
+        sa = shootJace(ai, all);
+        if (sa != null) {
+            return sa;
+        }
         sa = scepterActivation(ai, all, opp);
         if (sa != null) {
             return sa;
@@ -804,6 +808,30 @@ public final class OswaldPilot {
     }
 
     /** Painter's Servant and Grindstone on the battlefield: mill the opponent out, with protection when it is at hand. */
+    /** Walking Ballista takes its counters off to shoot the Jace (or the Laboratory Maniac) that turns the mill into a loss. */
+    static SpellAbility shootJace(final Player ai, final List<SpellAbility> all) {
+        final Card ballista = mine(ai, "Walking Ballista");
+        if (ballista == null || !millHandsTheWin(ai)) {
+            return null;
+        }
+        final SpellAbility shot = abilityOf(all, ballista, ApiType.DealDamage);
+        if (shot == null) {
+            return null;
+        }
+        for (final Card c : opponent(ai).getCardsIn(ZoneType.Battlefield)) {
+            if (!EMPTY_LIBRARY_WINS.contains(c.getName())) {
+                continue;
+            }
+            shot.resetTargets();
+            if (shot.canTarget(c) && shot.getTargets().add(c) && playable(ai, shot)) {
+                log(ai, "Walking Ballista shoots " + c.getName());
+                return shot;
+            }
+            shot.resetTargets();
+        }
+        return null;
+    }
+
     static SpellAbility kill(final Player ai, final List<SpellAbility> all, final Opp opp, final boolean myMain) {
         if (millHandsTheWin(ai)) {
             return null;
@@ -974,11 +1002,11 @@ public final class OswaldPilot {
             }
         }
         // against burn with many creatures Oswald dies at once: the Bridge or the Meekstone from the hand come first
-        if (opp.burnDeck() && opp.swarmOrAggro()) {
+        if (opp.swarmOrAggro() && (opp.burnDeck() || opponent(ai).getCreaturesInPlay().size() >= 2)) {
             for (final String wall : Arrays.asList("Ensnaring Bridge", "Meekstone")) {
                 final SpellAbility w = spellOf(all, wall);
                 if (w != null && mine(ai, wall) == null && inHand(ai, wall) != null && playable(ai, w)) {
-                    log(ai, wall + " before Oswald against burn");
+                    log(ai, wall + " before Oswald against the creatures");
                     return w;
                 }
             }
@@ -1499,7 +1527,7 @@ public final class OswaldPilot {
             case "Disruptor Flute":
                 return !have(ai, n) && mine(ai, "Pithing Needle") == null && walkerCommander(ai) != null ? 86 : 20;
             case "Walking Ballista":
-                return opp.swarmOrAggro() ? 35 : 20;
+                return !have(ai, n) && millHandsTheWin(ai) ? 90 : opp.swarmOrAggro() ? 35 : 20; // it shoots Jace down
             case "Pacification Array":
                 return mine(ai, n) == null && mine(ai, "Relic Barrier") == null
                         && (mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null) ? 65 : 20;

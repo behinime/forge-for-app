@@ -717,4 +717,16 @@ public class OswaldPilotTest extends FlatMcTestBase {
         game.getAction().moveToCommand(oswald, null);
         AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, coat.getFirstSpellAbility()));
     }
+
+    @Test
+    public void walkingBallistaShootsTheJaceThatWinsOnAnEmptyLibrary() {
+        final Card jace = put("Jace, Wielder of Mysteries", opp, ZoneType.Battlefield);
+        final Card ballista = put("Walking Ballista", ai, ZoneType.Battlefield);
+        ballista.addCounterInternal(forge.game.card.CounterEnumType.P1P1, 2, ai, false, null, null);
+        game.getAction().checkStaticAbilities();
+        at(PhaseType.MAIN1, ai);
+        final SpellAbility shot = OswaldPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Walking Ballista", hostOf(shot));
+        AssertJUnit.assertTrue(shot.getTargets().contains(jace));
+    }
 }
