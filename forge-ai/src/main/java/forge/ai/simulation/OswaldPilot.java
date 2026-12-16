@@ -1003,7 +1003,10 @@ public final class OswaldPilot {
         }
         // against burn with many creatures Oswald dies at once: the Bridge or the Meekstone from the hand come first
         if (opp.swarmOrAggro() && (opp.burnDeck() || opponent(ai).getCreaturesInPlay().size() >= 2)) {
-            for (final String wall : Arrays.asList("Ensnaring Bridge", "Meekstone")) {
+            for (final String wall : Arrays.asList("Authority of the Consuls", "Ensnaring Bridge", "Moat", "Meekstone")) {
+                if ("Moat".equals(wall) && mine(ai, "Ensnaring Bridge") != null) {
+                    continue; // one wall is enough before Oswald
+                }
                 final SpellAbility w = spellOf(all, wall);
                 if (w != null && mine(ai, wall) == null && inHand(ai, wall) != null && playable(ai, w)) {
                     log(ai, wall + " before Oswald against the creatures");
