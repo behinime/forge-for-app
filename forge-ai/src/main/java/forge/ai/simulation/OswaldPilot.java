@@ -650,6 +650,12 @@ public final class OswaldPilot {
             if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || keptUnderBridge(ai, h)) {
                 continue;
             }
+            if (h.isPermanent() && sa.usesTargeting()) {
+                continue; // Auras (On Thin Ice) choose their target with their own rules
+            }
+            if (TRIED.merge(ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn() + ":" + h.getId(), 1, Integer::sum) > 2) {
+                continue; // a play that fails is not tried for ever
+            }
             if (!h.isPermanent()) {
                 // the removal in hand is a card too many under the Bridge: it goes on the biggest creature that can
                 // still attack, at once; the other instants stay with their own rules
@@ -689,6 +695,12 @@ public final class OswaldPilot {
         return best;
     }
 
+    private static final Map<String, Integer> TRIED = Collections.synchronizedMap(new java.util.LinkedHashMap<String, Integer>() {
+        @Override
+        protected boolean removeEldestEntry(final Map.Entry<String, Integer> eldest) {
+            return size() > 4000;
+        }
+    });
     private static final Map<Game, Integer> STUCK = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Game, Integer> STATUS_TURN = Collections.synchronizedMap(new WeakHashMap<>());
 
