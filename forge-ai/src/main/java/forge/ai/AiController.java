@@ -4055,6 +4055,10 @@ public class AiController {
             if (piloted != null) {
                 return piloted;
             }
+            final Card aura = forge.ai.simulation.MetaPilot.lightPawsPick(player, sa, fetchList);
+            if (aura != null) {
+                return aura;
+            }
             // the win card of a cheating spell, the creature to put into the graveyard: what the deck is built for
             final Card tinkered = flatMonteCarloActive() && destination == ZoneType.Battlefield && origin.contains(ZoneType.Library)
                     ? VaultLoop.tinkerPick(player, fetchList) : null; // Tinker: the vault or its key, whatever the deck's plan

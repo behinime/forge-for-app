@@ -122,4 +122,29 @@ public class MetaPilotTest extends FlatMcTestBase {
         put("Island", 1, ai, ZoneType.Battlefield);
         AssertJUnit.assertFalse(MetaPilot.vetoed(ai, bear.getFirstSpellAbility()));
     }
+
+    @Test
+    public void muxusComesDownOnTheRituals() {
+        commander("Muxus, Goblin Grandee");
+        put("Mountain", 3, ai, ZoneType.Battlefield);
+        put("Seething Song", ai, ZoneType.Hand);
+        put("Rite of Flame", ai, ZoneType.Hand);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN2, ai);
+        game.getAction().checkStaticAbilities();
+        final String first = hostOf(MetaPilot.sureCast(ai, plays()));
+        AssertJUnit.assertTrue(first, "Seething Song".equals(first) || "Rite of Flame".equals(first));
+    }
+
+    @Test
+    public void lightPawsWearsTheAurasInHand() {
+        final Card paws = put("Light-Paws, Emperor's Voice", ai, ZoneType.Battlefield);
+        ai.addCommander(paws);
+        put("Plains", 2, ai, ZoneType.Battlefield);
+        put("Ethereal Armor", ai, ZoneType.Hand);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN2, ai);
+        game.getAction().checkStaticAbilities();
+        final SpellAbility sa = MetaPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Ethereal Armor", hostOf(sa));
+        AssertJUnit.assertTrue(sa.getTargets().contains(paws));
+    }
 }

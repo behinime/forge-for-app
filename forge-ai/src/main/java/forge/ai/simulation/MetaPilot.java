@@ -261,12 +261,20 @@ public final class MetaPilot {
             return answer;
         }
         final Deck deck = of(ai);
-        if (deck == null || deck.cast == Cast.FREE) {
-            return null;
-        }
         final Game game = ai.getGame();
         final PhaseHandler ph = game.getPhaseHandler();
-        if (!game.getStack().isEmpty() || !ph.isPlayerTurn(ai) || !(ph.is(PhaseType.MAIN1) || ph.is(PhaseType.MAIN2))) {
+        if (deck == null || !game.getStack().isEmpty() || !ph.isPlayerTurn(ai) || !(ph.is(PhaseType.MAIN1) || ph.is(PhaseType.MAIN2))) {
+            return null;
+        }
+        final SpellAbility turbo = turbo(ai, all);
+        if (turbo != null) {
+            return turbo;
+        }
+        final SpellAbility aura = lightPawsAura(ai, all);
+        if (aura != null) {
+            return aura;
+        }
+        if (deck.cast == Cast.FREE) {
             return null;
         }
         if (deck.cast == Cast.STABLE_BOARD) {
@@ -312,6 +320,171 @@ public final class MetaPilot {
     }
 
     public static final String DEADPOOL = "Deadpool, Trading Card";
+
+    // ------------------------------------------------------------------------------------ rituals for the commander
+    /** Rituals: what they cost and what they add. Irencrag Feat last: after it only one more spell can be cast. */
+    private static final List<String> RITUALS = java.util.Arrays.asList("Seething Song", "Geosurge", "Rite of Flame",
+            "Pyretic Ritual", "Desperate Ritual", "Infernal Plunge", "Brightstone Ritual", "Battle Hymn", "Irencrag Feat");
+    private static final Map<String, int[]> RITUAL_MANA = new HashMap<>();
+    static {
+        RITUAL_MANA.put("Seething Song", new int[] {3, 5});
+        RITUAL_MANA.put("Geosurge", new int[] {4, 7});
+        RITUAL_MANA.put("Rite of Flame", new int[] {1, 2});
+        RITUAL_MANA.put("Pyretic Ritual", new int[] {2, 3});
+        RITUAL_MANA.put("Desperate Ritual", new int[] {2, 3});
+        RITUAL_MANA.put("Infernal Plunge", new int[] {1, 3});
+        RITUAL_MANA.put("Irencrag Feat", new int[] {4, 7});
+    }
+
+    private static int ritualAdds(final Player ai, final String name) {
+        if ("Brightstone Ritual".equals(name)) {
+            int goblins = 0;
+            for (final Card c : ai.getGame().getCardsIn(ZoneType.Battlefield)) {
+                goblins += c.getType().hasCreatureType("Goblin") ? 1 : 0;
+            }
+            return goblins;
+        }
+        if ("Battle Hymn".equals(name)) {
+            return ai.getCreaturesInPlay().size();
+        }
+        return RITUAL_MANA.get(name)[1];
+    }
+
+    private static int ritualCosts(final String name) {
+        return "Brightstone Ritual".equals(name) ? 1 : "Battle Hymn".equals(name) ? 2 : RITUAL_MANA.get(name)[0];
+    }
+
+    /**
+     * The fast decks (Muxus, Krenko) cast the commander as early as the rituals in hand allow: when the lands and the
+     * rituals together pay for it this turn, the rituals go first and the commander follows on the floating mana.
+     */
+    static SpellAbility turbo(final Player ai, final List<SpellAbility> all) {
+        SpellAbility commander = null;
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h != null && sa.isSpell() && !sa.isDash() && ai.getCommanders().contains(h) && h.isInZone(ZoneType.Command)
+                    && h.isCreature() && h.getCMC() >= 4) {
+                commander = sa;
+                break;
+            }
+        }
+        if (commander == null) {
+            return null;
+        }
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (ph.is(PhaseType.MAIN1) && ai.getLandsPlayedThisTurn() == 0 && hasLandInHand(ai) && ai.getManaPool().totalMana() == 0) {
+            return null; // the land first
+        }
+        commander.setActivatingPlayer(ai);
+        final boolean floating = ai.getManaPool().totalMana() > 0;
+        if (ComputerUtilMana.canPayManaCost(commander, ai, 0, false) && commander.canPlay()) {
+            if (floating) {
+                log(ai, "casts the commander " + commander.getHostCard().getName() + " on the mana of the rituals");
+                return commander;
+            }
+            return null; // payable from the lands alone: the usual rules decide
+        }
+        final int need = commander.getHostCard().getCMC() + 2 * ai.getCommanderCast(commander.getHostCard());
+        int have = ComputerUtilMana.getAvailableManaEstimate(ai, false) + ai.getManaPool().totalMana();
+        final List<SpellAbility> chain = new java.util.ArrayList<>();
+        for (final String name : RITUALS) {
+            for (final SpellAbility sa : all) {
+                final Card h = sa == null ? null : sa.getHostCard();
+                if (h == null || !sa.isSpell() || !name.equals(h.getName()) || !h.isInZone(ZoneType.Hand) || chain.contains(sa)) {
+                    continue;
+                }
+                if ("Infernal Plunge".equals(name) && ai.getCreaturesInPlay().isEmpty()) {
+                    continue;
+                }
+                final int cost = ritualCosts(name);
+                final int adds = ritualAdds(ai, name);
+                if (cost <= have && adds > cost) {
+                    have += adds - cost;
+                    chain.add(sa);
+                }
+                break;
+            }
+        }
+        if (chain.isEmpty() || have < need) {
+            return null;
+        }
+        for (final SpellAbility sa : chain) {
+            sa.setActivatingPlayer(ai);
+            if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                log(ai, sa.getHostCard().getName() + " towards the commander " + commander.getHostCard().getName());
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    private static void log(final Player ai, final String what) {
+        if (System.getProperty("oswald.log") != null && !ai.getGame().isSimulationCopy()) {
+            System.out.println("[Meta] T" + ai.getGame().getPhaseHandler().getTurn() + " " + ai.getName() + " " + what);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------ Light-Paws
+    public static final String LIGHT_PAWS = "Light-Paws, Emperor's Voice";
+    /** Auras for the opponent's creatures or for lands: not for Light-Paws. */
+    private static final List<String> NOT_FOR_HER = java.util.Arrays.asList("On Thin Ice", "Ossification", "Curse of Silence",
+            "Dog Umbra", "Swift Reconfiguration", "Daybreak Coronet");
+    /** What her search brings, best first: evasion and size, then the shields. */
+    private static final List<String> AURA_ORDER = java.util.Arrays.asList("All That Glitters", "Ethereal Armor", "Spirit Mantle",
+            "Brilliant Wings", "Hyena Umbra", "Gryff's Boon", "Sentinel's Eyes", "Mask of Law and Grace", "Idolized", "Spirit Link",
+            "Cartouche of Solidarity", "Sentinel's Mark", "Triclopean Sight", "Feather of Flight", "Flickering Ward",
+            "Benevolent Blessing", "Gift of Granite", "Solid Footing", "Zealot's Conviction", "Military Discipline");
+
+    /** Light-Paws on the table: every Aura in hand goes on her (the dearest first: its search reaches further). */
+    static SpellAbility lightPawsAura(final Player ai, final List<SpellAbility> all) {
+        Card paws = null;
+        for (final Card c : ai.getCreaturesInPlay()) {
+            if (LIGHT_PAWS.equals(c.getName())) {
+                paws = c;
+            }
+        }
+        if (paws == null) {
+            return null;
+        }
+        SpellAbility best = null;
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || !h.getType().hasSubtype("Aura")
+                    || NOT_FOR_HER.contains(h.getName()) && !("Daybreak Coronet".equals(h.getName()) && paws.isEnchanted())) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            sa.resetTargets();
+            if (!sa.canTarget(paws) || !sa.getTargets().add(paws)) {
+                sa.resetTargets();
+                continue;
+            }
+            if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()
+                    && (best == null || h.getCMC() > best.getHostCard().getCMC())) {
+                best = sa;
+            }
+        }
+        if (best != null) {
+            log(ai, best.getHostCard().getName() + " on Light-Paws");
+        }
+        return best;
+    }
+
+    /** The Aura Light-Paws searches for, or null to leave the choice to the rest of the AI. */
+    public static Card lightPawsPick(final Player ai, final SpellAbility sa, final Iterable<Card> options) {
+        if (sa == null || sa.getHostCard() == null || !LIGHT_PAWS.equals(sa.getHostCard().getName()) || options == null) {
+            return null;
+        }
+        for (final String name : AURA_ORDER) {
+            for (final Card c : options) {
+                if (name.equals(c.getName())) {
+                    log(ai, "Light-Paws finds " + name);
+                    return c;
+                }
+            }
+        }
+        return null;
+    }
 
     private static forge.game.card.CardCollection opposingCreatures(final Player ai) {
         final forge.game.card.CardCollection all = new forge.game.card.CardCollection();

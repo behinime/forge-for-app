@@ -1209,7 +1209,9 @@ public final class OswaldPilot {
         switch (n) {
             case GRINDSTONE:
                 // against counterspells Oswald's search is the way around them: the Grindstone comes from the library
-                return grind ? 0 : servant ? 100 : opp.comboFirst() || vsDeadpool(ai) || plan(opp) == Plan.PROTECT ? 80 : 15;
+                // the lost games are the games without a kill attempt: the Grindstone comes before every utility,
+                // whatever the plan (only the Bridge against a swarm and the Barricade against real burn come first)
+                return grind ? 0 : servant ? 100 : 80;
             case SERVANT:
                 return servant ? 0 : holdServant(ai, opp, 1) ? 0 : grind ? 100 : opp.comboFirst() || vsDeadpool(ai) ? 80 : 45;
             case "Nettlecyst":
@@ -1231,7 +1233,7 @@ public final class OswaldPilot {
                 if (inHand(ai, CHANT) != null || inHand(ai, SILENCE) != null) {
                     return opp.controlDeck() ? 90 : 70; // the lock is what beats hard control
                 }
-                return inHand(ai, "Swords to Plowshares") != null || inHand(ai, "Path to Exile") != null ? 40 : 10;
+                return 0; // without Orim's Chant or Silence in hand the Scepter is two cards and three turns for a removal
             case "Lavaspur Boots":
                 return shod(ai) ? 10
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
@@ -1315,7 +1317,7 @@ public final class OswaldPilot {
                 // with an Orb in play it taps the Orb at the opponent's end step: only the pilot untaps everything
                 return mine(ai, n) == null && (mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null) ? 70 : 15;
             case BARRICADE:
-                return have(ai, n) ? 0 : vsDeadpool(ai) ? 20 : plan(opp) == Plan.WALL ? 85 : opp.burnDeck() ? 40 : 20;
+                return have(ai, n) ? 0 : vsDeadpool(ai) ? 20 : plan(opp) == Plan.WALL && opp.burn >= 10 ? 85 : opp.burnDeck() ? 30 : 20;
             case FLAIL:
                 return have(ai, n) ? 0 : opp.counterDeck() ? 75 : answersDeck(opp) ? 45 : 10;
             case ASYLUM:
@@ -2135,7 +2137,7 @@ public final class OswaldPilot {
         if (s == null) {
             return null;
         }
-        for (final String n : IMPRINT_ORDER) {
+        for (final String n : Arrays.asList(CHANT, SILENCE)) {
             if (inHand(ai, n) != null && playable(ai, s)) {
                 log(ai, "casts Isochron Scepter for " + n);
                 return s;
