@@ -625,4 +625,16 @@ public class OswaldPilotTest extends FlatMcTestBase {
         game.getAction().checkStaticAbilities();
         AssertJUnit.assertTrue(OswaldPilot.want(ai, bridge, OswaldPilot.opp(ai)) > OswaldPilot.want(ai, grindstone, OswaldPilot.opp(ai)));
     }
+
+    @Test
+    public void underTheBridgeTheHandIsEmptiedButTheKillIsKept() {
+        put("Ensnaring Bridge", ai, ZoneType.Battlefield);
+        put("Goblin Guide", 2, opp, ZoneType.Battlefield);
+        put("Snow-Covered Plains", 4, ai, ZoneType.Battlefield);
+        put("Painter's Servant", ai, ZoneType.Hand);
+        put("Static Orb", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertEquals("Static Orb", hostOf(OswaldPilot.dumpUnderBridge(ai, plays())));
+    }
 }

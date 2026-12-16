@@ -616,6 +616,22 @@ public final class OswaldPilot {
      * Ensnaring Bridge against a board of small creatures: the hand is emptied (cheapest permanents first) so that
      * their power is above the number of cards in it. Orim's Chant and Silence stay for the Scepter and the kill.
      */
+    /**
+     * Under the Bridge every card in hand lets one more creature through, so the hand goes down to what may still be
+     * needed: the pieces of the kill and of the Scepter lock (they wait for their own moment), the instants that
+     * save Oswald or the Servant while one of them is on the table. The rest (Orbs, Tangle Wire, Palantír, equipment,
+     * creatures) is played at once, whatever its usual timing.
+     */
+    static boolean keptUnderBridge(final Player ai, final Card h) {
+        final String n = h.getName();
+        if (SERVANT.equals(n) || GRINDSTONE.equals(n) || SCEPTER.equals(n) || CHANT.equals(n) || SILENCE.equals(n)) {
+            return true;
+        }
+        final boolean toSave = mine(ai, OSWALD) != null || mine(ai, SERVANT) != null;
+        return toSave && ("Galadriel's Dismissal".equals(n) || "Rebuff the Wicked".equals(n) || "Reverent Mantra".equals(n)
+                || "Brave the Elements".equals(n));
+    }
+
     static SpellAbility dumpUnderBridge(final Player ai, final List<SpellAbility> all) {
         if (mine(ai, "Ensnaring Bridge") == null) {
             return null;
@@ -631,8 +647,7 @@ public final class OswaldPilot {
         SpellAbility best = null;
         for (final SpellAbility sa : all) {
             final Card h = sa == null ? null : sa.getHostCard();
-            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand)
-                    || CHANT.equals(h.getName()) || SILENCE.equals(h.getName()) || vetoed(ai, sa)) {
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || keptUnderBridge(ai, h)) {
                 continue;
             }
             if (!h.isPermanent()) {
