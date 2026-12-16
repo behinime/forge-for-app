@@ -547,7 +547,8 @@ public final class MetaPilot {
                     continue;
                 }
                 sa.setActivatingPlayer(ai);
-                if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()
+                        && TURBO_TRIES.merge(ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn() + ":t" + h.getId(), 1, Integer::sum) <= 1) {
                     log(ai, name + " looks for the missing piece of the High Tide kill");
                     return sa;
                 }
@@ -695,6 +696,9 @@ public final class MetaPilot {
         }
         if (sa.isSpell() && LIER.equals(h.getName()) && h.isInZone(ZoneType.Command) && lierWaits(ai)) {
             return true;
+        }
+        if (sa.isSpell() && "Brain Freeze".equals(h.getName()) && lierDeck(ai) && ai.getSpellsCastThisTurn() < 4) {
+            return true; // the one finisher of the deck is not spent for three cards
         }
         return sa.isSpell() && DEADPOOL.equals(h.getName()) && h.isInZone(ZoneType.Command)
                 && ai.getCommanderCast(h) >= 1;
