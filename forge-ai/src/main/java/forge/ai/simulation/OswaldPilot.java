@@ -262,8 +262,18 @@ public final class OswaldPilot {
         if (opponentCantCast(ai)) {
             return true;
         }
-        if (ph.isPlayerTurn(ai) && mine(ai, ABOLISHER) != null) {
+        if (ph.isPlayerTurn(ai) && (mine(ai, ABOLISHER) != null || mine(ai, "Voice of Victory") != null)) {
             return true;
+        }
+        if (mine(ai, "Defense Grid") != null) {
+            // with the Grid every answer costs three more: three untapped lands or fewer answer nothing
+            int open = 0;
+            for (final Card c : opponent(ai).getCardsIn(ZoneType.Battlefield)) {
+                open += c.isLand() && !c.isTapped() ? 1 : 0;
+            }
+            if (ph.isPlayerTurn(ai) && open <= 3) {
+                return true;
+            }
         }
         // no untapped land and no free spell on the other side
         for (final Card c : opponent(ai).getCardsIn(ZoneType.Battlefield)) {
@@ -1610,12 +1620,27 @@ public final class OswaldPilot {
         if (!(opp.removalDeck() || opp.burnDeck()) || mine(ai, SERVANT) != null || protectedNow(ai)) {
             return false;
         }
+        if (guardReady(ai)) {
+            return false; // the kill takes two turns: the half that comes down first has its guard ready
+        }
         final Card grind = mine(ai, GRINDSTONE);
         final int mana = forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false);
         if (count(ai.getCardsIn(ZoneType.Battlefield), Card::isLand) >= 8) {
             return false; // late in the game it only gets worse
         }
         return !(grind != null && !grind.isTapped() && mana >= cost + 3);
+    }
+
+    /** A guard for the Servant is ready: Mother or Giver of Runes able to tap, Skrelv, or Galadriel's Dismissal or the Bodyguard at hand. */
+    static boolean guardReady(final Player ai) {
+        for (final String g : Arrays.asList("Mother of Runes", "Giver of Runes")) {
+            final Card c = mine(ai, g);
+            if (c != null && !c.isTapped() && !c.isSick()) {
+                return true;
+            }
+        }
+        return mine(ai, "Benevolent Bodyguard") != null
+                || inHand(ai, "Galadriel's Dismissal") != null && count(ai.getCardsIn(ZoneType.Battlefield), Card::isLand) >= 4;
     }
 
     // ------------------------------------------------------------------------------------ answers to removal
