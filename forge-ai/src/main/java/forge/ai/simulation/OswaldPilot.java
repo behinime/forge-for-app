@@ -647,7 +647,12 @@ public final class OswaldPilot {
         }
         final boolean toSave = mine(ai, OSWALD) != null || mine(ai, SERVANT) != null;
         return toSave && ("Galadriel's Dismissal".equals(n) || "Rebuff the Wicked".equals(n) || "Reverent Mantra".equals(n)
-                || "Brave the Elements".equals(n)) || SAVERS.contains(n);
+                || "Brave the Elements".equals(n)) || SAVERS.contains(n) || coatWaits(ai, n);
+    }
+
+    /** Against burn and removal Mithril Coat is Oswald's armour: without him on the table it stays in the hand. */
+    static boolean coatWaits(final Player ai, final String n) {
+        return "Mithril Coat".equals(n) && mine(ai, OSWALD) == null && (opp(ai).burnDeck() || opp(ai).removalDeck());
     }
 
     /** One white mana, at instant speed: the permanent (Surge of Salvation: all of them) becomes hexproof and the removal finds nothing. */
@@ -2501,6 +2506,9 @@ public final class OswaldPilot {
         }
         if (sa.isSpell() && ("Galadriel's Dismissal".equals(n) || "Rebuff the Wicked".equals(n) || SAVERS.contains(n))) {
             return true; // only the pilot casts them, in answer to a removal
+        }
+        if (sa.isSpell() && coatWaits(ai, n)) {
+            return true; // it would land on another legendary creature
         }
         if (sa.isSpell() && "Mana Web".equals(n) && !opp.counterDeck() && !opp.controlDeck()) {
             return true; // it only bites decks that hold mana up; against the others it is food for Oswald

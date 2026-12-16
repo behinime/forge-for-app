@@ -708,4 +708,13 @@ public class OswaldPilotTest extends FlatMcTestBase {
         final Card web = put("Mana Web", ai, ZoneType.Hand);
         AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, web.getFirstSpellAbility()));
     }
+
+    @Test
+    public void mithrilCoatWaitsForOswaldAgainstBurn() {
+        put("Lightning Bolt", 10, opp, ZoneType.Library);
+        final Card coat = put("Mithril Coat", ai, ZoneType.Hand);
+        AssertJUnit.assertFalse(OswaldPilot.vetoed(ai, coat.getFirstSpellAbility()));
+        game.getAction().moveToCommand(oswald, null);
+        AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, coat.getFirstSpellAbility()));
+    }
 }
