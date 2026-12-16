@@ -150,6 +150,19 @@ public final class MetaPilot {
         return false;
     }
 
+    /** Spells with a second target of their own (Withdraw, Arc Trail): one target is not enough to cast them. */
+    static boolean needsMoreTargets(final SpellAbility sa) {
+        if (sa.getMinTargets() > 1) {
+            return true;
+        }
+        for (SpellAbility sub = sa.getSubAbility(); sub != null; sub = sub.getSubAbility()) {
+            if (sub.usesTargeting() && sub.getMinTargets() > 0) {
+                return true;
+            }
+        }
+        return sa.isAbility() && !sa.getHostCard().isInZone(ZoneType.Battlefield); // channel and the like from the hand
+    }
+
     /**
      * Against the Painter's Servant deck: a piece of the kill on the battlefield is removed at once, at any moment the
      * AI has priority (also in answer to the Grindstone), before the removal goes anywhere else. The Servant first,
@@ -172,7 +185,12 @@ public final class MetaPilot {
                 }
                 for (final SpellAbility sa : all) {
                     if (sa == null || sa.getHostCard() == null || !sa.usesTargeting() || sa.getSubAbility() != null && sa.getApi() == forge.game.ability.ApiType.Charm
-                            || !removes(sa, target)) {
+                            || !removes(sa, target) || needsMoreTargets(sa)) {
+                        continue;
+                    }
+                    // a play that fails is not tried for ever
+                    if (TURBO_TRIES.merge(ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn() + ":"
+                            + ai.getGame().getPhaseHandler().getPhase() + ":a" + sa.getHostCard().getId(), 1, Integer::sum) > 2) {
                         continue;
                     }
                     sa.resetTargets();
