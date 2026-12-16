@@ -336,6 +336,27 @@ public final class OswaldPilot {
      * The play the pilot insists on, or null to leave the choice to the rest of the AI.
      */
     public static SpellAbility sureCast(final Player ai, final List<SpellAbility> all) {
+        final SpellAbility sa = plannedCast(ai, all);
+        return sa != null && scepterNeedsTheMana(ai, sa) ? null : sa;
+    }
+
+    /** With Orim's Chant or Silence under the Scepter, nothing in the own turn takes the last two mana (but the kill). */
+    static boolean scepterNeedsTheMana(final Player ai, final SpellAbility sa) {
+        final Card h = sa.getHostCard();
+        if (h == null || !scepterLockReady(ai) || !ai.getGame().getPhaseHandler().isPlayerTurn(ai) || sa.isManaAbility()
+                || sa.getPayCosts() == null || sa.getPayCosts().getTotalMana() == null) {
+            return false;
+        }
+        final String n = h.getName();
+        if (GRINDSTONE.equals(n) || SERVANT.equals(n) || SCEPTER.equals(n) || CHANT.equals(n) || SILENCE.equals(n)
+                || ABOLISHER.equals(n)) {
+            return false;
+        }
+        final int cost = sa.getPayCosts().getTotalMana().getCMC();
+        return cost > 0 && forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false) - cost < 2;
+    }
+
+    static SpellAbility plannedCast(final Player ai, final List<SpellAbility> all) {
         if (!active(ai) || all == null || all.isEmpty()) {
             return null;
         }
@@ -355,6 +376,18 @@ public final class OswaldPilot {
             return sa;
         }
         sa = shootJace(ai, all);
+        if (sa != null) {
+            return sa;
+        }
+        sa = lastChant(ai, all);
+        if (sa != null) {
+            return sa;
+        }
+        sa = myMain ? shedDeadpool(ai, all) : null;
+        if (sa != null) {
+            return sa;
+        }
+        sa = myMain ? apparitionOnJace(ai, all) : null;
         if (sa != null) {
             return sa;
         }
@@ -830,6 +863,87 @@ public final class OswaldPilot {
             shot.resetTargets();
         }
         return null;
+    }
+
+    /** The Scepter holds Orim's Chant or Silence and is ready: two mana stay open for the opponent's upkeep. */
+    static boolean scepterLockReady(final Player ai) {
+        final Card scepter = mine(ai, SCEPTER);
+        if (scepter == null || scepter.getImprintedCards().isEmpty()) {
+            return false;
+        }
+        final String imprint = scepter.getImprintedCards().get(0).getName();
+        return CHANT.equals(imprint) || SILENCE.equals(imprint);
+    }
+
+    /**
+     * Orim's Chant from the hand, kicked, in the opponent's upkeep when the attack that follows would be the last one:
+     * a turn bought is worth more than a Scepter that may never come.
+     */
+    static SpellAbility lastChant(final Player ai, final List<SpellAbility> all) {
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (ph.isPlayerTurn(ai) || !ph.is(PhaseType.UPKEEP) || inHand(ai, CHANT) == null || scepterLockReady(ai)
+                || mine(ai, "Ensnaring Bridge") != null || mine(ai, "Moat") != null) {
+            return null;
+        }
+        int power = 0;
+        for (final Card c : opponent(ai).getCreaturesInPlay()) {
+            power += Math.max(0, c.getNetPower());
+        }
+        if (power < ai.getLife() || forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false) < 2) {
+            return null;
+        }
+        final SpellAbility sa = spellOf(all, CHANT);
+        if (sa != null && targetOpponent(ai, sa) && playable(ai, sa)) {
+            log(ai, "Orim's Chant from the hand: the attack would be the last one");
+            return sa;
+        }
+        return null;
+    }
+
+    /**
+     * Deadpool's text box sits on one of the pilot's creatures (three life at each upkeep): its own ability, three
+     * mana and sacrifice it, takes the text away. Oswald comes back from the command zone with his own text.
+     */
+    static SpellAbility shedDeadpool(final Player ai, final List<SpellAbility> all) {
+        if (!vsDeadpool(ai)) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isAbility() || sa.getApi() != ApiType.Draw || !h.isCreature() || !h.isInPlay()
+                    || h.getController() != ai || !"Player.Other".equals(sa.getParam("Defined"))
+                    || sa.getPayCosts() == null || !sa.getPayCosts().hasSpecificCostType(forge.game.cost.CostSacrifice.class)) {
+                continue;
+            }
+            if (playable(ai, sa)) {
+                log(ai, "sacrifices " + h.getName() + " to get rid of Deadpool's text");
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    /** Skyclave Apparition is kept for the Jace that wins on an empty library, and comes down as soon as he is there. */
+    static SpellAbility apparitionOnJace(final Player ai, final List<SpellAbility> all) {
+        if (!millHandsTheWin(ai) || inHand(ai, "Skyclave Apparition") == null) {
+            return null;
+        }
+        final SpellAbility sa = spellOf(all, "Skyclave Apparition");
+        if (sa != null && playable(ai, sa)) {
+            log(ai, "Skyclave Apparition for the Jace");
+            return sa;
+        }
+        return null;
+    }
+
+    /** The opponent's deck holds a Jace, Wielder of Mysteries or a Laboratory Maniac that has not shown up yet. */
+    static boolean jaceToCome(final Player ai) {
+        for (final Card c : opponent(ai).getCardsIn(Arrays.asList(ZoneType.Library, ZoneType.Hand))) {
+            if (EMPTY_LIBRARY_WINS.contains(c.getName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static SpellAbility kill(final Player ai, final List<SpellAbility> all, final Opp opp, final boolean myMain) {
@@ -2453,6 +2567,9 @@ public final class OswaldPilot {
         if (!active(ai)) {
             return 0;
         }
+        if (millHandsTheWin(ai)) {
+            return 5; // the Jace has to die: everything that can attack does
+        }
         final Card scepter = mine(ai, SCEPTER);
         if (scepter == null || scepter.getImprintedCards().isEmpty()) {
             return 0;
@@ -2537,6 +2654,13 @@ public final class OswaldPilot {
         }
         if (sa.isSpell() && ("Galadriel's Dismissal".equals(n) || "Rebuff the Wicked".equals(n) || SAVERS.contains(n))) {
             return true; // only the pilot casts them, in answer to a removal
+        }
+        if (sa.isSpell() && "Skyclave Apparition".equals(n) && !millHandsTheWin(ai) && jaceToCome(ai)
+                && opponent(ai).getCreaturesInPlay().size() < 3) {
+            return true; // the one clean answer to Jace waits for him, unless the table is on fire
+        }
+        if (scepterNeedsTheMana(ai, sa)) {
+            return true; // two mana stay open: the Scepter fires in the opponent's upkeep, every turn
         }
         if (sa.isSpell() && coatWaits(ai, n)) {
             return true; // it would land on another legendary creature

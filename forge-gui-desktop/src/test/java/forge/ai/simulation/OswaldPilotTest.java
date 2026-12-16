@@ -729,4 +729,24 @@ public class OswaldPilotTest extends FlatMcTestBase {
         AssertJUnit.assertEquals("Walking Ballista", hostOf(shot));
         AssertJUnit.assertTrue(shot.getTargets().contains(jace));
     }
+
+    @Test
+    public void withTheScepterLockTwoManaStayOpen() {
+        final Card scepter = put("Isochron Scepter", ai, ZoneType.Battlefield);
+        scepter.addImprintedCard(put("Silence", ai, ZoneType.Exile));
+        final Card gnome = put("Tithe Taker", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        final int mana = forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false);
+        AssertJUnit.assertEquals(mana - 2 < 2, OswaldPilot.vetoed(ai, gnome.getFirstSpellAbility()));
+        AssertJUnit.assertTrue(OswaldPilot.scepterLockReady(ai));
+    }
+
+    @Test
+    public void skyclaveApparitionWaitsForTheJace() {
+        put("Jace, Wielder of Mysteries", opp, ZoneType.Library);
+        final Card apparition = put("Skyclave Apparition", ai, ZoneType.Hand);
+        AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, apparition.getFirstSpellAbility()));
+        put("Jace, Wielder of Mysteries", opp, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(OswaldPilot.vetoed(ai, apparition.getFirstSpellAbility()));
+    }
 }
