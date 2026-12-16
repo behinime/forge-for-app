@@ -1032,7 +1032,7 @@ public final class OswaldPilot {
             "Hope of Ghirapur", "Thraben Inspector", "Novice Inspector", "Servo Schematic", "Stoneforge Mystic"));
     static final Set<String> PROTECT_HAND = new HashSet<>(Arrays.asList(ABOLISHER, SILENCE, CHANT, "Hope of Ghirapur", SCEPTER,
             "Winter Orb", "Esper Sentinel", "Giver of Runes", "Mother of Runes", "Enlightened Tutor", "Tangle Wire",
-            "Benevolent Bodyguard", "Skrelv, Defector Mite", "Voice of Victory", "Conqueror's Flail", "Rebuff the Wicked"));
+            "Benevolent Bodyguard", "Skrelv, Defector Mite", "Voice of Victory", "Conqueror's Flail", "Rebuff the Wicked", "Mana Web"));
     static final Set<String> STAX_HAND = new HashSet<>(Arrays.asList("Winter Orb", "Static Orb", "Tangle Wire", SCEPTER, CHANT,
             SILENCE, "Esper Sentinel", "Palantír of Orthanc", "Scroll Rack", "Tezzeret, Cruel Captain", "Urza's Saga",
             "Nettlecyst", "Stoneforge Mystic", "Enlightened Tutor", "Torpor Orb", "Winter Moon", "Ensnaring Bridge",
@@ -1310,6 +1310,9 @@ public final class OswaldPilot {
                 return have(ai, n) ? 0 : opp.counterDeck() ? 75 : answersDeck(opp) ? 45 : 10;
             case ASYLUM:
                 return have(ai, n) || have(ai, BARRICADE) ? 0 : opp.burnDeck() ? 75 : 5;
+            case "Mana Web":
+                // one sided: whoever holds mana up for counterspells or instant removal has to spend it all at once
+                return have(ai, n) ? 0 : opp.counterDeck() ? 75 : answersDeck(opp) ? 55 : 35;
             case "Skullclamp":
                 return have(ai, n) ? 0 : 35;
             case "Ghost Vacuum":
@@ -1349,6 +1352,9 @@ public final class OswaldPilot {
         }
         if ("Skullclamp".equals(n)) {
             return 30;
+        }
+        if ("Mana Web".equals(n)) {
+            return Integer.MAX_VALUE; // it only weighs on the opponent: never food for Oswald
         }
         if ("Ghost Vacuum".equals(n) && opp.graveyardDeck()) {
             return 60;
