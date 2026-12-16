@@ -631,9 +631,28 @@ public final class OswaldPilot {
         SpellAbility best = null;
         for (final SpellAbility sa : all) {
             final Card h = sa == null ? null : sa.getHostCard();
-            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || !h.isPermanent()
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand)
                     || CHANT.equals(h.getName()) || SILENCE.equals(h.getName()) || vetoed(ai, sa)) {
                 continue;
+            }
+            if (!h.isPermanent()) {
+                // the removal in hand is a card too many under the Bridge: it goes on the biggest creature that can
+                // still attack, at once; the other instants stay with their own rules
+                if (!sa.usesTargeting() || sa.getApi() != forge.game.ability.ApiType.ChangeZone
+                        && sa.getApi() != forge.game.ability.ApiType.Destroy) {
+                    continue;
+                }
+                Card victim = null;
+                for (final Card c : opponent(ai).getCreaturesInPlay()) {
+                    if (sa.canTarget(c) && (victim == null || c.getNetPower() > victim.getNetPower())) {
+                        victim = c;
+                    }
+                }
+                sa.resetTargets();
+                if (victim == null || !sa.getTargets().add(victim)) {
+                    sa.resetTargets();
+                    continue;
+                }
             }
             if ((best == null || h.getCMC() < best.getHostCard().getCMC()) && playable(ai, sa)) {
                 best = sa;
@@ -641,10 +660,21 @@ public final class OswaldPilot {
         }
         if (best != null) {
             log(ai, "empties the hand under Ensnaring Bridge: " + best.getHostCard().getName());
+        } else if (ai.getGame().getPhaseHandler().is(PhaseType.MAIN2) && ai.getGame().getPhaseHandler().isPlayerTurn(ai)
+                && ai.getGame().getStack().isEmpty() && STUCK.put(ai.getGame(), ai.getGame().getPhaseHandler().getTurn()) == null
+                || best == null && STUCK.get(ai.getGame()) != null && STUCK.get(ai.getGame()) < ai.getGame().getPhaseHandler().getTurn()
+                        && ai.getGame().getPhaseHandler().is(PhaseType.MAIN2) && ai.getGame().getPhaseHandler().isPlayerTurn(ai)
+                        && STUCK.put(ai.getGame(), ai.getGame().getPhaseHandler().getTurn()) != null) {
+            final StringBuilder sb = new StringBuilder();
+            for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+                sb.append(c.getName()).append("; ");
+            }
+            log(ai, "stuck under Ensnaring Bridge with: " + sb);
         }
         return best;
     }
 
+    private static final Map<Game, Integer> STUCK = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Game, Integer> STATUS_TURN = Collections.synchronizedMap(new WeakHashMap<>());
 
     /** One line per own turn for the report card: where the pieces are. */
