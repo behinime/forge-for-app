@@ -218,6 +218,7 @@ public class OswaldPilotTest extends FlatMcTestBase {
     @Test
     public void winterMoonWaitsForAnOpponentOnNonbasicLands() {
         counterOpponent();
+        put("Lightning Helix", 6, opp, ZoneType.Library); // three colours with the blue of the counterspells
         put("Winter Moon", ai, ZoneType.Hand);
         put("Island", 3, opp, ZoneType.Battlefield);
         at(PhaseType.MAIN2, ai);
@@ -650,5 +651,61 @@ public class OswaldPilotTest extends FlatMcTestBase {
                 AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, sa));
             }
         }
+    }
+
+    @Test
+    public void loransEscapeSavesTheGrindstoneFromTheRemoval() {
+        final Card grindstone = put("Grindstone", ai, ZoneType.Battlefield);
+        final Card escape = put("Loran's Escape", ai, ZoneType.Hand);
+        AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, escape.getFirstSpellAbility()));
+        final Card shatter = put("Shatter", opp, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        final SpellAbility sa = shatter.getFirstSpellAbility();
+        sa.setActivatingPlayer(opp);
+        sa.getTargets().add(grindstone);
+        game.getStack().add(sa);
+        final SpellAbility answer = OswaldPilot.respond(ai, plays());
+        AssertJUnit.assertEquals("Loran's Escape", hostOf(answer));
+        AssertJUnit.assertTrue(answer.getTargets().contains(grindstone));
+    }
+
+    @Test
+    public void surgeOfSalvationSavesOswaldFromTheExile() {
+        put("Surge of Salvation", ai, ZoneType.Hand);
+        final Card swords = put("Swords to Plowshares", opp, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        final SpellAbility sa = swords.getFirstSpellAbility();
+        sa.setActivatingPlayer(opp);
+        sa.getTargets().add(oswald);
+        game.getStack().add(sa);
+        AssertJUnit.assertEquals("Surge of Salvation", hostOf(OswaldPilot.respond(ai, plays())));
+    }
+
+    @Test
+    public void againstAPlaneswalkerCommanderTheNeedleComesFirst() {
+        opp.addCommander(put("Quintorius Kand", opp, ZoneType.Command));
+        final Card needle = put("Pithing Needle", ai, ZoneType.Library);
+        final Card grindstone = put("Grindstone", ai, ZoneType.Library);
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, needle, OswaldPilot.opp(ai)) > OswaldPilot.want(ai, grindstone, OswaldPilot.opp(ai)));
+    }
+
+    @Test
+    public void winterMoonIsForGreedyManaOnly() {
+        final OswaldPilot.Opp three = new OswaldPilot.Opp();
+        three.colors = 3;
+        AssertJUnit.assertTrue(three.greedyMana());
+        final OswaldPilot.Opp mono = new OswaldPilot.Opp();
+        mono.colors = 1;
+        AssertJUnit.assertFalse(mono.greedyMana());
+        final OswaldPilot.Opp dorks = new OswaldPilot.Opp();
+        dorks.colors = 2;
+        dorks.dorks = 9;
+        AssertJUnit.assertFalse(dorks.greedyMana());
+    }
+
+    @Test
+    public void manaWebStaysInTheHandAgainstDecksWithoutCounterspells() {
+        final Card web = put("Mana Web", ai, ZoneType.Hand);
+        AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, web.getFirstSpellAbility()));
     }
 }

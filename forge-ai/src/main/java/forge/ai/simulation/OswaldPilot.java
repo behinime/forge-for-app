@@ -96,7 +96,7 @@ public final class OswaldPilot {
 
     /** What the opponent's list is about, read once per game from all of its cards (the metagame lists are known). */
     static final class Opp {
-        int counters, burn, creatures, cheapCreatures, artifactHate, graveyard, removal;
+        int counters, burn, creatures, cheapCreatures, artifactHate, graveyard, removal, colors, dorks;
         /** Creatures come out of the library (Muxus, Goblin Grandee): Grafdigger's Cage stops them. */
         boolean fromLibrary;
         String mainColor;
@@ -136,10 +136,18 @@ public final class OswaldPilot {
             return graveyard >= 1;
         }
 
+        /**
+         * Winter Moon hurts: three colours or more on nonbasic lands (Atraxa, Tasigur), or two colours without creatures
+         * that make mana. Mono-coloured decks and decks full of mana creatures (Grist, Magda, Azusa) shrug it off.
+         */
+        boolean greedyMana() {
+            return colors >= 3 && dorks < 8 || colors == 2 && dorks < 4;
+        }
+
         @Override
         public String toString() {
             return "counters=" + counters + " burn=" + burn + " creatures=" + creatures + " cheap=" + cheapCreatures
-                    + " artifactHate=" + artifactHate + " graveyard=" + graveyard + " removal=" + removal + " color=" + mainColor
+                    + " artifactHate=" + artifactHate + " graveyard=" + graveyard + " removal=" + removal + " color=" + mainColor + " colors=" + colors + " dorks=" + dorks
                     + (swarmOrAggro() ? " SWARM/AGGRO" : "") + (burnDeck() ? " BURN" : "") + (counterDeck() ? " COUNTERS" : "")
                     + (removalDeck() ? " REMOVAL" : "");
         }
@@ -159,12 +167,19 @@ public final class OswaldPilot {
             return p;
         }
         p = new Opp();
+        final int[] perColor = new int[5];
         final CardCollection nonland = new CardCollection();
         for (final Card c : o.getAllCards()) {
             if (c.isToken() || c.isLand()) {
                 continue;
             }
             nonland.add(c);
+            for (int i = 0; i < 5; i++) {
+                perColor[i] += c.getColor().hasAnyColor(forge.card.MagicColor.WUBRG[i]) ? 1 : 0;
+            }
+            if (c.isCreature() && !c.getManaAbilities().isEmpty()) {
+                p.dorks++;
+            }
             if (c.isCreature()) {
                 p.creatures++;
                 if (c.getCMC() <= 2) {
@@ -203,6 +218,9 @@ public final class OswaldPilot {
             p.burn += damage ? 1 : 0;
             p.artifactHate += artifact ? 1 : 0;
             p.removal += kills ? 1 : 0;
+        }
+        for (final int n : perColor) {
+            p.colors += n >= 5 ? 1 : 0;
         }
         p.mainColor = ComputerUtilCard.getMostProminentColor(nonland);
         OPP.put(ai.getGame(), p);
@@ -472,7 +490,7 @@ public final class OswaldPilot {
                 final int theirs = count(theirsBf, c -> c.isLand() && !c.isBasicLand());
                 final int theirBasics = count(theirsBf, Card::isBasicLand);
                 final int ownBasics = count(mineBf, Card::isBasicLand);
-                return theirs >= 2 && theirs > theirBasics && ownBasics >= 2;
+                return opp.greedyMana() && theirs >= 2 && theirs > theirBasics && ownBasics >= 2;
             }
             case "Tangle Wire":
                 return mineBf.size() > theirsBf.size() && (boardHeld(ai) || count(mineBf, Card::isLand) <= 4);
@@ -629,7 +647,41 @@ public final class OswaldPilot {
         }
         final boolean toSave = mine(ai, OSWALD) != null || mine(ai, SERVANT) != null;
         return toSave && ("Galadriel's Dismissal".equals(n) || "Rebuff the Wicked".equals(n) || "Reverent Mantra".equals(n)
-                || "Brave the Elements".equals(n));
+                || "Brave the Elements".equals(n)) || SAVERS.contains(n);
+    }
+
+    /** One white mana, at instant speed: the permanent (Surge of Salvation: all of them) becomes hexproof and the removal finds nothing. */
+    static final List<String> SAVERS = Arrays.asList("Loran's Escape", "Blacksmith's Skill", "Surge of Salvation");
+
+    /**
+     * Loran's Escape, Blacksmith's Skill or Surge of Salvation in answer to the spell or ability on top of the stack that
+     * aims at {@code target}: hexproof makes it find nothing, whatever it does (damage, destruction, exile, bounce).
+     */
+    static SpellAbility saver(final Player ai, final List<SpellAbility> all, final SpellAbility top, final Card target) {
+        for (final String n : SAVERS) {
+            if (inHand(ai, n) == null) {
+                continue;
+            }
+            final SpellAbility sa = spellOf(all, n);
+            if (sa == null) {
+                continue;
+            }
+            if (sa.usesTargeting()) {
+                sa.resetTargets();
+                if (!sa.canTarget(target) || !sa.getTargets().add(target)) {
+                    sa.resetTargets();
+                    continue;
+                }
+            }
+            if (playable(ai, sa)) {
+                log(ai, n + " saves " + target.getName() + " from " + top.getHostCard().getName());
+                return sa;
+            }
+            if (sa.usesTargeting()) {
+                sa.resetTargets();
+            }
+        }
+        return null;
     }
 
     static SpellAbility dumpUnderBridge(final Player ai, final List<SpellAbility> all) {
@@ -856,6 +908,25 @@ public final class OswaldPilot {
         if (osw == null || !playable(ai, osw)) {
             return null;
         }
+        if (walkerCommander(ai) != null && mine(ai, "Pithing Needle") == null && mine(ai, "Disruptor Flute") == null) {
+            for (final String stop : Arrays.asList("Pithing Needle", "Disruptor Flute")) {
+                final SpellAbility w = spellOf(all, stop);
+                if (w != null && inHand(ai, stop) != null && playable(ai, w)) {
+                    log(ai, stop + " before Oswald against " + walkerCommander(ai).getName());
+                    return w;
+                }
+            }
+        }
+        if ((opp.burnDeck() || opp.removalDeck()) && !have(ai, "Mithril Coat")) {
+            // the armour: Stoneforge Mystic or Cloud look for Mithril Coat before Oswald shows up
+            for (final String smith : Arrays.asList("Stoneforge Mystic", "Cloud, Midgar Mercenary")) {
+                final SpellAbility w = spellOf(all, smith);
+                if (w != null && inHand(ai, smith) != null && playable(ai, w)) {
+                    log(ai, smith + " before Oswald: the Coat first");
+                    return w;
+                }
+            }
+        }
         if ((opp.burnDeck() || opp.hate() || opp.removalDeck()) && mine(ai, "Giver of Runes") == null && mine(ai, ABOLISHER) == null
                 && mine(ai, "Mother of Runes") == null) {
             for (final String guard : Arrays.asList("Giver of Runes", "Mother of Runes",
@@ -936,6 +1007,11 @@ public final class OswaldPilot {
                     && mine(ai, "Mother of Runes") == null && mana == osw.getPayCosts().getTotalMana().getCMC() + 2) {
                 return null; // one more mana and the Coat answers the first removal
             }
+            final Card mystic = mine(ai, "Stoneforge Mystic");
+            if (inHand(ai, "Mithril Coat") != null && mystic != null && !shod(ai) && lands < 6
+                    && mana == osw.getPayCosts().getTotalMana().getCMC() + 1) {
+                return null; // one more mana and Stoneforge Mystic drops the Coat on him in answer to the first removal
+            }
         }
         if (softCounterRisk(ai, opp, osw)) {
             return null; // Force Spike, Mana Tithe, Daze: one more land first
@@ -968,6 +1044,15 @@ public final class OswaldPilot {
         final SpellAbility shoes = equip(ai, all, boots, oswald);
         if (shoes != null) {
             return shoes;
+        }
+        // Mithril Coat left behind by an Oswald who died or came back: it goes on the new one
+        final Card coat = mine(ai, "Mithril Coat");
+        if (coat != null && oswald != null && !oswald.equals(coat.getEquipping())
+                && (opp(ai).burnDeck() || opp(ai).removalDeck())) {
+            final SpellAbility wear = equip(ai, all, coat, oswald);
+            if (wear != null) {
+                return wear;
+            }
         }
         // Cathar's Shield: Oswald as a 2/5 lives through the burn; against the other decks it stays food for him
         final Opp opp = opp(ai);
@@ -1338,9 +1423,10 @@ public final class OswaldPilot {
             case SHIELD:
                 return mine(ai, n) == null && mine(ai, OSWALD) != null && opp.burnDeck() ? 60 : 20;
             case "Mithril Coat":
-                return mine(ai, n) == null && mine(ai, OSWALD) != null && (opp.removalDeck() || opp.burnDeck()) ? 70 : 30;
+                return have(ai, n) ? 0 : mine(ai, OSWALD) != null && (opp.removalDeck() || opp.burnDeck()) ? 84 : 30;
             case "Pithing Needle":
-                return mine(ai, n) == null && needleCommander(ai) != null ? 55 : 30;
+                return mine(ai, n) == null && walkerCommander(ai) != null ? 88
+                        : mine(ai, n) == null && needleCommander(ai) != null ? 55 : 30;
             case "Torpor Orb": {
                 // the opponent's creatures do their work when they enter (Atraxa, Solitude, Fury, Snapcaster Mage, the monarch of Aragorn)
                 if (mine(ai, n) != null) {
@@ -1406,7 +1492,7 @@ public final class OswaldPilot {
             case "Expedition Map":
                 return mine(ai, "Urza's Saga") == null ? 20 : 5;
             case "Disruptor Flute":
-                return 20;
+                return !have(ai, n) && mine(ai, "Pithing Needle") == null && walkerCommander(ai) != null ? 86 : 20;
             case "Walking Ballista":
                 return opp.swarmOrAggro() ? 35 : 20;
             case "Pacification Array":
@@ -1423,7 +1509,7 @@ public final class OswaldPilot {
                 return have(ai, n) || have(ai, BARRICADE) ? 0 : opp.burnDeck() ? 75 : 5;
             case "Mana Web":
                 // one sided: whoever holds mana up for counterspells or instant removal has to spend it all at once
-                return have(ai, n) ? 0 : opp.counterDeck() ? 75 : answersDeck(opp) ? 55 : 35;
+                return have(ai, n) ? 0 : opp.counterDeck() ? 75 : 5;
             case "Skullclamp":
                 return have(ai, n) ? 0 : 35;
             case "Ghost Vacuum":
@@ -1662,6 +1748,16 @@ public final class OswaldPilot {
         return null;
     }
 
+    /** The opponent's commander is a planeswalker (Quintorius Kand): Pithing Needle or Disruptor Flute switch the whole deck off. */
+    static Card walkerCommander(final Player ai) {
+        for (final Card cmd : opponent(ai).getCommanders()) {
+            if (cmd.getType().isPlaneswalker()) {
+                return cmd;
+            }
+        }
+        return null;
+    }
+
     /**
      * The name for Pithing Needle and Disruptor Flute, or null to leave it to the rest of the AI: the opponent's commander
      * when it has an activated ability, then the strongest permanent in play that has one; the Flute otherwise taxes the commander.
@@ -1741,10 +1837,21 @@ public final class OswaldPilot {
             }
         }
         return mine(ai, "Benevolent Bodyguard") != null
-                || inHand(ai, "Galadriel's Dismissal") != null && count(ai.getCardsIn(ZoneType.Battlefield), Card::isLand) >= 4;
+                || (inHand(ai, "Galadriel's Dismissal") != null || SAVERS.stream().anyMatch(n -> inHand(ai, n) != null))
+                        && count(ai.getCardsIn(ZoneType.Battlefield), Card::isLand) >= 4;
     }
 
     // ------------------------------------------------------------------------------------ answers to removal
+    /** Mithril Coat enters: its trigger attaches it to Oswald when he is there. */
+    public static void coatOnOswald(final Player ai, final SpellAbility sa) {
+        final Card oswald = mine(ai, OSWALD);
+        if (oswald == null || !sa.canTarget(oswald)) {
+            return;
+        }
+        sa.resetTargets();
+        sa.getTargets().add(oswald);
+    }
+
     /** Mithril Coat in the own turn against decks full of removal, when the mana is left over: Oswald stays indestructible. */
     static SpellAbility coatNow(final Player ai, final List<SpellAbility> all, final Opp opp) {
         if (mine(ai, OSWALD) == null || mine(ai, "Mithril Coat") != null || !(opp.removalDeck() || opp.burnDeck())) {
@@ -1777,7 +1884,8 @@ public final class OswaldPilot {
         if (!aimed) {
             for (final Card t : top.getTargets().getTargetCards()) {
                 if (t.getController() == ai && REBUFF_FOR.contains(t.getName())) {
-                    return rebuff(ai, all, top);
+                    final SpellAbility save = saver(ai, all, top, t);
+                    return save != null ? save : rebuff(ai, all, top);
                 }
             }
             return null;
@@ -1829,6 +1937,14 @@ public final class OswaldPilot {
                     return sa;
                 }
                 sa.resetTargets();
+            }
+        }
+        for (final Card t : top.getTargets().getTargetCards()) {
+            if (t.getController() == ai && (OSWALD.equals(t.getName()) || SERVANT.equals(t.getName()))) {
+                final SpellAbility save = saver(ai, all, top, t);
+                if (save != null) {
+                    return save;
+                }
             }
         }
         if (oswald && !leaves && mine(ai, "Mithril Coat") == null && inHand(ai, "Mithril Coat") != null
@@ -2383,8 +2499,11 @@ public final class OswaldPilot {
         if (sa.isSpell() && "Cataclysm".equals(n)) {
             return true; // only when the pilot decides it costs the opponent more
         }
-        if (sa.isSpell() && ("Galadriel's Dismissal".equals(n) || "Rebuff the Wicked".equals(n))) {
+        if (sa.isSpell() && ("Galadriel's Dismissal".equals(n) || "Rebuff the Wicked".equals(n) || SAVERS.contains(n))) {
             return true; // only the pilot casts them, in answer to a removal
+        }
+        if (sa.isSpell() && "Mana Web".equals(n) && !opp.counterDeck() && !opp.controlDeck()) {
+            return true; // it only bites decks that hold mana up; against the others it is food for Oswald
         }
         if (sa.isAbility() && RACK.equals(n)) {
             return true; // only the pilot uses it, right before a shuffle

@@ -406,6 +406,10 @@ public final class MetaPilot {
         if (turbo != null) {
             return turbo;
         }
+        final SpellAbility jace = emptyLibraryWinner(ai, all);
+        if (jace != null) {
+            return jace;
+        }
         final SpellAbility aura = lightPawsAura(ai, all);
         if (aura != null) {
             return aura;
@@ -465,6 +469,39 @@ public final class MetaPilot {
     }
 
     public static final String DEADPOOL = "Deadpool, Trading Card";
+
+    /**
+     * Against Oswald the mill of Grindstone is the danger: Jace, Wielder of Mysteries or Laboratory Maniac on the table
+     * turn it into a win, in the hand they do nothing (the library is gone before they can be cast). They come down as
+     * soon as the mana is there.
+     */
+    static SpellAbility emptyLibraryWinner(final Player ai, final List<SpellAbility> all) {
+        boolean oswald = false;
+        for (final Player o : ai.getOpponents()) {
+            oswald |= OswaldPilot.active(o);
+        }
+        if (!oswald) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || !OswaldPilot.EMPTY_LIBRARY_WINS.contains(h.getName())) {
+                continue;
+            }
+            if (ai.getGame().getPhaseHandler().is(PhaseType.MAIN1) && ai.getLandsPlayedThisTurn() == 0 && hasLandInHand(ai)) {
+                return null;
+            }
+            sa.setActivatingPlayer(ai);
+            if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                if (System.getProperty("oswald.log") != null && !ai.getGame().isSimulationCopy()) {
+                    System.out.println("[Meta] T" + ai.getGame().getPhaseHandler().getTurn() + " " + ai.getName() + " casts "
+                            + h.getName() + " against the mill");
+                }
+                return sa;
+            }
+        }
+        return null;
+    }
 
     // ------------------------------------------------------------------------------------ rituals for the commander
     /** Rituals: what they cost and what they add. Irencrag Feat last: after it only one more spell can be cast. */

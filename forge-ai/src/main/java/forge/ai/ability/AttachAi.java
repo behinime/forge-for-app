@@ -971,6 +971,9 @@ public class AttachAi extends SpellAbilityAi {
             targets = AbilityUtils.getDefinedObjects(card, sa.getParam("Defined"), sa);
         } else {
             attachPreference(sa, tgt, mandatory);
+            if ("Mithril Coat".equals(card.getName()) && forge.ai.simulation.OswaldPilot.active(ai)) {
+                forge.ai.simulation.OswaldPilot.coatOnOswald(ai, sa); // the Coat is Oswald's, whoever else is legendary
+            }
             targets = sa.getTargets();
         }
 

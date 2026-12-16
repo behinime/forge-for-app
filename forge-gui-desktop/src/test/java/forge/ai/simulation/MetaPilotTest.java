@@ -253,4 +253,15 @@ public class MetaPilotTest extends FlatMcTestBase {
         AssertJUnit.assertTrue(CardSheet.gravity(true, "Painter's Servant") >= CardSheet.HEAVY);
         AssertJUnit.assertEquals(0.0, CardSheet.gravity(true, "No Such Card"));
     }
+
+    @Test
+    public void jaceComesDownAtOnceAgainstTheMill() {
+        commander("Atraxa, Grand Unifier");
+        opp.addCommander(put("Oswald Fiddlebender", opp, ZoneType.Command));
+        put("Island", 4, ai, ZoneType.Battlefield);
+        put("Jace, Wielder of Mysteries", ai, ZoneType.Hand);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN2, ai);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertEquals("Jace, Wielder of Mysteries", hostOf(MetaPilot.emptyLibraryWinner(ai, plays())));
+    }
 }
