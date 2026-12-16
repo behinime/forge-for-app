@@ -147,4 +147,14 @@ public class MetaPilotTest extends FlatMcTestBase {
         AssertJUnit.assertEquals("Ethereal Armor", hostOf(sa));
         AssertJUnit.assertTrue(sa.getTargets().contains(paws));
     }
+
+    @Test
+    public void theInstantsThatDrawWaitForTheOpponentsEndStep() {
+        commander("Geist of Saint Traft");
+        put("Island", 2, ai, ZoneType.Battlefield);
+        put("Opt", ai, ZoneType.Hand);
+        game.getPhaseHandler().devModeSet(PhaseType.END_OF_TURN, opp);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertEquals("Opt", hostOf(MetaPilot.sureCast(ai, plays())));
+    }
 }

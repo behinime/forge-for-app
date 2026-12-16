@@ -236,12 +236,13 @@ public final class MetaPilot {
      */
     static boolean keepsCounterMana(final Player ai, final SpellAbility sa) {
         final Card h = sa.getHostCard();
-        if (!sa.isSpell() || h.isLand() || h.isInstant() || h.hasKeyword(forge.game.keyword.Keyword.FLASH)
+        if (!sa.isSpell() || h.isLand() || (h.isInstant() || h.hasKeyword(forge.game.keyword.Keyword.FLASH)) && !drawsAtInstantSpeed(sa)
                 || sa.getApi() == forge.game.ability.ApiType.Counter) {
             return false;
         }
         final Game game = ai.getGame();
-        if (game.getPhaseHandler().getTurn() < 5 || !game.getPhaseHandler().isPlayerTurn(ai)) {
+        // the instants that draw wait for the opponent's end step from the start: the mana stays up for the counterspell
+        if (game.getPhaseHandler().getTurn() < (drawsAtInstantSpeed(sa) ? 3 : 5) || !game.getPhaseHandler().isPlayerTurn(ai)) {
             return false;
         }
         boolean oswald = false;
@@ -252,6 +253,38 @@ public final class MetaPilot {
         return counter > 0 && ComputerUtilMana.getAvailableManaEstimate(ai) - h.getCMC() < counter;
     }
 
+    /** An instant that only draws or digs for its controller: Brainstorm, Opt, Consider, Impulse, Thought Scour. */
+    static boolean drawsAtInstantSpeed(final SpellAbility sa) {
+        final Card h = sa == null ? null : sa.getHostCard();
+        if (h == null || !sa.isSpell() || !h.isInstant() || sa.usesTargeting()) {
+            return false;
+        }
+        final forge.game.ability.ApiType api = sa.getApi();
+        return api == forge.game.ability.ApiType.Draw || api == forge.game.ability.ApiType.Dig
+                || api == forge.game.ability.ApiType.Scry
+                || api == forge.game.ability.ApiType.ChangeZone && "Library".equals(sa.getParam("Origin"))
+                        && "Hand".equals(sa.getParam("Destination"));
+    }
+
+    /** The opponent's end step: the mana kept up and not needed goes into the instants that draw. */
+    static SpellAbility endStepDraw(final Player ai, final List<SpellAbility> all) {
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (ph.isPlayerTurn(ai) || !ph.is(PhaseType.END_OF_TURN) || !ai.getGame().getStack().isEmpty() || of(ai) == null) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            if (!drawsAtInstantSpeed(sa) || !sa.getHostCard().isInZone(ZoneType.Hand)) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                log(ai, sa.getHostCard().getName() + " at the opponent's end step");
+                return sa;
+            }
+        }
+        return null;
+    }
+
     public static SpellAbility sureCast(final Player ai, final List<SpellAbility> all) {
         if (ai == null || all == null || all.isEmpty() || OswaldPilot.active(ai)) {
             return null;
@@ -259,6 +292,10 @@ public final class MetaPilot {
         final SpellAbility answer = answerCombo(ai, all);
         if (answer != null) {
             return answer;
+        }
+        final SpellAbility draw = endStepDraw(ai, all);
+        if (draw != null) {
+            return draw;
         }
         final Deck deck = of(ai);
         final Game game = ai.getGame();
