@@ -330,6 +330,11 @@ public final class MetaPilot {
         if (aura != null) {
             return aura;
         }
+        for (final SpellAbility plan : new SpellAbility[] {cheapArtifact(ai, all), equipCloud(ai, all), reanimate(ai, all)}) {
+            if (plan != null) {
+                return plan;
+            }
+        }
         final SpellAbility tutor = lierTutor(ai, all);
         if (tutor != null) {
             return tutor;
@@ -576,6 +581,205 @@ public final class MetaPilot {
     }
 
     // ------------------------------------------------------------------------------------ Light-Paws
+
+    // ------------------------------------------------------------------------------------ the plan after the commander
+    private static boolean commands(final Player ai, final String name) {
+        for (final Card c : ai.getCommanders()) {
+            if (name.equals(c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Card inPlay(final Player ai, final String name) {
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (name.equals(c.getName())) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    private static boolean once(final Player ai, final String what) {
+        final String key = ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn() + ":" + what;
+        return TURBO_TRIES.merge(key, 1, Integer::sum) <= 1;
+    }
+
+    public static final String CLOUD = "Cloud, Midgar Mercenary";
+    public static final String EMRY = "Emry, Lurker of the Loch";
+    public static final String TERRA = "Terra, Magical Adept";
+    /** Cloud doubles the triggers of what he carries: the Jitte (four counters a hit) and the Swords come first. */
+    private static final List<String> EQUIP_ORDER = java.util.Arrays.asList("Umezawa's Jitte", "Sword of Fire and Ice",
+            "Sword of Feast and Famine", "Skullclamp", "Lion Sash", "Lavaspur Boots");
+    /** What the reanimation spells of Terra's deck are for, the best first. */
+    private static final List<String> FATTIES = java.util.Arrays.asList("Griselbrand", "Archon of Cruelty",
+            "Atraxa, Grand Unifier", "Iona, Shield of Emeria", "Ashen Rider", "Angel of Indemnity", "Chaos Defiler",
+            "Acererak the Archlich", "Troll of Khazad-d\u00fbm", "Colossal Skyturtle");
+    private static final List<String> REANIMATION = java.util.Arrays.asList("Animate Dead", "Dance of the Dead", "Necromancy",
+            "Recurring Nightmare");
+    private static final List<String> TERRA_ORDER = java.util.Arrays.asList("Sneak Attack", "Survival of the Fittest",
+            "Recurring Nightmare", "Animate Dead", "Necromancy", "Dance of the Dead", "Fable of the Mirror-Breaker", "Aluren");
+
+    private static Card fattyInGraveyard(final Player ai) {
+        for (final String name : FATTIES) {
+            for (final Card c : ai.getCardsIn(ZoneType.Graveyard)) {
+                if (name.equals(c.getName())) {
+                    return c;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The card a search of the meta decks goes for (Cloud's Equipment, Terra's enchantment), or null. */
+    private static Card planPick(final Player ai, final SpellAbility sa, final Iterable<Card> options) {
+        final String host = sa.getHostCard().getName();
+        List<String> order = null;
+        if (commands(ai, CLOUD) && (CLOUD.equals(host) || "Stoneforge Mystic".equals(host))) {
+            order = EQUIP_ORDER;
+        } else if (TERRA.equals(host)) {
+            order = fattyInGraveyard(ai) != null ? REANIMATION : TERRA_ORDER;
+        }
+        if (order == null) {
+            return null;
+        }
+        for (int pass = 0; pass < 2; pass++) {
+            for (final String name : pass == 0 ? order : TERRA_ORDER) {
+                for (final Card c : options) {
+                    if (name.equals(c.getName()) && (pass == 0 || TERRA.equals(host))) {
+                        log(ai, host + " finds " + name);
+                        return c;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Cloud on the table: the Equipment goes on him before the attack (the best first), once a turn each. */
+    static SpellAbility equipCloud(final Player ai, final List<SpellAbility> all) {
+        final Card cloud = commands(ai, CLOUD) ? inPlay(ai, CLOUD) : null;
+        if (cloud == null || !ai.getGame().getPhaseHandler().is(PhaseType.MAIN1)) {
+            return null;
+        }
+        SpellAbility best = null;
+        int bestRank = Integer.MAX_VALUE;
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isEquip() || !h.isInPlay() || cloud.equals(h.getEquipping())) {
+                continue;
+            }
+            // one piece that someone else carries stays there when Cloud already has a better one
+            final int rank = EQUIP_ORDER.contains(h.getName()) ? EQUIP_ORDER.indexOf(h.getName()) : EQUIP_ORDER.size();
+            sa.setActivatingPlayer(ai);
+            sa.resetTargets();
+            if (!sa.canTarget(cloud) || !sa.getTargets().add(cloud)) {
+                sa.resetTargets();
+                continue;
+            }
+            if (rank < bestRank && ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                best = sa;
+                bestRank = rank;
+            }
+        }
+        if (best == null || !once(ai, "equip" + best.getHostCard().getId())) {
+            return null;
+        }
+        log(ai, best.getHostCard().getName() + " on Cloud");
+        return best;
+    }
+
+    /** Emry's deck: the artifacts that cost nothing or one come down first (Emry gets cheaper, the engines start). */
+    private static final List<String> NOT_A_ROCK = java.util.Arrays.asList("Engineered Explosives", "Pithing Needle",
+            "Disruptor Flute", "Tormod's Crypt", "Soul-Guide Lantern", "Grindstone", "Aether Spellbomb", "Chalice of the Void");
+
+    static SpellAbility cheapArtifact(final Player ai, final List<SpellAbility> all) {
+        if (!commands(ai, EMRY)) {
+            return null;
+        }
+        SpellAbility best = null;
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || !h.isArtifact() || h.isCreature() || h.getCMC() > 1
+                    || NOT_A_ROCK.contains(h.getName()) || sa.usesTargeting() || h.getType().hasSubtype("Equipment")) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()
+                    && (best == null || h.getCMC() < best.getHostCard().getCMC())) {
+                best = sa;
+            }
+        }
+        if (best == null || !once(ai, "rock" + best.getHostCard().getId())) {
+            return null;
+        }
+        log(ai, best.getHostCard().getName() + " comes down first");
+        return best;
+    }
+
+    /** Terra's deck: a reanimation spell brings back the best creature of the graveyard, not the first it sees. */
+    static SpellAbility reanimate(final Player ai, final List<SpellAbility> all) {
+        if (!commands(ai, TERRA)) {
+            return null;
+        }
+        final Card fatty = fattyInGraveyard(ai);
+        if (fatty == null) {
+            return null;
+        }
+        for (final String name : REANIMATION) {
+            for (final SpellAbility sa : all) {
+                final Card h = sa == null ? null : sa.getHostCard();
+                if (h == null || !name.equals(h.getName()) || !sa.usesTargeting()
+                        || !(sa.isSpell() && h.isInZone(ZoneType.Hand) || sa.isActivatedAbility() && h.isInPlay())) {
+                    continue;
+                }
+                sa.setActivatingPlayer(ai);
+                sa.resetTargets();
+                if (!sa.canTarget(fatty) || !sa.getTargets().add(fatty)) {
+                    sa.resetTargets();
+                    continue;
+                }
+                if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay() && once(ai, "reanimate" + h.getId())) {
+                    log(ai, name + " brings back " + fatty.getName());
+                    return sa;
+                }
+                sa.resetTargets();
+            }
+        }
+        return null;
+    }
+
+    /** A reanimation spell of Terra's deck with nothing worth it in the graveyard waits. */
+    private static boolean reanimationWaits(final Player ai, final SpellAbility sa) {
+        final Card h = sa.getHostCard();
+        return commands(ai, TERRA) && sa.isSpell() && h.isInZone(ZoneType.Hand) && REANIMATION.contains(h.getName())
+                && !"Recurring Nightmare".equals(h.getName()) && fattyInGraveyard(ai) == null;
+    }
+
+    private static final List<String> GOBLIN_COMMANDERS = java.util.Arrays.asList("Muxus, Goblin Grandee", "Krenko, Mob Boss",
+            "The Great Goblin");
+
+    /**
+     * The Goblin decks win by going wide: with three creatures or more and at least two more than the opponent can
+     * block with, everything attacks (Muxus grows with every Goblin at his side).
+     */
+    public static int aggression(final Player ai) {
+        if (ai == null || OswaldPilot.active(ai) || ai.getCommanders().isEmpty()
+                || !GOBLIN_COMMANDERS.contains(ai.getCommanders().get(0).getName())) {
+            return 0;
+        }
+        final int mine = ai.getCreaturesInPlay().size();
+        int blockers = 0;
+        for (final Player o : ai.getOpponents()) {
+            for (final Card c : o.getCreaturesInPlay()) {
+                blockers += c.isUntapped() ? 1 : 0;
+            }
+        }
+        return mine >= 3 && mine >= blockers + 2 ? 5 : 0;
+    }
+
+
     public static final String LIGHT_PAWS = "Light-Paws, Emperor's Voice";
     /** Auras for the opponent's creatures or for lands: not for Light-Paws. */
     private static final List<String> NOT_FOR_HER = java.util.Arrays.asList("On Thin Ice", "Ossification", "Curse of Silence",
@@ -623,8 +827,11 @@ public final class MetaPilot {
 
     /** The Aura Light-Paws searches for, or null to leave the choice to the rest of the AI. */
     public static Card lightPawsPick(final Player ai, final SpellAbility sa, final Iterable<Card> options) {
-        if (sa == null || sa.getHostCard() == null || !LIGHT_PAWS.equals(sa.getHostCard().getName()) || options == null) {
+        if (sa == null || sa.getHostCard() == null || options == null || ai == null || OswaldPilot.active(ai)) {
             return null;
+        }
+        if (!LIGHT_PAWS.equals(sa.getHostCard().getName())) {
+            return planPick(ai, sa, options);
         }
         for (final String name : AURA_ORDER) {
             for (final Card c : options) {
@@ -692,6 +899,9 @@ public final class MetaPilot {
             return false;
         }
         if (keepsCounterMana(ai, sa)) {
+            return true;
+        }
+        if (reanimationWaits(ai, sa)) {
             return true;
         }
         if (sa.isSpell() && LIER.equals(h.getName()) && h.isInZone(ZoneType.Command) && lierWaits(ai)) {

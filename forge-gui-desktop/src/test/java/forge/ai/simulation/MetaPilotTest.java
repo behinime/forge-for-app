@@ -170,4 +170,50 @@ public class MetaPilotTest extends FlatMcTestBase {
         AssertJUnit.assertEquals("Swords to Plowshares", hostOf(sa));
         AssertJUnit.assertTrue(sa.getTargets().contains(oswald));
     }
+
+    @Test
+    public void cloudTakesTheBestEquipment() {
+        final Card cloud = put("Cloud, Midgar Mercenary", ai, ZoneType.Battlefield);
+        ai.addCommander(cloud);
+        put("Plains", 3, ai, ZoneType.Battlefield);
+        put("Lion Sash", ai, ZoneType.Battlefield);
+        final Card jitte = put("Umezawa's Jitte", ai, ZoneType.Battlefield);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, ai);
+        game.getAction().checkStaticAbilities();
+        final SpellAbility sa = MetaPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Umezawa's Jitte", hostOf(sa));
+        AssertJUnit.assertTrue(sa.getTargets().contains(cloud));
+        AssertJUnit.assertNotNull(jitte);
+    }
+
+    @Test
+    public void emrysCheapArtifactsComeDownFirst() {
+        commander("Emry, Lurker of the Loch");
+        put("Island", 2, ai, ZoneType.Battlefield);
+        put("Mishra's Bauble", ai, ZoneType.Hand);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN2, ai);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertEquals("Mishra's Bauble", hostOf(MetaPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void terraBringsBackTheBestCreature() {
+        commander("Terra, Magical Adept");
+        put("Swamp", 2, ai, ZoneType.Battlefield);
+        put("Oliphaunt", ai, ZoneType.Graveyard);
+        final Card archon = put("Archon of Cruelty", ai, ZoneType.Graveyard);
+        put("Animate Dead", ai, ZoneType.Hand);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN2, ai);
+        game.getAction().checkStaticAbilities();
+        final SpellAbility sa = MetaPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Animate Dead", hostOf(sa));
+        AssertJUnit.assertTrue(sa.getTargets().contains(archon));
+    }
+
+    @Test
+    public void theGoblinsAttackTogether() {
+        commander("Muxus, Goblin Grandee");
+        put("Goblin Piledriver", 3, ai, ZoneType.Battlefield);
+        AssertJUnit.assertEquals(5, MetaPilot.aggression(ai));
+    }
 }
