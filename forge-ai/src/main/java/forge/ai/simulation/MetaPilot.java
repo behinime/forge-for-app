@@ -127,7 +127,8 @@ public final class MetaPilot {
      * while the tax is at most {2} (after that the game has changed and the rollouts decide).
      */
     /** The pieces of the Painter's Servant kill and of the Scepter lock, in the order an opponent should remove them. */
-    private static final List<String> COMBO_PIECES = java.util.Arrays.asList("Painter's Servant", "Isochron Scepter", "Grindstone");
+    private static final List<String> COMBO_PIECES = java.util.Arrays.asList("Painter's Servant", "Isochron Scepter",
+            "Oswald Fiddlebender", "Grindstone"); // Oswald himself as soon as he is there: his search is what no counterspell stops
 
     /** True when the ability takes {@code target} off the battlefield for good: destruction, exile, bounce, enough damage. */
     static boolean removes(final SpellAbility sa, final Card target) {

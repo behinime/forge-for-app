@@ -157,4 +157,17 @@ public class MetaPilotTest extends FlatMcTestBase {
         game.getAction().checkStaticAbilities();
         AssertJUnit.assertEquals("Opt", hostOf(MetaPilot.sureCast(ai, plays())));
     }
+
+    @Test
+    public void oswaldIsRemovedAsSoonAsHeIsThere() {
+        commander("Uro, Titan of Nature's Wrath");
+        final Card oswald = put("Oswald Fiddlebender", opp, ZoneType.Battlefield);
+        opp.addCommander(oswald);
+        put("Plains", 1, ai, ZoneType.Battlefield);
+        put("Swords to Plowshares", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        final SpellAbility sa = MetaPilot.sureCast(ai, plays());
+        AssertJUnit.assertEquals("Swords to Plowshares", hostOf(sa));
+        AssertJUnit.assertTrue(sa.getTargets().contains(oswald));
+    }
 }
