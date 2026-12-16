@@ -207,6 +207,53 @@ public final class MetaPilot {
         return null;
     }
 
+    private static boolean instantRemoval(final SpellAbility sa) {
+        final Card h = sa.getHostCard();
+        if (!sa.isSpell() || !h.isInZone(ZoneType.Hand) || !(h.isInstant() || h.hasKeyword(forge.game.keyword.Keyword.FLASH))
+                || !sa.usesTargeting() || needsMoreTargets(sa)) {
+            return false;
+        }
+        final forge.game.ability.ApiType api = sa.getApi();
+        return api == forge.game.ability.ApiType.Destroy || api == forge.game.ability.ApiType.ChangeZone
+                && "Battlefield".equals(sa.getParamOrDefault("Origin", "")) && !"Battlefield".equals(sa.getParamOrDefault("Destination", ""));
+    }
+
+    /**
+     * Against the Oswald deck the last instant removal in hand is not spent on a Thraben Inspector: with no piece of
+     * the kill on the table it waits for Oswald, the Servant or the Grindstone. A second one in hand is free to go.
+     */
+    static boolean heldForTheCombo(final Player ai, final SpellAbility sa) {
+        if (!instantRemoval(sa)) {
+            return false;
+        }
+        Player oswald = null;
+        for (final Player o : ai.getOpponents()) {
+            oswald = OswaldPilot.active(o) ? o : oswald;
+        }
+        if (oswald == null) {
+            return false;
+        }
+        for (final String piece : COMBO_PIECES) {
+            final Card c = OswaldPilot.mine(oswald, piece);
+            if (c != null && !("Isochron Scepter".equals(piece) && c.getImprintedCards().isEmpty())) {
+                return false; // something to answer is there: answerCombo aims the removal
+            }
+        }
+        int power = 0;
+        for (final Card c : oswald.getCreaturesInPlay()) {
+            power += c.getNetPower();
+        }
+        if (power >= ai.getLife() / 2) {
+            return false; // the creatures themselves have become the problem
+        }
+        int removal = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            final SpellAbility first = c.getFirstSpellAbility();
+            removal += first != null && instantRemoval(first) ? 1 : 0;
+        }
+        return removal <= 1;
+    }
+
     /** What a counterspell is kept for against the Oswald deck: the commander, the pieces of the kill and of the lock. */
     private static final List<String> COUNTER_THESE = java.util.Arrays.asList("Oswald Fiddlebender", "Painter's Servant",
             "Grindstone", "Isochron Scepter", "Ensnaring Bridge");
@@ -214,13 +261,24 @@ public final class MetaPilot {
     /** A counterspell on the commander or on a piece of the combo of the Oswald deck, when one is on the stack. */
     static SpellAbility counterCombo(final Player ai, final Player oswald, final List<SpellAbility> all) {
         final forge.game.spellability.SpellAbilityStackInstance top = ai.getGame().getStack().peek();
-        if (top == null || top.getActivatingPlayer() != oswald || !top.isSpell() || top.getSourceCard() == null
-                || !COUNTER_THESE.contains(top.getSourceCard().getName())) {
+        if (top == null || top.getActivatingPlayer() != oswald || top.getSourceCard() == null) {
+            return null;
+        }
+        final String source = top.getSourceCard().getName();
+        // Stifle and the like: Oswald's search (the sacrificed artifact is lost) and the Grindstone of the kill
+        final boolean ability = !top.isSpell() && top.getSpellAbility() != null && top.getSpellAbility().isActivatedAbility()
+                && ("Oswald Fiddlebender".equals(source)
+                        || "Grindstone".equals(source) && OswaldPilot.mine(oswald, "Painter's Servant") != null);
+        if (!ability && (!top.isSpell() || !COUNTER_THESE.contains(source))) {
             return null;
         }
         final SpellAbility topSa = top.getSpellAbility();
         for (final SpellAbility sa : all) {
             if (sa == null || sa.getHostCard() == null || sa.getApi() != forge.game.ability.ApiType.Counter || !sa.usesTargeting()) {
+                continue;
+            }
+            if (TURBO_TRIES.merge(ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn() + ":c"
+                    + sa.getHostCard().getId() + ":" + top.getId(), 1, Integer::sum) > 2) {
                 continue;
             }
             sa.resetTargets();
@@ -901,7 +959,7 @@ public final class MetaPilot {
         if (keepsCounterMana(ai, sa)) {
             return true;
         }
-        if (reanimationWaits(ai, sa)) {
+        if (reanimationWaits(ai, sa) || heldForTheCombo(ai, sa)) {
             return true;
         }
         if (sa.isSpell() && LIER.equals(h.getName()) && h.isInZone(ZoneType.Command) && lierWaits(ai)) {

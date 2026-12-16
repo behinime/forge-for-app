@@ -216,4 +216,18 @@ public class MetaPilotTest extends FlatMcTestBase {
         put("Goblin Piledriver", 3, ai, ZoneType.Battlefield);
         AssertJUnit.assertEquals(5, MetaPilot.aggression(ai));
     }
+
+    @Test
+    public void theLastRemovalWaitsForTheCombo() {
+        commander("Uro, Titan of Nature's Wrath");
+        opp.addCommander(put("Oswald Fiddlebender", opp, ZoneType.Command));
+        put("Thraben Inspector", opp, ZoneType.Battlefield);
+        put("Plains", 1, ai, ZoneType.Battlefield);
+        final Card swords = put("Swords to Plowshares", ai, ZoneType.Hand);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN2, ai);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertTrue(MetaPilot.vetoed(ai, swords.getFirstSpellAbility()));
+        put("Path to Exile", ai, ZoneType.Hand);
+        AssertJUnit.assertFalse(MetaPilot.vetoed(ai, swords.getFirstSpellAbility()));
+    }
 }
