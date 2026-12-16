@@ -613,4 +613,16 @@ public class OswaldPilotTest extends FlatMcTestBase {
         AssertJUnit.assertTrue(OswaldPilot.want(ai, grind, o) > OswaldPilot.want(ai, barricade, o));
         AssertJUnit.assertTrue(OswaldPilot.want(ai, grind, o) >= 80);
     }
+
+    @Test
+    public void underCreaturePressureTheBridgeComesBeforeTheGrindstone() {
+        put("Goblin Guide", 25, opp, ZoneType.Library);
+        put("Mountain", 15, opp, ZoneType.Library);
+        final Card bridge = put("Ensnaring Bridge", ai, ZoneType.Library);
+        final Card grindstone = put("Grindstone", ai, ZoneType.Library);
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, grindstone, OswaldPilot.opp(ai)) > 0);
+        put("Goblin Guide", 3, opp, ZoneType.Battlefield);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, bridge, OswaldPilot.opp(ai)) > OswaldPilot.want(ai, grindstone, OswaldPilot.opp(ai)));
+    }
 }

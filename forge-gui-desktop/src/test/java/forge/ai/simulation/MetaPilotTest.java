@@ -230,4 +230,27 @@ public class MetaPilotTest extends FlatMcTestBase {
         put("Path to Exile", ai, ZoneType.Hand);
         AssertJUnit.assertFalse(MetaPilot.vetoed(ai, swords.getFirstSpellAbility()));
     }
+
+    @Test
+    public void burnGoesToTheFaceWhileOswaldHasNothingToSacrifice() {
+        commander("Zurgo Bellstriker");
+        final Card oswald = put("Oswald Fiddlebender", opp, ZoneType.Battlefield);
+        opp.addCommander(oswald);
+        put("Mountain", 1, ai, ZoneType.Battlefield);
+        put("Lightning Bolt", ai, ZoneType.Hand);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN2, ai);
+        game.getAction().checkStaticAbilities();
+        final SpellAbility none = MetaPilot.answerCombo(ai, plays());
+        AssertJUnit.assertNull(none);
+        put("Ornithopter", opp, ZoneType.Battlefield);
+        final SpellAbility sa = MetaPilot.answerCombo(ai, plays());
+        AssertJUnit.assertEquals("Lightning Bolt", hostOf(sa));
+        AssertJUnit.assertTrue(sa.getTargets().contains(oswald));
+    }
+
+    @Test
+    public void theSheetKnowsTheHeavyCards() {
+        AssertJUnit.assertTrue(CardSheet.gravity(true, "Painter's Servant") >= CardSheet.HEAVY);
+        AssertJUnit.assertEquals(0.0, CardSheet.gravity(true, "No Such Card"));
+    }
 }

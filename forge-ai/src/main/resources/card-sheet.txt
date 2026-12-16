@@ -1,0 +1,313 @@
+# side|card|games|gravity  (round m40, 850 games; rewritten by tools/schede.py after every round)
+oswald|Painter's Servant|578|15.2
+oswald|Silence|46|11.2
+oswald|Tangle Wire|98|9.9
+oswald|Nesting Bot|122|8.3
+oswald|Mother of Runes|126|7.9
+oswald|Grindstone|659|6.8
+oswald|Novice Inspector|129|3.5
+oswald|Ranger-Captain of Eos|76|2.4
+oswald|Shield Sphere|123|2.0
+oswald|Portable Hole|175|1.8
+oswald|Thraben Inspector|107|0.9
+oswald|Meekstone|167|0.9
+oswald|Arcum's Astrolabe|120|0.5
+oswald|Ghost Vacuum|143|0.4
+oswald|Ornithopter|118|0.2
+oswald|Oswald Fiddlebender|837|0.0
+oswald|Expedition Map|120|-0.0
+oswald|Esper Sentinel|122|-0.1
+oswald|Hope of Ghirapur|231|-0.4
+oswald|Defense Grid|110|-0.6
+oswald|Mana Web|148|-0.7
+oswald|Giver of Runes|169|-0.7
+oswald|Benevolent Bodyguard|124|-0.8
+oswald|Winter Moon|163|-0.9
+oswald|Voice of Victory|120|-1.0
+oswald|Ensnaring Bridge|297|-1.1
+oswald|Market Gnome|121|-1.4
+oswald|Phyrexian Walker|140|-2.9
+oswald|Pithing Needle|139|-3.1
+oswald|Relic Barrier|132|-3.7
+oswald|Dusk Rose Reliquary|127|-4.0
+oswald|Enlightened Tutor|111|-4.4
+oswald|Swords to Plowshares|101|-4.6
+oswald|Solitude|105|-4.6
+oswald|Voltaic Servant|107|-4.6
+oswald|Path to Exile|109|-4.9
+oswald|Stoneforge Mystic|114|-5.4
+oswald|Swiftfoot Boots|169|-5.8
+oswald|Palantír of Orthanc|81|-6.0
+oswald|Crystal Barricade|101|-6.5
+oswald|On Thin Ice|90|-6.6
+oswald|Grand Abolisher|100|-7.0
+oswald|Cloud, Midgar Mercenary|85|-7.7
+oswald|Galadriel's Dismissal|20|-7.8
+oswald|Skrelv, Defector Mite|166|-8.0
+oswald|Tezzeret, Cruel Captain|69|-8.2
+oswald|Isochron Scepter|102|-8.6
+oswald|Glass Casket|101|-8.9
+oswald|Mithril Coat|145|-8.9
+oswald|Nettlecyst|161|-9.1
+oswald|Parallax Wave|55|-9.2
+oswald|Lightning Greaves|230|-9.7
+oswald|Mark of Asylum|94|-9.9
+oswald|Ethersworn Canonist|109|-10.6
+oswald|Orim's Chant|62|-11.4
+oswald|Disruptor Flute|78|-11.7
+oswald|Winter Orb|180|-12.2
+oswald|Skyclave Apparition|58|-12.8
+oswald|Phelia, Exuberant Shepherd|78|-13.9
+oswald|Winds of Abandon|73|-14.7
+oswald|Torpor Orb|113|-15.6
+oswald|Static Orb|30|-18.1
+opp|Opposition Agent|9|40.0
+opp|Skyfire Phoenix|8|37.5
+opp|Jace, Wielder of Mysteries|15|36.3
+opp|Tishana's Tidebinder|13|33.5
+opp|Palace Jailer|9|32.4
+opp|Brotherhood's End|10|32.0
+opp|Swift Reconfiguration|13|30.5
+opp|Fatal Push|38|30.1
+opp|The Underworld Cookbook|10|30.0
+opp|Fire Nation Occupation|20|29.2
+opp|Skirk Prospector|9|28.4
+opp|Worldly Tutor|19|28.2
+opp|Skyclave Apparition|25|28.2
+opp|Fanatical Firebrand|8|28.0
+opp|Badgermole Cub|15|27.5
+opp|Arbor Elf|17|25.9
+opp|Cut Down|17|24.7
+opp|Primeval Titan|8|24.5
+opp|Stern Scolding|30|24.4
+opp|Portable Hole|20|24.4
+opp|Cling to Dust|17|24.2
+opp|Cryptic Command|24|23.2
+opp|Lose Focus|28|23.1
+opp|Brainsurge|17|22.8
+opp|Muxus, Goblin Grandee|15|22.7
+opp|Asmoranomardicadaistinaculdacar|13|21.5
+opp|March of Otherworldly Light|8|21.5
+opp|Abrupt Decay|27|20.1
+opp|Wilderness Reclamation|10|20.0
+opp|Icetill Explorer|17|19.8
+opp|Barrowgoyf|11|19.3
+opp|Mana Tithe|22|19.3
+opp|Llanowar Elves|22|19.1
+opp|Formidable Speaker|29|18.9
+opp|Zuran Orb|9|18.7
+opp|Dismember|37|18.3
+opp|Damn|9|18.2
+opp|Unearth|9|18.2
+opp|Hobgoblin Bandit Lord|12|18.0
+opp|Change the Equation|18|18.0
+opp|Mother of Runes|25|17.4
+opp|Esper Sentinel|12|17.3
+opp|Spectacular Spider-Man|20|17.2
+opp|Currency Converter|10|17.2
+opp|Psychic Frog|11|16.7
+opp|Spider-Punk|20|16.2
+opp|Spell Snare|30|16.1
+opp|Birds of Paradise|32|15.9
+opp|Keen-Eyed Curator|17|15.8
+opp|Long Goodbye|19|15.6
+opp|Thoughtseize|27|15.6
+opp|Minsc & Boo, Timeless Heroes|9|15.6
+opp|Atraxa, Grand Unifier|9|15.6
+opp|Frenzied Baloth|18|15.3
+opp|Faerie Mastermind|14|15.1
+opp|Lórien Revealed|18|14.9
+opp|Duress|14|14.9
+opp|Memory Lapse|33|14.8
+opp|Deathrite Shaman|11|14.2
+opp|Green Sun's Zenith|23|14.1
+opp|Malcolm, Alluring Scoundrel|12|14.0
+opp|Wash Away|26|14.0
+opp|Witch Enchanter|16|14.0
+opp|Emperor of Bones|19|13.9
+opp|Subtlety|39|13.8
+opp|Chord of Calling|11|13.8
+opp|Tasigur, the Golden Fang|19|13.7
+opp|Galvanic Discharge|43|13.6
+opp|Mental Misstep|27|13.5
+opp|Shock|9|13.3
+opp|Springheart Nantuko|13|13.2
+opp|Chromatic Star|8|13.0
+opp|Satya, Aetherflux Genius|18|12.4
+opp|Inquisition of Kozilek|19|12.4
+opp|Static Prison|29|12.4
+opp|The Wondrous Wasp|10|12.4
+opp|Tale's End|44|12.3
+opp|Conspicuous Snoop|10|12.0
+opp|Snuff Out|13|12.0
+opp|Lightning Bolt|57|11.8
+opp|Requiting Hex|19|11.8
+opp|Solitude|56|11.7
+opp|Mana Leak|24|11.7
+opp|Crop Rotation|24|11.7
+opp|Dauthi Voidwalker|13|11.4
+opp|Spellseeker|11|11.3
+opp|Wild Growth|42|11.2
+opp|Pyrogoyf|29|11.2
+opp|Burst Lightning|9|11.1
+opp|Aftermath Analyst|13|11.1
+opp|Domri, Anarch of Bolas|8|11.0
+opp|Hexing Squelcher|43|11.0
+opp|Laelia, the Blade Reforged|21|10.9
+opp|Skullclamp|45|10.8
+opp|Utopia Sprawl|30|10.8
+opp|Ghost Vacuum|19|10.7
+opp|Teferi, Time Raveler|25|10.7
+opp|Riddles in the Dark|15|10.7
+opp|Lavaspur Boots|9|10.7
+opp|Mudbutton Cursetosser|8|10.5
+opp|Rundvelt Hordemaster|10|10.4
+opp|Ponder|35|10.3
+opp|Guide of Souls|16|10.2
+opp|Ocelot Pride|25|10.2
+opp|Gamble|11|10.2
+opp|Legolas's Quick Reflexes|11|9.8
+opp|Expedition Map|9|9.8
+opp|Deadpool, Trading Card|21|9.7
+opp|Detective's Phoenix|40|9.5
+opp|Sword of Fire and Ice|11|9.5
+opp|Cathar Commando|10|9.2
+opp|Zurgo Bellstriker|21|9.1
+opp|Aminatou, the Fateshifter|20|9.0
+opp|Glarb, Calamity's Augur|20|9.0
+opp|Consult the Star Charts|23|8.7
+opp|Bonecrusher Giant|9|8.4
+opp|Counterspell|33|8.2
+opp|Remand|40|8.1
+opp|Daze|16|8.0
+opp|Swords to Plowshares|43|8.0
+opp|Uro, Titan of Nature's Wrath|40|7.9
+opp|Tainted Pact|30|7.9
+opp|Exploration|13|7.7
+opp|Raph & Mikey, Troublemakers|21|7.6
+opp|Cloud, Midgar Mercenary|30|7.6
+opp|Mental Note|8|7.5
+opp|Agatha's Soul Cauldron|8|7.5
+opp|Archmage's Charm|23|7.1
+opp|Fable of the Mirror-Breaker|16|7.0
+opp|Phlage, Titan of Fire's Fury|33|6.9
+opp|Unlicensed Hearse|14|6.9
+opp|Umezawa's Jitte|25|6.6
+opp|Krenko, Mob Boss|26|6.5
+opp|Snapcaster Mage|18|6.4
+opp|Phelia, Exuberant Shepherd|51|6.4
+opp|Force Spike|34|6.4
+opp|Preordain|36|6.3
+opp|Fury|39|6.1
+opp|Fear of Missing Out|14|6.0
+opp|Toph, Greatest Earthbender|20|6.0
+opp|Dragon's Rage Channeler|22|6.0
+opp|Forth Eorlingas!|22|5.8
+opp|Force of Negation|33|5.5
+opp|Oust|14|5.4
+opp|Wight of the Reliquary|9|5.3
+opp|Sowing Mycospawn|12|5.3
+opp|Ranger-Captain of Eos|10|5.2
+opp|Ajani, Nacatl Pariah|8|5.0
+opp|Voice of Victory|37|5.0
+opp|Enlightened Tutor|43|4.9
+opp|Avacyn's Pilgrim|9|4.9
+opp|Quintorius, History Chaser|23|4.9
+opp|Terra, Magical Adept|21|4.6
+opp|Brigid, Clachan's Heart|23|4.5
+opp|Wan Shi Tong, Librarian|8|4.5
+opp|Sink into Stupor|9|4.4
+opp|Delighted Halfling|28|4.3
+opp|Galvanic Blast|15|4.3
+opp|Nature's Rhythm|15|4.0
+opp|Tersa Lightshatter|10|4.0
+opp|Aluren|10|4.0
+opp|Aragorn, King of Gondor|20|4.0
+opp|Reprieve|20|4.0
+opp|Slimefoot and Squee|23|3.8
+opp|Benevolent Bodyguard|10|3.6
+opp|Ephemerate|10|3.2
+opp|Overlord of the Balemurk|9|3.1
+opp|Walking Ballista|12|3.0
+opp|Untimely Malfunction|25|2.9
+opp|Erode|27|2.5
+opp|Thought Scour|17|2.4
+opp|Desperate Ritual|9|2.2
+opp|Azusa, Lost but Seeking|22|2.2
+opp|The Great Goblin|24|2.2
+opp|Aerid Konstrari|24|1.8
+opp|Flame Slash|25|1.8
+opp|Summoner's Pact|14|1.7
+opp|Nissa, Resurgent Animist|22|1.6
+opp|Survival of the Fittest|8|1.5
+opp|Tifa Lockhart|24|1.5
+opp|Waterlogged Teachings|11|1.5
+opp|Unholy Heat|23|1.4
+opp|Screaming Nemesis|24|1.3
+opp|Prismatic Ending|14|1.1
+opp|Battle Cry Goblin|11|1.1
+opp|Samut, Hazoret's Champion|9|0.9
+opp|Brainstorm|57|0.8
+opp|Sundering Eruption|12|0.7
+opp|Orcish Bowmasters|29|0.6
+opp|Magda, Brazen Outlaw|25|0.0
+opp|Yoshimaru, Ever Faithful|25|0.0
+opp|Planar Genesis|13|0.0
+opp|Into the Flood Maw|8|0.0
+opp|Fact or Fiction|8|0.0
+opp|Grist, the Hunger Tide|25|-0.0
+opp|Tezzeret, Cruel Captain|9|-0.0
+opp|Emry, Lurker of the Loch|25|-0.0
+opp|Light-Paws, Emperor's Voice|25|-0.0
+opp|Geist of Saint Traft|25|-0.0
+opp|Aang, Swift Savior|38|-0.1
+opp|Broadside Bombardiers|37|-0.2
+opp|Inti, Seneschal of the Sun|10|-0.4
+opp|Drannith Magistrate|29|-0.6
+opp|Goblin Chieftain|10|-0.8
+opp|Lumra, Bellow of the Woods|9|-0.9
+opp|On Thin Ice|23|-1.2
+opp|Magus of the Moon|13|-1.5
+opp|Stifle|23|-1.9
+opp|Fyndhorn Elves|18|-2.0
+opp|Endurance|16|-2.0
+opp|Grief|17|-2.4
+opp|Kutzil's Flanker|12|-2.7
+opp|Elvish Mystic|22|-2.7
+opp|Ghostfire Slice|34|-2.9
+opp|Haywire Mite|15|-3.2
+opp|Get Lost|18|-3.6
+opp|Recruiter of the Guard|11|-4.0
+opp|Shadowspear|24|-4.2
+opp|Intuition|17|-4.2
+opp|Stomp|18|-4.4
+opp|Demonic Tutor|32|-4.5
+opp|Moonshadow|12|-5.0
+opp|Petty Theft|13|-5.5
+opp|Fanatic of Rhonas|12|-5.7
+opp|Chain Lightning|33|-5.8
+opp|Lion Sash|10|-6.0
+opp|Dress Down|14|-6.3
+opp|Pyrokinesis|32|-6.4
+opp|Profane Tutor|8|-7.5
+opp|Leyline Binding|10|-8.4
+opp|Jeweled Amulet|10|-8.8
+opp|Skateboard|14|-9.1
+opp|Path to Exile|9|-9.3
+opp|Cosmogoyf|8|-10.0
+opp|Shardmage's Rescue|8|-10.5
+opp|Changeling Berserker|12|-10.7
+opp|Miscalculation|13|-12.3
+opp|Tamiyo, Inquisitive Student|24|-12.3
+opp|Seal of Fire|10|-12.4
+opp|Molten Collapse|8|-14.5
+opp|Giver of Runes|10|-14.8
+opp|Night Nurse, Healer of Heroes|10|-15.2
+opp|Goblin Guide|9|-16.9
+opp|Feldon, Ronom Excavator|9|-16.9
+opp|Veil of Summer|9|-16.9
+opp|Beast Within|8|-17.0
+opp|Arcane Signet|10|-25.2
+opp|Three Visits|10|-25.2
+opp|Rite of Flame|8|-29.5
+opp|Boggart Trawler|8|-31.5

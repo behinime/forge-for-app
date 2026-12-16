@@ -150,6 +150,25 @@ public final class MetaPilot {
         return false;
     }
 
+    /** Burn that can also go to the face: every point spent elsewhere is a point the opponent keeps. */
+    static boolean burnForTheFace(final SpellAbility sa) {
+        if (sa.getApi() != forge.game.ability.ApiType.DealDamage) {
+            return false;
+        }
+        final String tgts = sa.getParamOrDefault("ValidTgts", "");
+        return tgts.contains("Any") || tgts.contains("Player") || tgts.contains("Opponent");
+    }
+
+    /** Oswald with another artifact to sacrifice: his search is a turn away (or ready now). */
+    static boolean oswaldCanSearch(final Player oswald, final Card him) {
+        for (final Card c : oswald.getCardsIn(ZoneType.Battlefield)) {
+            if (c.isArtifact() && !c.equals(him)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Spells with a second target of their own (Withdraw, Arc Trail): one target is not enough to cast them. */
     static boolean needsMoreTargets(final SpellAbility sa) {
         if (sa.getMinTargets() > 1) {
@@ -187,6 +206,9 @@ public final class MetaPilot {
                     if (sa == null || sa.getHostCard() == null || !sa.usesTargeting() || sa.getSubAbility() != null && sa.getApi() == forge.game.ability.ApiType.Charm
                             || !removes(sa, target) || needsMoreTargets(sa)) {
                         continue;
+                    }
+                    if ("Oswald Fiddlebender".equals(piece) && burnForTheFace(sa) && !oswaldCanSearch(o, target)) {
+                        continue; // burn stops the kill too, but an Oswald with nothing to sacrifice is no kill yet
                     }
                     // a play that fails is not tried for ever
                     if (TURBO_TRIES.merge(ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn() + ":"
@@ -269,7 +291,7 @@ public final class MetaPilot {
         final boolean ability = !top.isSpell() && top.getSpellAbility() != null && top.getSpellAbility().isActivatedAbility()
                 && ("Oswald Fiddlebender".equals(source)
                         || "Grindstone".equals(source) && OswaldPilot.mine(oswald, "Painter's Servant") != null);
-        if (!ability && (!top.isSpell() || !COUNTER_THESE.contains(source))) {
+        if (!ability && (!top.isSpell() || !COUNTER_THESE.contains(source) && CardSheet.gravity(true, source) < CardSheet.HEAVY)) {
             return null;
         }
         final SpellAbility topSa = top.getSpellAbility();

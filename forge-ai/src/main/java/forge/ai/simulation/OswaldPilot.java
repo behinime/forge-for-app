@@ -1197,6 +1197,25 @@ public final class OswaldPilot {
 
     // ------------------------------------------------------------------------------------ the artifact chain
 
+    /**
+     * Who is on the other side decides: against a deck that wins with creatures, once they are on the table and hit
+     * for real (a third of the life total a turn, or life at ten or less), the Bridge comes before the kill. Against
+     * control or burn to the face it does nothing and the kill stays first.
+     */
+    static boolean creaturePressure(final Player ai, final Opp opp) {
+        int power = 0;
+        int bodies = 0;
+        for (final Card c : opponent(ai).getCreaturesInPlay()) {
+            power += Math.max(0, c.getNetPower());
+            bodies++;
+        }
+        if (bodies == 0 || have(ai, SERVANT) && have(ai, GRINDSTONE)) {
+            return false;
+        }
+        final boolean creatureDeck = opp.swarmOrAggro() || bigCommander(ai);
+        return power * 3 >= ai.getLife() || creatureDeck && (bodies >= 2 || ai.getLife() <= 10 && power >= 2);
+    }
+
     /** How much the deck wants this artifact on the battlefield now. */
     static int want(final Player ai, final Card c, final Opp opp) {
         final String n = c.getName();
@@ -1260,6 +1279,9 @@ public final class OswaldPilot {
             case "Ensnaring Bridge":
                 if (opp.burnDeck() && opp.swarmOrAggro() && !have(ai, n)) {
                     return 95; // the only plan that does not need Oswald alive
+                }
+                if (!have(ai, n) && creaturePressure(ai, opp)) {
+                    return 97; // survive first: the kill comes afterwards, behind the Bridge
                 }
                 return opp.swarmOrAggro() || oppCreatures >= 2 ? 75 : bigCommander(ai) ? 65 : 25;
             case "Tangle Wire":
