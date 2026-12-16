@@ -312,6 +312,10 @@ public final class MetaPilot {
         if (aura != null) {
             return aura;
         }
+        final SpellAbility tutor = lierTutor(ai, all);
+        if (tutor != null) {
+            return tutor;
+        }
         if (deck.cast == Cast.FREE) {
             return null;
         }
@@ -478,6 +482,80 @@ public final class MetaPilot {
         }
     }
 
+    // ------------------------------------------------------------------------------------ Lier (High Tide)
+    public static final String LIER = "Lier, Disciple of the Drowned";
+    private static final List<String> TIDE_PIECES = java.util.Arrays.asList("High Tide", "Brain Freeze", "Turnabout");
+    private static final List<String> TIDE_TUTORS = java.util.Arrays.asList("Merchant Scroll", "Solve the Equation",
+            "Spellseeker", "Personal Tutor", "Intuition");
+
+    private static boolean lierDeck(final Player ai) {
+        for (final Card c : ai.getCommanders()) {
+            if (LIER.equals(c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean holds(final Player ai, final String name) {
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            if (name.equals(c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Lier's deck has one copy of each piece of its kill (High Tide, Turnabout, Brain Freeze): the tutors go for the
+     * piece the hand lacks as soon as the mana for a counterspell stays up.
+     */
+    static SpellAbility lierTutor(final Player ai, final List<SpellAbility> all) {
+        if (!lierDeck(ai) || ai.getGame().getPhaseHandler().getTurn() < 3) {
+            return null;
+        }
+        boolean missing = false;
+        for (final String piece : TIDE_PIECES) {
+            missing |= !holds(ai, piece);
+        }
+        if (!missing) {
+            return null;
+        }
+        final int spare = ComputerUtilMana.getAvailableManaEstimate(ai, false) - counterMana(ai);
+        for (final String name : TIDE_TUTORS) {
+            for (final SpellAbility sa : all) {
+                final Card h = sa == null ? null : sa.getHostCard();
+                if (h == null || !sa.isSpell() || !name.equals(h.getName()) || !h.isInZone(ZoneType.Hand) || h.getCMC() > spare) {
+                    continue;
+                }
+                sa.setActivatingPlayer(ai);
+                if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                    log(ai, name + " looks for the missing piece of the High Tide kill");
+                    return sa;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** With Lier on the table no spell can be countered, his own included: he waits for the turn of the kill or for seven lands. */
+    private static boolean lierWaits(final Player ai) {
+        int lands = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            lands += c.isLand() ? 1 : 0;
+        }
+        if (lands >= 7) {
+            return false;
+        }
+        boolean tide = false;
+        boolean freeze = false;
+        for (final Card c : ai.getCardsIn(ZoneType.Hand, ZoneType.Graveyard)) {
+            tide |= "High Tide".equals(c.getName());
+            freeze |= "Brain Freeze".equals(c.getName());
+        }
+        return !(tide && freeze && lands >= 5);
+    }
+
     // ------------------------------------------------------------------------------------ Light-Paws
     public static final String LIGHT_PAWS = "Light-Paws, Emperor's Voice";
     /** Auras for the opponent's creatures or for lands: not for Light-Paws. */
@@ -595,6 +673,9 @@ public final class MetaPilot {
             return false;
         }
         if (keepsCounterMana(ai, sa)) {
+            return true;
+        }
+        if (sa.isSpell() && LIER.equals(h.getName()) && h.isInZone(ZoneType.Command) && lierWaits(ai)) {
             return true;
         }
         return sa.isSpell() && DEADPOOL.equals(h.getName()) && h.isInZone(ZoneType.Command)
