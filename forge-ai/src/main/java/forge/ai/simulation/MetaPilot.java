@@ -336,6 +336,13 @@ public final class MetaPilot {
         RITUAL_MANA.put("Irencrag Feat", new int[] {4, 7});
     }
 
+    private static final Map<String, Integer> TURBO_TRIES = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, Integer>() {
+        @Override
+        protected boolean removeEldestEntry(final Map.Entry<String, Integer> e) {
+            return size() > 200;
+        }
+    });
+
     private static int ritualAdds(final Player ai, final String name) {
         if ("Brightstone Ritual".equals(name)) {
             int goblins = 0;
@@ -377,15 +384,21 @@ public final class MetaPilot {
         }
         commander.setActivatingPlayer(ai);
         final boolean floating = ai.getManaPool().totalMana() > 0;
-        if (ComputerUtilMana.canPayManaCost(commander, ai, 0, false) && commander.canPlay()) {
+        final int need = commander.getHostCard().getCMC() + 2 * ai.getCommanderCast(commander.getHostCard());
+        int have = ComputerUtilMana.getAvailableManaEstimate(ai, false) + ai.getManaPool().totalMana();
+        if (have >= need && ComputerUtilMana.canPayManaCost(commander, ai, 0, false) && commander.canPlay()) {
             if (floating) {
+                // once or twice a turn: a cast that fails (mana of the wrong kind) must not be tried for ever
+                final String key = ai.getGame().getId() + ":" + ph.getTurn();
+                final int tries = TURBO_TRIES.merge(key, 1, Integer::sum);
+                if (tries > 2) {
+                    return null;
+                }
                 log(ai, "casts the commander " + commander.getHostCard().getName() + " on the mana of the rituals");
                 return commander;
             }
             return null; // payable from the lands alone: the usual rules decide
         }
-        final int need = commander.getHostCard().getCMC() + 2 * ai.getCommanderCast(commander.getHostCard());
-        int have = ComputerUtilMana.getAvailableManaEstimate(ai, false) + ai.getManaPool().totalMana();
         final List<SpellAbility> chain = new java.util.ArrayList<>();
         for (final String name : RITUALS) {
             for (final SpellAbility sa : all) {
@@ -411,6 +424,9 @@ public final class MetaPilot {
         for (final SpellAbility sa : chain) {
             sa.setActivatingPlayer(ai);
             if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                if (TURBO_TRIES.merge(ai.getGame().getId() + ":" + ph.getTurn() + ":" + sa.getHostCard().getId(), 1, Integer::sum) > 2) {
+                    continue;
+                }
                 log(ai, sa.getHostCard().getName() + " towards the commander " + commander.getHostCard().getName());
                 return sa;
             }
