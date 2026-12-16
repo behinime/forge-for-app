@@ -729,8 +729,28 @@ public final class OswaldPilot {
         return mine(ai, name) != null ? "bf" : inHand(ai, name) != null ? "hand" : "-";
     }
 
+    /** Cards that turn an empty library into a win: milling their controller is the one thing not to do. */
+    static final Set<String> EMPTY_LIBRARY_WINS = new HashSet<>(Arrays.asList("Jace, Wielder of Mysteries",
+            "Laboratory Maniac"));
+
+    /**
+     * Learned from the card sheet (Jace, Wielder of Mysteries: the heaviest card against the deck, six kills in one
+     * round turned into losses): with one of these on the opponent's side the Grindstone waits until it is gone.
+     */
+    static boolean millHandsTheWin(final Player ai) {
+        for (final Card c : opponent(ai).getCardsIn(ZoneType.Battlefield)) {
+            if (EMPTY_LIBRARY_WINS.contains(c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Painter's Servant and Grindstone on the battlefield: mill the opponent out, with protection when it is at hand. */
     static SpellAbility kill(final Player ai, final List<SpellAbility> all, final Opp opp, final boolean myMain) {
+        if (millHandsTheWin(ai)) {
+            return null;
+        }
         final Card servant = mine(ai, SERVANT);
         final Card grind = mine(ai, GRINDSTONE);
         if (servant == null || grind == null || grind.isTapped()) {
@@ -2331,8 +2351,8 @@ public final class OswaldPilot {
         final Card h = sa.getHostCard();
         final String n = h.getName();
         final Opp opp = opp(ai);
-        if (GRINDSTONE.equals(n) && sa.isAbility() && mine(ai, SERVANT) == null) {
-            return true; // never without Painter's Servant
+        if (GRINDSTONE.equals(n) && sa.isAbility() && (mine(ai, SERVANT) == null || millHandsTheWin(ai))) {
+            return true; // never without Painter's Servant, never into a Jace that wins on an empty library
         }
         if (sa.isSpell() && SYMMETRIC_LOCKS.contains(n)) {
             return !lockTime(ai, n, opp);

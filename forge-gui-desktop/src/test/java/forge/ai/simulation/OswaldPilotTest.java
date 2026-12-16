@@ -637,4 +637,18 @@ public class OswaldPilotTest extends FlatMcTestBase {
         game.getAction().checkStaticAbilities();
         AssertJUnit.assertEquals("Static Orb", hostOf(OswaldPilot.dumpUnderBridge(ai, plays())));
     }
+
+    @Test
+    public void theGrindstoneWaitsWhileJaceWinsOnAnEmptyLibrary() {
+        put("Painter's Servant", ai, ZoneType.Battlefield);
+        final Card grindstone = put("Grindstone", ai, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(OswaldPilot.millHandsTheWin(ai));
+        put("Jace, Wielder of Mysteries", opp, ZoneType.Battlefield);
+        AssertJUnit.assertTrue(OswaldPilot.millHandsTheWin(ai));
+        for (final SpellAbility sa : grindstone.getSpellAbilities()) {
+            if (sa.isAbility() && !sa.isManaAbility()) {
+                AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, sa));
+            }
+        }
+    }
 }
