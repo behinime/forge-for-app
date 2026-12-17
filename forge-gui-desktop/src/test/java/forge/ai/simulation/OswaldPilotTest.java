@@ -931,4 +931,13 @@ public class OswaldPilotTest extends FlatMcTestBase {
         at(PhaseType.MAIN1, ai);
         AssertJUnit.assertEquals("Malfunctioning Holodeck", hostOf(OswaldPilot.answerCommander(ai, plays())));
     }
+
+    @Test
+    public void withTheBlastInHandAColourlessLandIsMissing() {
+        put("Plains", ai, ZoneType.Battlefield);
+        put("Null Elemental Blast", ai, ZoneType.Hand);
+        AssertJUnit.assertTrue(OswaldPilot.needsColourless(ai));
+        put("Wastes", ai, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(OswaldPilot.needsColourless(ai));
+    }
 }

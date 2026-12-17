@@ -1072,6 +1072,20 @@ public final class OswaldPilot {
         return null;
     }
 
+    /** Null Elemental Blast in hand and no land of ours makes colourless mana. */
+    static boolean needsColourless(final Player ai) {
+        if (inHand(ai, "Null Elemental Blast") == null) {
+            return false;
+        }
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (c.isLand() && c.getManaAbilities().stream().anyMatch(m -> m.getManaPart() != null
+                    && m.getManaPart().getOrigProduced().contains("C"))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** The commander that an exile-on-entry card of ours was cast for: its trigger takes that one. */
     static final Map<Game, Card> EXILE_ON = Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -2813,6 +2827,10 @@ public final class OswaldPilot {
         }
         if (!origin.contains(ZoneType.Library)) {
             return null;
+        }
+        if (host.isLand() && named(options, "Wastes") != null && needsColourless(ai)) {
+            log(ai, hn + " fetches Wastes: Null Elemental Blast needs colourless mana");
+            return named(options, "Wastes");
         }
         if (OSWALD.equals(hn)) {
             final String goal = GOAL.remove(host);
