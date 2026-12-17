@@ -1014,6 +1014,42 @@ public final class OswaldPilot {
         return null;
     }
 
+    /**
+     * Null Elemental Blast is the answer to their multicoloured commander (Aragorn, Atraxa, Kraum): the counter on the
+     * commander or a spell that aims at our pieces, the destruction on the commander or a permanent worth four mana.
+     * Never on a token or a small creature.
+     */
+    /** Null Elemental Blast is checked before its targets are chosen: it is cast only when a multicoloured target
+     *  that matters is there (their commander, a big or four-mana permanent, a planeswalker, or a spell of that kind
+     *  or aimed at our pieces); the default AI otherwise spends it on tokens */
+    static boolean blastWorthIt(final Player ai, final SpellAbility sa) {
+        final Game game = ai.getGame();
+        if (!game.getStack().isEmpty()) {
+            final SpellAbility top = game.getStack().peekAbility();
+            final Card c = top == null ? null : top.getHostCard();
+            if (c != null && top.isSpell() && top.getActivatingPlayer() != ai && c.getColor().isMulticolor()
+                    && (c.isCommander() || c.getCMC() >= 4 || targetsMine(ai, top))) {
+                return true;
+            }
+        }
+        for (final Card t : opponent(ai).getCardsIn(ZoneType.Battlefield)) {
+            if (!t.isLand() && t.getColor().isMulticolor()
+                    && (t.isCommander() || !t.isToken() && (t.getCMC() >= 4 || t.isPlaneswalker() || t.getNetPower() >= 4))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean targetsMine(final Player ai, final SpellAbility top) {
+        for (SpellAbility s = top; s != null; s = s.getSubAbility()) {
+            if (s.usesTargeting() && s.getTargets().getTargetCards().stream().anyMatch(x -> x.getController() == ai)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static SpellAbility shootJace(final Player ai, final List<SpellAbility> all) {
         final Card ballista = mine(ai, "Walking Ballista");
         if (ballista == null || !millHandsTheWin(ai)) {
@@ -3162,6 +3198,9 @@ public final class OswaldPilot {
             if (!onCommander && !sa.getTargets().getTargetCards().isEmpty()) {
                 return hold(ai, h, "kept for their commander, who hits harder than this");
             }
+        }
+        if (sa.isSpell() && "Null Elemental Blast".equals(n) && h.isInZone(ZoneType.Hand) && !blastWorthIt(ai, sa)) {
+            return hold(ai, h, "kept for their commander or a spell that matters");
         }
         if (sa.isSpell() && "Mana Web".equals(n) && !webTime(ai, opp)) {
             return hold(ai, h, "only where it bites, or as the step to a four-mana artifact");
