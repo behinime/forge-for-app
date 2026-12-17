@@ -388,6 +388,7 @@ public final class MetaPilot {
         if (ai == null || all == null || all.isEmpty() || OswaldPilot.active(ai)) {
             return null;
         }
+        think(ai);
         final SpellAbility answer = answerCombo(ai, all);
         if (answer != null) {
             return answer;
@@ -1010,22 +1011,95 @@ public final class MetaPilot {
      * Deadpool is cast once from the command zone. Cast again after an exchange, his exchanged text box sends the rules
      * engine into an endless loop of replacement effects, so the second cast is not offered.
      */
+    private static final Map<Game, java.util.Set<String>> SAID = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static boolean said(final Player ai, final String key) {
+        final Game g = ai.getGame();
+        return System.getProperty("oswald.log") == null || g.isSimulationCopy()
+                || !SAID.computeIfAbsent(g, k -> java.util.Collections.synchronizedSet(new java.util.HashSet<>()))
+                        .add(g.getPhaseHandler().getTurn() + "|" + key);
+    }
+
+    /** A play held back, written to the log once a turn with its reason. */
+    private static boolean hold(final Player ai, final Card h, final String why) {
+        if (!said(ai, "hold|" + h.getName())) {
+            System.out.println("[Meta] T" + ai.getGame().getPhaseHandler().getTurn() + " HOLD " + h.getName() + ": " + why);
+        }
+        return true;
+    }
+
+    /** The state of the game as this deck sees it at the start of its turn: hand, commander, answers, what Oswald threatens. */
+    static void think(final Player ai) {
+        final Game g = ai.getGame();
+        final PhaseHandler ph = g.getPhaseHandler();
+        if (!ph.isPlayerTurn(ai) || !ph.is(PhaseType.MAIN1) || !g.getStack().isEmpty() || said(ai, "think")) {
+            return;
+        }
+        Player oswald = null;
+        for (final Player o : ai.getOpponents()) {
+            oswald = OswaldPilot.active(o) ? o : oswald;
+        }
+        final StringBuilder sb = new StringBuilder("THINK hand=[");
+        int removal = 0, counters = 0, lands = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            sb.append(c.getName()).append("; ");
+            lands += c.isLand() ? 1 : 0;
+            for (final SpellAbility sa : c.getSpellAbilities()) {
+                if (sa.getApi() == forge.game.ability.ApiType.Counter) {
+                    counters++;
+                    break;
+                }
+                if (instantRemoval(sa) || sa.getApi() == forge.game.ability.ApiType.DealDamage && (c.isInstant() || c.isSorcery())) {
+                    removal++;
+                    break;
+                }
+            }
+        }
+        sb.append("] removal=").append(removal).append(" counters=").append(counters).append(" landInHand=").append(lands > 0);
+        final StringBuilder cmd = new StringBuilder();
+        for (final Card c : ai.getCommanders()) {
+            cmd.append(c.getName()).append(c.isInPlay() ? " in play" : " not in play (cast " + ai.getCommanderCast(c) + " times)").append("; ");
+        }
+        sb.append(" commander=[").append(cmd).append("]");
+        final Deck d = of(ai);
+        sb.append(" role=").append(d == null ? "?" : d.archetype).append(" life=").append(ai.getLife());
+        if (oswald != null) {
+            final StringBuilder danger = new StringBuilder();
+            for (final String n : new String[] {"Oswald Fiddlebender", "Painter's Servant", "Grindstone", "Isochron Scepter",
+                    "Ensnaring Bridge", "Moat", "Bubble Matrix", "Tangle Wire", "Winter Moon", "Mana Web"}) {
+                if (OswaldPilot.mine(oswald, n) != null) {
+                    danger.append(n).append("; ");
+                }
+            }
+            sb.append(" theirs=[").append(danger).append("] theirLife=").append(oswald.getLife());
+        }
+        int power = 0;
+        for (final Card c : ai.getCreaturesInPlay()) {
+            power += Math.max(0, c.getNetPower());
+        }
+        sb.append(" myPower=").append(power);
+        System.out.println("[Meta] T" + ph.getTurn() + " " + sb);
+    }
+
     public static boolean vetoed(final Player ai, final SpellAbility sa) {
         final Card h = sa == null ? null : sa.getHostCard();
         if (h == null || ai == null || OswaldPilot.active(ai)) {
             return false;
         }
         if (keepsCounterMana(ai, sa)) {
-            return true;
+            return hold(ai, h, "the mana stays open for a counterspell");
         }
-        if (reanimationWaits(ai, sa) || heldForTheCombo(ai, sa)) {
-            return true;
+        if (reanimationWaits(ai, sa)) {
+            return hold(ai, h, "the reanimation waits for a creature worth it in the graveyard");
+        }
+        if (heldForTheCombo(ai, sa)) {
+            return hold(ai, h, "the last removal waits for Oswald, the Servant or the Grindstone");
         }
         if (sa.isSpell() && LIER.equals(h.getName()) && h.isInZone(ZoneType.Command) && lierWaits(ai)) {
-            return true;
+            return hold(ai, h, "the commander waits for the turn of the combo");
         }
         if (sa.isSpell() && "Brain Freeze".equals(h.getName()) && lierDeck(ai) && ai.getSpellsCastThisTurn() < 4) {
-            return true; // the one finisher of the deck is not spent for three cards
+            return hold(ai, h, "the one finisher of the deck is not spent for three cards");
         }
         return sa.isSpell() && DEADPOOL.equals(h.getName()) && h.isInZone(ZoneType.Command)
                 && ai.getCommanderCast(h) >= 1;
