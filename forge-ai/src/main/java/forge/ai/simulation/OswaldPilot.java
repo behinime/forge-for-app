@@ -352,8 +352,8 @@ public final class OswaldPilot {
         }
         final String n = h.getName();
         if (GRINDSTONE.equals(n) || SERVANT.equals(n) || SCEPTER.equals(n) || CHANT.equals(n) || SILENCE.equals(n)
-                || ABOLISHER.equals(n) || OSWALD.equals(n) && !forOswald) {
-            return false;
+                || ABOLISHER.equals(n) || OSWALD.equals(n) && !forOswald && (sa.isSpell() || comboTurn(ai))) {
+            return false; // Oswald climbs past the reserve only when he goes for the missing piece of the kill
         }
         final int cost = sa.getPayCosts().getTotalMana().getCMC();
         return cost > 0 && untappedMana(ai) - cost < scepterCost(ai);
@@ -363,11 +363,21 @@ public final class OswaldPilot {
     static int untappedMana(final Player ai) {
         int n = 0;
         for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
-            if (!c.isTapped() && !c.getManaAbilities().isEmpty() && !(c.isCreature() && c.isSick())) {
-                n++;
+            if (c.isTapped() || c.getManaAbilities().isEmpty() || c.isCreature() && c.isSick()) {
+                continue;
             }
+            boolean free = false; // a filter (Arcum's Astrolabe) makes no mana of its own
+            for (final SpellAbility ma : c.getManaAbilities()) {
+                free |= ma.getPayCosts() == null || !ma.getPayCosts().hasManaCost();
+            }
+            n += free ? 1 : 0;
         }
         return n;
+    }
+
+    /** One half of the kill is on the table and Oswald can go for the other: this turn the combo comes first. */
+    static boolean comboTurn(final Player ai) {
+        return mine(ai, SERVANT) != null || mine(ai, GRINDSTONE) != null;
     }
 
     /**
@@ -2795,8 +2805,8 @@ public final class OswaldPilot {
             }
         }
         if (lockSpell) {
-            log(ai, "Scepter silent: " + (act == null ? "no ability offered" : "cannot be played") + ", mana "
-                    + forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false) + ", abilities " + all.size());
+            log(ai, "Scepter silent: " + (act == null ? "no ability offered" : "cannot be played") + ", untapped "
+                    + untappedMana(ai) + ", abilities " + all.size());
         }
         return null;
     }

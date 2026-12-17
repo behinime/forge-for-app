@@ -818,4 +818,30 @@ public class OswaldPilotTest extends FlatMcTestBase {
         at(PhaseType.MAIN1, ai);
         AssertJUnit.assertEquals("Isochron Scepter", hostOf(OswaldPilot.sureCast(ai, plays())));
     }
+
+    @Test
+    public void oswaldDoesNotClimbIntoTheScepterReserve() {
+        final Card scepter = put("Isochron Scepter", ai, ZoneType.Battlefield);
+        scepter.addImprintedCard(put("Orim's Chant", ai, ZoneType.Exile));
+        put("Ornithopter", ai, ZoneType.Battlefield);
+        int tapped = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (c.isLand() && tapped < 2) {
+                c.tap(true, null, null);
+                tapped++;
+            }
+        }
+        at(PhaseType.MAIN1, ai);
+        SpellAbility climb = null;
+        for (final SpellAbility sa : oswald.getSpellAbilities()) {
+            if (sa.isActivatedAbility() && !sa.isManaAbility()) {
+                climb = sa;
+            }
+        }
+        AssertJUnit.assertNotNull(climb);
+        climb.setActivatingPlayer(ai);
+        AssertJUnit.assertTrue(OswaldPilot.scepterNeedsTheMana(ai, climb)); // 2 lands open, 1 for Oswald: 1 left < 2
+        put("Painter's Servant", ai, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(OswaldPilot.scepterNeedsTheMana(ai, climb)); // the kill comes first
+    }
 }
