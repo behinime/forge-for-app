@@ -808,4 +808,14 @@ public class OswaldPilotTest extends FlatMcTestBase {
         game.getStack().add(sa);
         AssertJUnit.assertEquals("Isochron Scepter", hostOf(OswaldPilot.respond(ai, plays())));
     }
+
+    @Test
+    public void againstRemovalTheScepterWithAShieldComesBeforeOswald() {
+        put("Swords to Plowshares", 10, opp, ZoneType.Library);
+        game.getAction().moveTo(ZoneType.Command, oswald, null, null);
+        put("Isochron Scepter", ai, ZoneType.Hand);
+        put("Surge of Salvation", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("Isochron Scepter", hostOf(OswaldPilot.sureCast(ai, plays())));
+    }
 }

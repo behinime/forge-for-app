@@ -343,14 +343,16 @@ public final class OswaldPilot {
     /** With Orim's Chant or Silence under the Scepter, nothing in the own turn takes the last two mana (but the kill). */
     static boolean scepterNeedsTheMana(final Player ai, final SpellAbility sa) {
         final Card h = sa.getHostCard();
-        if (h == null || !(scepterLockReady(ai) || scepterGuards(ai)) || !ai.getGame().getPhaseHandler().isPlayerTurn(ai)
-                || sa.isManaAbility()
+        final boolean forOswald = h != null && OSWALD.equals(h.getName()) && sa.isSpell() && shieldUnderScepter(ai)
+                && shieldDeck(opp(ai));
+        if (h == null || !(scepterLockReady(ai) || scepterGuards(ai) || forOswald)
+                || !ai.getGame().getPhaseHandler().isPlayerTurn(ai) || sa.isManaAbility()
                 || sa.getPayCosts() == null || sa.getPayCosts().getTotalMana() == null) {
             return false;
         }
         final String n = h.getName();
         if (GRINDSTONE.equals(n) || SERVANT.equals(n) || SCEPTER.equals(n) || CHANT.equals(n) || SILENCE.equals(n)
-                || ABOLISHER.equals(n) || OSWALD.equals(n)) {
+                || ABOLISHER.equals(n) || OSWALD.equals(n) && !forOswald) {
             return false;
         }
         final int cost = sa.getPayCosts().getTotalMana().getCMC();
@@ -1159,6 +1161,10 @@ public final class OswaldPilot {
         }
         if (osw == null || !playable(ai, osw)) {
             return null;
+        }
+        final SpellAbility shielded = scepterBeforeOswald(ai, all, opp);
+        if (shielded != null) {
+            return shielded;
         }
         if (walkerCommander(ai) != null && mine(ai, "Pithing Needle") == null && mine(ai, "Disruptor Flute") == null) {
             for (final String stop : Arrays.asList("Pithing Needle", "Disruptor Flute")) {
@@ -2674,14 +2680,33 @@ public final class OswaldPilot {
         return null;
     }
 
-    /** A shield under the Scepter with Oswald or the Servant on the table: two mana stay open for it. */
-    static boolean scepterGuards(final Player ai) {
+    static boolean shieldUnderScepter(final Player ai) {
         final Card scepter = mine(ai, SCEPTER);
-        if (scepter == null || scepter.getImprintedCards().isEmpty()
-                || !SCEPTER_SHIELDS.contains(scepter.getImprintedCards().get(0).getName())) {
-            return false;
+        return scepter != null && !scepter.getImprintedCards().isEmpty()
+                && SCEPTER_SHIELDS.contains(scepter.getImprintedCards().get(0).getName());
+    }
+
+    /**
+     * A shield under the Scepter with Oswald or the Servant on the table: two mana stay open for it. Oswald himself
+     * comes down only when the two mana stay open behind him.
+     */
+    static boolean scepterGuards(final Player ai) {
+        return shieldUnderScepter(ai) && (mine(ai, OSWALD) != null || mine(ai, SERVANT) != null) && shieldDeck(opp(ai));
+    }
+
+    /** Against decks full of removal: the Scepter with a shield from the hand comes down before Oswald. */
+    static SpellAbility scepterBeforeOswald(final Player ai, final List<SpellAbility> all, final Opp opp) {
+        if (!shieldDeck(opp) || mine(ai, SCEPTER) != null || inHand(ai, SCEPTER) == null) {
+            return null;
         }
-        return (mine(ai, OSWALD) != null || mine(ai, SERVANT) != null) && shieldDeck(opp(ai));
+        for (final String n : SCEPTER_SHIELDS) {
+            final SpellAbility s = spellOf(all, SCEPTER);
+            if (inHand(ai, n) != null && s != null && playable(ai, s)) {
+                log(ai, "Isochron Scepter before Oswald: " + n + " under it against their removal");
+                return s;
+            }
+        }
+        return null;
     }
 
     private static final Map<Game, Card> SAVE_TARGET = Collections.synchronizedMap(new WeakHashMap<>());
