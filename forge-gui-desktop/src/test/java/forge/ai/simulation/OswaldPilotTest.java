@@ -975,4 +975,32 @@ public class OswaldPilotTest extends FlatMcTestBase {
         at(PhaseType.MAIN1, ai);
         AssertJUnit.assertEquals("Erode", hostOf(OswaldPilot.answerCommander(ai, plays())));
     }
+
+    @Test
+    public void theFluteNamesAtraxaBeforeSheComes() {
+        final Card atraxa = put("Atraxa, Grand Unifier", opp, ZoneType.Command);
+        opp.addCommander(atraxa);
+        final Card flute = put("Disruptor Flute", ai, ZoneType.Battlefield);
+        AssertJUnit.assertEquals("Atraxa, Grand Unifier", OswaldPilot.cardName(ai, flute.getSpellAbilities().get(0)));
+    }
+
+    @Test
+    public void theirWorstCreatureIsAnsweredLikeTheCommander() {
+        put("Plains", ai, ZoneType.Battlefield);
+        final Card raph = put("Raph & Mikey, Troublemakers", opp, ZoneType.Command);
+        opp.addCommander(raph);
+        put("Worldspine Wurm", opp, ZoneType.Battlefield);
+        put("Swords to Plowshares", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("Swords to Plowshares", hostOf(OswaldPilot.answerCommander(ai, plays())));
+    }
+
+    @Test
+    public void thePriorityCardsComeFirstAgainstTheirDeck() {
+        final Card raph = put("Raph & Mikey, Troublemakers", opp, ZoneType.Command);
+        opp.addCommander(raph);
+        final Card bridge = put("Ensnaring Bridge", ai, ZoneType.Library);
+        final OswaldPilot.Opp o = OswaldPilot.opp(ai);
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, bridge, o) > OswaldPilot.wantBase(ai, bridge, o));
+    }
 }
