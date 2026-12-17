@@ -868,6 +868,55 @@ public final class OswaldPilot {
                 : sc.getImprintedCards().isEmpty() ? "bf-empty" : "bf-" + sc.getImprintedCards().get(0).getName())
                 + " lands=" + ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count()
                 + " hand=" + ai.getCardsIn(ZoneType.Hand).size());
+        think(ai);
+    }
+
+    /** The plan for the turn, in words: what the pilot wants most, whether the step to it is there, what threatens it. */
+    static void think(final Player ai) {
+        if (!LOG) {
+            return;
+        }
+        final Opp opp = opp(ai);
+        Card goal = null;
+        int best = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Library)) {
+            if (c.isArtifact() && !c.isLand()) {
+                final int w = want(ai, c, opp);
+                if (w > best) {
+                    best = w;
+                    goal = c;
+                }
+            }
+        }
+        final StringBuilder sb = new StringBuilder("THINK hand=[");
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            sb.append(c.getName()).append("; ");
+        }
+        sb.append("]");
+        if (goal != null) {
+            String step = null;
+            for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+                if (c.isArtifact() && c.getCMC() == goal.getCMC() - 1 && keep(ai, c, opp) < best) {
+                    step = c.getName();
+                }
+            }
+            String inHand = null;
+            for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+                if (c.isArtifact() && c.getCMC() == goal.getCMC() - 1) {
+                    inHand = c.getName();
+                }
+            }
+            sb.append(" need=").append(goal.getName()).append(" (").append(goal.getCMC()).append(", want ").append(best).append(")")
+                    .append(" step=").append(step != null ? step : inHand != null ? "in hand: " + inHand : "missing");
+        }
+        int power = 0;
+        for (final Card c : opponent(ai).getCreaturesInPlay()) {
+            power += Math.max(0, c.getNetPower());
+        }
+        sb.append(" threat=").append(power).append(" life=").append(ai.getLife()).append(" plan=").append(plan(opp))
+                .append(" untapped=").append(untappedMana(ai)).append(" landInHand=")
+                .append(count(ai.getCardsIn(ZoneType.Hand), Card::isLand) > 0);
+        log(ai, sb.toString());
     }
 
     static String where(final Player ai, final String name) {
@@ -2694,6 +2743,103 @@ public final class OswaldPilot {
     // ------------------------------------------------------------------------------------ what not to play
 
     /** A play the pilot forbids (the rest of the AI would make it): logged once per reason. */
+    /** The artifact in the library the pilot wants most in this game, or null. */
+    static Card goal(final Player ai, final Opp opp) {
+        Card goal = null;
+        int best = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Library)) {
+            if (c.isArtifact() && !c.isLand()) {
+                final int w = want(ai, c, opp);
+                if (w > best) {
+                    best = w;
+                    goal = c;
+                }
+            }
+        }
+        return goal;
+    }
+
+    static final Set<String> FINDERS = new HashSet<>(Arrays.asList("Thraben Inspector", "Novice Inspector", "Esper Sentinel",
+            "Stoneforge Mystic", "Cloud, Midgar Mercenary", "Ranger-Captain of Eos", "Enlightened Tutor", "Expedition Map",
+            "Palantír of Orthanc", "Arcum's Astrolabe", "Tezzeret, Cruel Captain"));
+
+    /**
+     * Why a card from the hand is played now, or null when there is no reason: it is part of the plan against this
+     * deck, it answers something, it empties the hand under the Bridge, or it is a piece for Oswald to sacrifice.
+     */
+    static String reason(final Player ai, final Card h, final SpellAbility sa, final Opp opp) {
+        final String n = h.getName();
+        if (mine(ai, "Ensnaring Bridge") != null && !keptUnderBridge(ai, h)) {
+            return "empties the hand under the Bridge";
+        }
+        if (SERVANT.equals(n) || GRINDSTONE.equals(n)) {
+            return "a piece of the kill";
+        }
+        if (OSWALD.equals(n)) {
+            return "the commander";
+        }
+        if (FINDERS.contains(n)) {
+            return "finds or draws cards";
+        }
+        if (h.isInstant() || h.isSorcery() || sa.usesTargeting()) {
+            return "an answer";
+        }
+        final Plan plan = plan(opp);
+        if (planHand(plan).contains(n)) {
+            return "part of the plan " + plan;
+        }
+        final int threat = opponent(ai).getCreaturesInPlay().size();
+        if (h.isCreature()) {
+            return PROTECTION.contains(n) ? "a guard for the pieces" : h.isArtifact() ? "a piece for Oswald that also blocks"
+                    : threat > 0 ? "a blocker" : "pressure while the table is quiet";
+        }
+        if (h.isArtifact()) {
+            final Card goal = goal(ai, opp);
+            if (goal != null && h.getCMC() == goal.getCMC() - 1) {
+                return "the step to " + goal.getName();
+            }
+            if (want(ai, h, opp) >= 40) {
+                return "wanted against this deck";
+            }
+            if (h.getCMC() <= 1) {
+                return "a cheap piece for Oswald to sacrifice";
+            }
+            return null;
+        }
+        if ("Moat".equals(n)) {
+            return threat > 0 || opp.swarmOrAggro() ? "stops the attackers" : null;
+        }
+        if ("Authority of the Consuls".equals(n)) {
+            return opp.creatures >= 15 ? "their creatures enter tapped" : null;
+        }
+        return "no rule against it";
+    }
+
+    /** The reason of a play the pilot allows, once a turn for each card. */
+    static void why(final Player ai, final Card h, final String why) {
+        final Game g = ai.getGame();
+        if (LOG && !g.isSimulationCopy() && g.getPhaseHandler().isPlayerTurn(ai)) {
+            final String key = g.getPhaseHandler().getTurn() + "|why|" + h.getName();
+            if (HELD.computeIfAbsent(g, k -> Collections.synchronizedSet(new HashSet<>())).add(key)) {
+                System.out.println("[Oswald] T" + g.getPhaseHandler().getTurn() + " WHY " + h.getName() + ": " + why);
+            }
+        }
+    }
+
+    private static final Map<Game, Set<String>> HELD = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** A play the pilot holds back, written to the log once a turn with its reason: the pilot's thinking, for the diary. */
+    static boolean hold(final Player ai, final Card h, final String why) {
+        final Game g = ai.getGame();
+        if (LOG && !g.isSimulationCopy() && (h.isInZone(ZoneType.Hand) || h.isInZone(ZoneType.Command) || h.isInPlay())) {
+            final String key = g.getPhaseHandler().getTurn() + "|" + h.getName();
+            if (HELD.computeIfAbsent(g, k -> Collections.synchronizedSet(new HashSet<>())).add(key)) {
+                System.out.println("[Oswald] T" + g.getPhaseHandler().getTurn() + " HOLD " + h.getName() + ": " + why);
+            }
+        }
+        return true;
+    }
+
     public static boolean vetoed(final Player ai, final SpellAbility sa) {
         if (!active(ai) || sa == null || sa.getHostCard() == null) {
             return false;
@@ -2708,58 +2854,58 @@ public final class OswaldPilot {
             return !lockTime(ai, n, opp);
         }
         if (sa.isSpell() && SERVANT.equals(n) && holdServant(ai, opp, 2)) {
-            return true; // the Servant waits for the turn of the kill
+            return hold(ai, h, "the Servant waits for the turn of the kill");
         }
         if (sa.isSpell() && OSWALD.equals(n) && mine(ai, OSWALD) == null && opp.counterDeck() && !protectedNow(ai)
                 && waitForSilence(ai)) {
-            return true; // Oswald waits for the Silence that covers him
+            return hold(ai, h, "Oswald waits for the Silence that covers him");
         }
         if (sa.isAbility() && sa.isEquip() && ("Lightning Greaves".equals(n) || "Swiftfoot Boots".equals(n)
                 || "Lavaspur Boots".equals(n) || "Mithril Coat".equals(n))) {
-            return true; // they are for Oswald and only the pilot puts them on him: no walking from creature to creature
+            return hold(ai, h, "they are for Oswald and only the pilot puts them on him: no walking from creature to creature");
         }
         if (sa.isSpell() && (SERVANT.equals(n) || GRINDSTONE.equals(n) || OSWALD.equals(n)) && hopeWillConnect(ai, opp)) {
-            return true; // after the hit of Hope of Ghirapur nothing answers them
+            return hold(ai, h, "after the hit of Hope of Ghirapur nothing answers them");
         }
         if (sa.isAbility() && HOPE.equals(n)) {
-            return true; // only the pilot sacrifices it
+            return hold(ai, h, "only the pilot sacrifices it");
         }
         if (sa.isSpell() && "Absolute Law".equals(n) && servantNamesRed(ai)) {
-            return true; // everything is red already: the Law would shield every creature from all our cards
+            return hold(ai, h, "everything is red already: the Law would shield every creature from all our cards");
         }
         if (sa.isSpell() && ARMAGEDDONS.contains(n)) {
             return !armageddonTime(ai);
         }
         if (sa.isSpell() && "Cataclysm".equals(n)) {
-            return true; // only when the pilot decides it costs the opponent more
+            return hold(ai, h, "only when the pilot decides it costs the opponent more");
         }
         if (sa.isSpell() && ("Galadriel's Dismissal".equals(n) || "Rebuff the Wicked".equals(n) || SAVERS.contains(n))) {
-            return true; // only the pilot casts them, in answer to a removal
+            return hold(ai, h, "only the pilot casts them, in answer to a removal");
         }
         if (sa.isSpell() && "Skyclave Apparition".equals(n) && !millHandsTheWin(ai) && jaceToCome(ai)
                 && opponent(ai).getCreaturesInPlay().size() < 3) {
-            return true; // the one clean answer to Jace waits for him, unless the table is on fire
+            return hold(ai, h, "the one clean answer to Jace waits for him, unless the table is on fire");
         }
         if (sa.isSpell() && "Mana Web".equals(n) && !webTime(ai, opp)) {
-            return true; // only where it bites, or as the step to a four-mana artifact
+            return hold(ai, h, "only where it bites, or as the step to a four-mana artifact");
         }
         if (sa.isSpell() && "Defense Grid".equals(n) && gridWaits(ai)) {
-            return true; // it would tax the Scepter: it waits for the turn of the kill
+            return hold(ai, h, "it would tax the Scepter: it waits for the turn of the kill");
         }
         if (scepterNeedsTheMana(ai, sa)) {
-            return true; // two mana stay open: the Scepter fires in the opponent's upkeep, every turn
+            return hold(ai, h, "two mana stay open: the Scepter fires in the opponent's upkeep, every turn");
         }
         if (sa.isSpell() && coatWaits(ai, n)) {
-            return true; // it would land on another legendary creature
+            return hold(ai, h, "it would land on another legendary creature");
         }
         if (sa.isAbility() && RACK.equals(n)) {
-            return true; // only the pilot uses it, right before a shuffle
+            return hold(ai, h, "only the pilot uses it, right before a shuffle");
         }
         if (sa.isAbility() && sa.getApi() == ApiType.Tap && ("Pacification Array".equals(n) || "Blinkmoth Well".equals(n))) {
-            return true; // only the pilot uses them: on its own Orb, or on the biggest creature before the attack
+            return hold(ai, h, "only the pilot uses them: on its own Orb, or on the biggest creature before the attack");
         }
         if (sa.isAbility() && ("Relic Barrier".equals(n) || TRANSFIXER.equals(n))) {
-            return true; // only the pilot uses it, on its own Orb at the opponent's end step
+            return hold(ai, h, "only the pilot uses it, on its own Orb at the opponent's end step");
         }
         if (sa.isSpell() && (CHANT.equals(n) || SILENCE.equals(n)) && h.isInZone(ZoneType.Hand)) {
             // kept for the Scepter or to protect the kill
@@ -2772,6 +2918,13 @@ public final class OswaldPilot {
         }
         if (sa.isAbility() && OSWALD.equals(n) && sa.getApi() == ApiType.ChangeZone && !h.hasSVar("AIPreferenceOverride")) {
             return true; // Oswald climbs only where the pilot sends him
+        }
+        if (sa.isSpell() && h.isInZone(ZoneType.Hand) && !h.isLand()) {
+            final String why = reason(ai, h, sa, opp);
+            if (why == null) {
+                return hold(ai, h, "no reason to play it now (not in the plan, no answer, no step needed)");
+            }
+            why(ai, h, why);
         }
         return false;
     }
