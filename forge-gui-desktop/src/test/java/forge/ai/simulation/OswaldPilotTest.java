@@ -771,4 +771,13 @@ public class OswaldPilotTest extends FlatMcTestBase {
         ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).limit(3).forEach(c -> c.setTapped(true));
         AssertJUnit.assertEquals(1, OswaldPilot.untappedMana(ai));
     }
+
+    @Test
+    public void manaWebComesDownOnlyWhereItBitesOrAsAStep() {
+        put("Lightning Bolt", 12, opp, ZoneType.Library);
+        final Card web = put("Mana Web", ai, ZoneType.Hand);
+        AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, web.getFirstSpellAbility()));
+        put("Bubble Matrix", ai, ZoneType.Library);
+        AssertJUnit.assertFalse(OswaldPilot.vetoed(ai, web.getFirstSpellAbility()));
+    }
 }

@@ -367,6 +367,31 @@ public final class OswaldPilot {
         return n;
     }
 
+    /**
+     * Mana Web comes down where it bites: against decks that hold mana up for counterspells, and against decks full
+     * of instant removal. Against the others it stays in the hand, unless Oswald needs a three-mana artifact as the
+     * step to a four-mana one he wants (Bubble Matrix) and has no other.
+     */
+    static boolean webTime(final Player ai, final Opp opp) {
+        if (opp.counterDeck() || opp.controlDeck()) {
+            return true;
+        }
+        if (mine(ai, OSWALD) == null) {
+            return false;
+        }
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (c.isArtifact() && !c.isLand() && c.getCMC() == 3 && keep(ai, c, opp) < 50) {
+                return false; // another step is there already
+            }
+        }
+        for (final Card c : ai.getCardsIn(ZoneType.Library)) {
+            if (c.isArtifact() && c.getCMC() == 4 && want(ai, c, opp) >= 60) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Two mana for the Scepter; five under the own Defense Grid, which taxes the copy cast in the opponent's turn. */
     static int scepterCost(final Player ai) {
         return mine(ai, "Defense Grid") != null ? 5 : 2;
@@ -2714,6 +2739,9 @@ public final class OswaldPilot {
         if (sa.isSpell() && "Skyclave Apparition".equals(n) && !millHandsTheWin(ai) && jaceToCome(ai)
                 && opponent(ai).getCreaturesInPlay().size() < 3) {
             return true; // the one clean answer to Jace waits for him, unless the table is on fire
+        }
+        if (sa.isSpell() && "Mana Web".equals(n) && !webTime(ai, opp)) {
+            return true; // only where it bites, or as the step to a four-mana artifact
         }
         if (sa.isSpell() && "Defense Grid".equals(n) && gridWaits(ai)) {
             return true; // it would tax the Scepter: it waits for the turn of the kill
