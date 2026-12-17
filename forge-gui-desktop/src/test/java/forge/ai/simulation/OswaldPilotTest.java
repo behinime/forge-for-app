@@ -869,4 +869,15 @@ public class OswaldPilotTest extends FlatMcTestBase {
         put("Grindstone", ai, ZoneType.Hand);
         AssertJUnit.assertTrue(OswaldPilot.lifeForPhyrexian(ai, membrane.getFirstSpellAbility()));
     }
+
+    @Test
+    public void swordsGoesOnAragornAsSoonAsHeIsThere() {
+        final Card aragorn = put("Aragorn, King of Gondor", opp, ZoneType.Battlefield);
+        opp.addCommander(aragorn);
+        put("Swords to Plowshares", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        final SpellAbility sa = OswaldPilot.answerCommander(ai, plays());
+        AssertJUnit.assertEquals("Swords to Plowshares", hostOf(sa));
+        AssertJUnit.assertTrue(sa.getTargets().getTargetCards().contains(aragorn));
+    }
 }

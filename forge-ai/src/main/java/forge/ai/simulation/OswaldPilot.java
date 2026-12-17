@@ -453,6 +453,10 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
+        sa = answerCommander(ai, all);
+        if (sa != null) {
+            return sa;
+        }
         sa = lastChant(ai, all);
         if (sa != null) {
             return sa;
@@ -969,6 +973,47 @@ public final class OswaldPilot {
 
     /** Painter's Servant and Grindstone on the battlefield: mill the opponent out, with protection when it is at hand. */
     /** Walking Ballista takes its counters off to shoot the Jace (or the Laboratory Maniac) that turns the mill into a loss. */
+    /**
+     * A commander that hits for four or more (Aragorn, who also makes us unable to block as the monarch) is answered as
+     * soon as it is on the table: Swords to Plowshares or Path to Exile from the hand, in the own main phase or when it
+     * attacks. Not when Moat or the Bridge already hold it off.
+     */
+    static SpellAbility answerCommander(final Player ai, final List<SpellAbility> all) {
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        final boolean myMain = ph.isPlayerTurn(ai) && ph.is(PhaseType.MAIN1);
+        final boolean theyAttack = !ph.isPlayerTurn(ai) && ph.is(PhaseType.COMBAT_DECLARE_ATTACKERS)
+                && ai.getGame().getCombat() != null;
+        if (!myMain && !theyAttack) {
+            return null;
+        }
+        for (final Card c : opponent(ai).getCreaturesInPlay()) {
+            if (!c.isCommander() || c.getNetPower() < 4) {
+                continue;
+            }
+            if (theyAttack && !ai.getGame().getCombat().isAttacking(c)) {
+                continue;
+            }
+            final Card bridge = mine(ai, "Ensnaring Bridge");
+            if (mine(ai, "Moat") != null && !c.hasKeyword(Keyword.FLYING)
+                    || bridge != null && c.getNetPower() > ai.getCardsIn(ZoneType.Hand).size()) {
+                continue; // held off already: the removal waits for something worse
+            }
+            for (final String n : Arrays.asList("Swords to Plowshares", "Path to Exile")) {
+                final SpellAbility sa = inHand(ai, n) == null ? null : spellOf(all, n);
+                if (sa == null) {
+                    continue;
+                }
+                sa.resetTargets();
+                if (sa.canTarget(c) && sa.getTargets().add(c) && playable(ai, sa)) {
+                    log(ai, n + " on " + c.getName() + ": the commander hits for " + c.getNetPower());
+                    return sa;
+                }
+                sa.resetTargets();
+            }
+        }
+        return null;
+    }
+
     static SpellAbility shootJace(final Player ai, final List<SpellAbility> all) {
         final Card ballista = mine(ai, "Walking Ballista");
         if (ballista == null || !millHandsTheWin(ai)) {
@@ -1629,6 +1674,16 @@ public final class OswaldPilot {
                 < sa.getPayCosts().getTotalMana().getCMC() + 1;
     }
 
+    /** The opponent's commander is on the table and hits for four or more. */
+    static boolean hitterInPlay(final Player ai) {
+        for (final Card c : opponent(ai).getCreaturesInPlay()) {
+            if (c.isCommander() && c.getNetPower() >= 4 && !c.hasKeyword(Keyword.FLYING)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The opponent's commander hits hard (Atraxa, Aragorn): Ensnaring Bridge and the removal are kept for it. */
     static boolean bigCommander(final Player ai) {
         for (final Card c : opponent(ai).getCommanders()) {
@@ -1742,7 +1797,7 @@ public final class OswaldPilot {
             case "Soulless Jailer":
                 return opp.graveyardDeck() ? 55 : 5;
             case "Moat":
-                return opp.swarmOrAggro() || opp.fattyDeck() ? 85 : oppCreatures >= 2 ? 50 : 15;
+                return opp.swarmOrAggro() || opp.fattyDeck() || hitterInPlay(ai) ? 85 : oppCreatures >= 2 ? 50 : 15;
             case "Blind Obedience":
                 return opp.swarmOrAggro() ? 35 : 15;
             case "Parallax Wave":
