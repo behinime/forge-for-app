@@ -1277,6 +1277,10 @@ public class PlayerControllerAi extends PlayerController {
         if (untapMode != null && num == 1 && min <= 1) {
             return new java.util.ArrayList<>(java.util.Collections.singletonList(untapMode));
         }
+        final List<AbilitySub> piloted = forge.ai.simulation.OswaldPilot.pilotModes(player, sa);
+        if (piloted != null) {
+            return piloted;
+        }
         List<AbilitySub> result = brains.chooseModeForAbility(sa, possible, min, num, allowRepeat);
         if (untapMode != null && result != null && !result.isEmpty() && !result.contains(untapMode)) {
             // several modes to choose: the number stays, the Untap mode takes the first place

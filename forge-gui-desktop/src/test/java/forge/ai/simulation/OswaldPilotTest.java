@@ -907,4 +907,28 @@ public class OswaldPilotTest extends FlatMcTestBase {
         AssertJUnit.assertEquals("Darksteel Mutation", hostOf(sa));
         AssertJUnit.assertTrue(sa.getTargets().getTargetCards().contains(atraxa));
     }
+
+    @Test
+    public void theBlastDestroysAragornWithColourlessMana() {
+        put("Wastes", ai, ZoneType.Battlefield);
+        final Card aragorn = put("Aragorn, King of Gondor", opp, ZoneType.Battlefield);
+        opp.addCommander(aragorn);
+        put("Null Elemental Blast", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        final SpellAbility sa = OswaldPilot.answerCommander(ai, plays());
+        AssertJUnit.assertEquals("Null Elemental Blast", hostOf(sa));
+        AssertJUnit.assertTrue(sa.getSubAbility().getTargets().getTargetCards().contains(aragorn));
+    }
+
+    @Test
+    public void theHolodeckIsCastForTheirCommander() {
+        for (int i = 0; i < 3; i++) {
+            put("Plains", ai, ZoneType.Battlefield);
+        }
+        final Card raph = put("Raph & Mikey, Troublemakers", opp, ZoneType.Battlefield);
+        opp.addCommander(raph);
+        put("Malfunctioning Holodeck", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("Malfunctioning Holodeck", hostOf(OswaldPilot.answerCommander(ai, plays())));
+    }
 }

@@ -986,12 +986,21 @@ public final class OswaldPilot {
         final boolean myMain = ph.isPlayerTurn(ai) && ph.is(PhaseType.MAIN1);
         final boolean theyAttack = !ph.isPlayerTurn(ai) && ph.is(PhaseType.COMBAT_DECLARE_ATTACKERS)
                 && ai.getGame().getCombat() != null;
-        if (!myMain && !theyAttack) {
+        // before their attack: Raph & Mikey and Aragorn do their worst when they attack (a fatty from the library,
+        // no blockers), so the instants go on them at the beginning of combat, before the trigger
+        final boolean beforeAttack = !ph.isPlayerTurn(ai) && ph.is(PhaseType.COMBAT_BEGIN);
+        if (!myMain && !theyAttack && !beforeAttack) {
             return null;
         }
         for (final Card c : opponent(ai).getCreaturesInPlay()) {
-            if (!c.isCommander() || theyAttack && !ai.getGame().getCombat().isAttacking(c)) {
+            if (!c.isCommander() || theyAttack && !ai.getGame().getCombat().isAttacking(c)
+                    || beforeAttack && (c.isTapped() || c.getNetPower() < 4)) {
                 continue;
+            }
+            final SpellAbility blast = c.getColor().isMulticolor() ? blastOn(ai, all, c) : null;
+            if (blast != null) {
+                log(ai, "Null Elemental Blast destroys " + c.getName() + ": their multicoloured commander");
+                return blast;
             }
             for (final String n : COMMANDER_AURAS) {
                 final SpellAbility sa = inHand(ai, n) == null ? null : spellOf(all, n);
@@ -1031,8 +1040,86 @@ public final class OswaldPilot {
                 }
                 sa.resetTargets();
             }
+            if (!myMain) {
+                continue;
+            }
+            // sorcery speed: the exile artifacts and Hardlight Containment take the commander on entry
+            for (final String n : Arrays.asList("Malfunctioning Holodeck", "Perilous Snare")) {
+                final SpellAbility sa = inHand(ai, n) == null ? null : spellOf(all, n);
+                if (sa != null && playable(ai, sa)) {
+                    EXILE_ON.put(ai.getGame(), c);
+                    log(ai, n + " for " + c.getName() + ": the commander hits for " + c.getNetPower());
+                    return sa;
+                }
+            }
+            final SpellAbility hard = inHand(ai, "Hardlight Containment") == null ? null : spellOf(all, "Hardlight Containment");
+            if (hard != null && hard.usesTargeting()) {
+                Card host = null;
+                for (final Card a : ai.getCardsIn(ZoneType.Battlefield)) {
+                    if (a.isArtifact() && !a.isLand() && (host == null || a.getCMC() > host.getCMC())) {
+                        host = a; // the ward goes on the piece that matters most
+                    }
+                }
+                hard.resetTargets();
+                if (host != null && hard.canTarget(host) && hard.getTargets().add(host) && playable(ai, hard)) {
+                    EXILE_ON.put(ai.getGame(), c);
+                    log(ai, "Hardlight Containment on " + host.getName() + " to exile " + c.getName());
+                    return hard;
+                }
+                hard.resetTargets();
+            }
         }
         return null;
+    }
+
+    /** The commander that an exile-on-entry card of ours was cast for: its trigger takes that one. */
+    static final Map<Game, Card> EXILE_ON = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** The trigger of Holodeck, Perilous Snare or Hardlight Containment: the commander it was cast for, if it is still there. */
+    public static Card exileTarget(final Player ai, final SpellAbility sa) {
+        if (!active(ai) || sa.getHostCard() == null) {
+            return null;
+        }
+        final String n = sa.getHostCard().getName();
+        if (!"Malfunctioning Holodeck".equals(n) && !"Perilous Snare".equals(n) && !"Hardlight Containment".equals(n)) {
+            return null;
+        }
+        final Card c = EXILE_ON.remove(ai.getGame());
+        return c != null && c.isInPlay() && sa.canTarget(c) ? c : null;
+    }
+
+    /** Null Elemental Blast in its destroy mode on one multicoloured permanent, or null. It needs colourless mana. */
+    static SpellAbility blastOn(final Player ai, final List<SpellAbility> all, final Card c) {
+        final SpellAbility sa = inHand(ai, "Null Elemental Blast") == null ? null : spellOf(all, "Null Elemental Blast");
+        if (sa == null || sa.getApi() != ApiType.Charm) {
+            return null;
+        }
+        for (final forge.game.spellability.AbilitySub sub : forge.game.ability.effects.CharmEffect.makePossibleOptions(sa)) {
+            if (sub.getApi() != ApiType.Destroy) {
+                continue;
+            }
+            final List<forge.game.spellability.AbilitySub> chosen = new ArrayList<>(Collections.singletonList(sub));
+            sa.setChosenList(chosen);
+            forge.game.ability.effects.CharmEffect.chainAbilities(sa, chosen);
+            final SpellAbility d = sa.getSubAbility();
+            if (d == null) {
+                return null;
+            }
+            d.resetTargets();
+            if (d.canTarget(c) && d.getTargets().add(c) && playable(ai, sa)) {
+                return sa;
+            }
+            d.resetTargets();
+        }
+        return null;
+    }
+
+    /** The modes of a charm the pilot has already chosen (Null Elemental Blast on a commander). */
+    public static List<forge.game.spellability.AbilitySub> pilotModes(final Player ai, final SpellAbility sa) {
+        if (!active(ai) || sa.getHostCard() == null || !"Null Elemental Blast".equals(sa.getHostCard().getName())) {
+            return null;
+        }
+        return sa.getChosenList() == null || sa.getChosenList().isEmpty() ? null : sa.getChosenList();
     }
 
     /**
@@ -3422,3 +3509,4 @@ public final class OswaldPilot {
         return keep;
     }
 }
+
