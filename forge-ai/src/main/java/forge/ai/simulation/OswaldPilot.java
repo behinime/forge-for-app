@@ -997,10 +997,13 @@ public final class OswaldPilot {
                     || beforeAttack && (c.isTapped() || c.getNetPower() < 4)) {
                 continue;
             }
-            final SpellAbility blast = c.getColor().isMulticolor() ? blastOn(ai, all, c) : null;
+            final SpellAbility blast = c.getColor().isMulticolor() && !neutralised(c) ? blastOn(ai, all, c) : null;
             if (blast != null) {
                 log(ai, "Null Elemental Blast destroys " + c.getName() + ": their multicoloured commander");
                 return blast;
+            }
+            if (neutralised(c)) {
+                continue; // already a 0/1 insect or a vehicle: nothing more to spend on it
             }
             for (final String n : COMMANDER_AURAS) {
                 final SpellAbility sa = inHand(ai, n) == null ? null : spellOf(all, n);
@@ -1089,12 +1092,29 @@ public final class OswaldPilot {
     /** The commander that an exile-on-entry card of ours was cast for: its trigger takes that one. */
     static final Map<Game, Card> EXILE_ON = Collections.synchronizedMap(new WeakHashMap<>());
 
+    /** One of our auras already holds this commander. */
+    static boolean neutralised(final Card c) {
+        for (final Card a : c.getEnchantedBy()) {
+            if (COMMANDER_AURAS.contains(a.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The target of a mode of Null Elemental Blast cast by the pilot: chosen again while it goes on the stack. */
+    static final Map<Game, Card> BLAST_ON = Collections.synchronizedMap(new WeakHashMap<>());
+
     /** The trigger of Holodeck, Perilous Snare or Hardlight Containment: the commander it was cast for, if it is still there. */
     public static Card exileTarget(final Player ai, final SpellAbility sa) {
         if (!active(ai) || sa.getHostCard() == null) {
             return null;
         }
         final String n = sa.getHostCard().getName();
+        if ("Null Elemental Blast".equals(n) && sa.getApi() == ApiType.Destroy) {
+            final Card c = BLAST_ON.get(ai.getGame());
+            return c != null && c.isInPlay() && sa.canTarget(c) ? c : null;
+        }
         if (!"Malfunctioning Holodeck".equals(n) && !"Perilous Snare".equals(n) && !"Hardlight Containment".equals(n)) {
             return null;
         }
@@ -1106,6 +1126,12 @@ public final class OswaldPilot {
     static SpellAbility blastOn(final Player ai, final List<SpellAbility> all, final Card c) {
         final SpellAbility sa = inHand(ai, "Null Elemental Blast") == null ? null : spellOf(all, "Null Elemental Blast");
         if (sa == null || sa.getApi() != ApiType.Charm) {
+            return null;
+        }
+        // a cast that failed to go on the stack is not tried again and again in the same turn
+        final String key = ai.getGame().getPhaseHandler().getTurn() + "|blast";
+        final Set<String> tried = HELD.computeIfAbsent(ai.getGame(), k -> Collections.synchronizedSet(new HashSet<>()));
+        if (!tried.add(key + "|1") && !tried.add(key + "|2")) {
             return null;
         }
         for (final forge.game.spellability.AbilitySub sub : forge.game.ability.effects.CharmEffect.makePossibleOptions(sa)) {
@@ -1121,11 +1147,26 @@ public final class OswaldPilot {
             }
             d.resetTargets();
             if (d.canTarget(c) && d.getTargets().add(c) && playable(ai, sa)) {
+                BLAST_ON.put(ai.getGame(), c);
                 return sa;
             }
             d.resetTargets();
         }
         return null;
+    }
+
+    /** Null Elemental Blast going on the stack: the destroy mode and the commander the pilot chose for it. */
+    public static boolean blastTargets(final Player ai, final SpellAbility sa) {
+        if (!active(ai) || sa.getHostCard() == null || !"Null Elemental Blast".equals(sa.getHostCard().getName())) {
+            return false;
+        }
+        final Card c = BLAST_ON.get(ai.getGame());
+        final SpellAbility d = sa.getSubAbility();
+        if (c == null || !c.isInPlay() || d == null || d.getApi() != ApiType.Destroy) {
+            return false;
+        }
+        d.resetTargets();
+        return d.canTarget(c) && d.getTargets().add(c);
     }
 
     /** The modes of a charm the pilot has already chosen (Null Elemental Blast on a commander). */

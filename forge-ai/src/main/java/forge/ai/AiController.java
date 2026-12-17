@@ -3573,7 +3573,10 @@ public class AiController {
     public boolean doTrigger(SpellAbility sa, boolean mandatory) {
         if (sa instanceof WrappedAbility)
             return doTrigger(((WrappedAbility) sa).getWrappedAbility(), mandatory);
-        if (sa.getApi() == ApiType.ChangeZone && sa.usesTargeting()) {
+        if (sa.getApi() == ApiType.Charm && forge.ai.simulation.OswaldPilot.blastTargets(player, sa)) {
+            return true;
+        }
+        if ((sa.getApi() == ApiType.ChangeZone || sa.getApi() == ApiType.Destroy) && sa.usesTargeting()) {
             // Oswald's pilot cast Holodeck, Perilous Snare or Hardlight Containment for their commander
             final Card exiled = forge.ai.simulation.OswaldPilot.exileTarget(player, sa);
             if (exiled != null) {
