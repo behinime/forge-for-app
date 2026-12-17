@@ -1700,6 +1700,9 @@ public class PlayerControllerAi extends PlayerController {
         boolean optional = !tgtSA.getPayCosts().isMandatory();
         boolean noManaCost = tgtSA.hasParam("WithoutManaCost");
         if (tgtSA instanceof Spell spell) { // Isn't it ALWAYS a spell?
+            if (forge.ai.simulation.OswaldPilot.scepterCopy(player, tgtSA)) {
+                return ComputerUtil.playStack(tgtSA, player, getGame()); // the shield the pilot fired the Scepter for
+            }
 
             // PlayEffect marks the spell with the madness alternative cost; the madness keyword itself sits on the
             // trigger's ability, never on the card's own spell, so isKeyword(MADNESS) is always false here

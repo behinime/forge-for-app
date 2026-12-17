@@ -780,4 +780,32 @@ public class OswaldPilotTest extends FlatMcTestBase {
         put("Bubble Matrix", ai, ZoneType.Library);
         AssertJUnit.assertFalse(OswaldPilot.vetoed(ai, web.getFirstSpellAbility()));
     }
+
+    @Test
+    public void withoutChantTheScepterTakesAShieldAgainstRemoval() {
+        for (int i = 0; i < 10; i++) {
+            put("Swords to Plowshares", opp, ZoneType.Library);
+        }
+        put("Isochron Scepter", ai, ZoneType.Hand);
+        put("Surge of Salvation", ai, ZoneType.Hand);
+        AssertJUnit.assertEquals("Surge of Salvation", OswaldPilot.secondImprint(ai, OswaldPilot.opp(ai)));
+        AssertJUnit.assertEquals("Surge of Salvation", OswaldPilot.imprintOrder(OswaldPilot.opp(ai)).get(2));
+    }
+
+    @Test
+    public void theShieldUnderTheScepterAnswersTheRemoval() {
+        final Card scepter = put("Isochron Scepter", ai, ZoneType.Battlefield);
+        final Card surge = put("Surge of Salvation", ai, ZoneType.Exile);
+        scepter.addImprintedCard(surge);
+        surge.addExiledCard(scepter);
+        surge.setExiledWith(scepter);
+        final Card swords = put("Swords to Plowshares", opp, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        AssertJUnit.assertFalse("Isochron Scepter".equals(hostOf(OswaldPilot.sureCast(ai, plays()))));
+        final SpellAbility sa = swords.getFirstSpellAbility();
+        sa.setActivatingPlayer(opp);
+        sa.getTargets().add(oswald);
+        game.getStack().add(sa);
+        AssertJUnit.assertEquals("Isochron Scepter", hostOf(OswaldPilot.respond(ai, plays())));
+    }
 }

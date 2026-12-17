@@ -343,13 +343,14 @@ public final class OswaldPilot {
     /** With Orim's Chant or Silence under the Scepter, nothing in the own turn takes the last two mana (but the kill). */
     static boolean scepterNeedsTheMana(final Player ai, final SpellAbility sa) {
         final Card h = sa.getHostCard();
-        if (h == null || !scepterLockReady(ai) || !ai.getGame().getPhaseHandler().isPlayerTurn(ai) || sa.isManaAbility()
+        if (h == null || !(scepterLockReady(ai) || scepterGuards(ai)) || !ai.getGame().getPhaseHandler().isPlayerTurn(ai)
+                || sa.isManaAbility()
                 || sa.getPayCosts() == null || sa.getPayCosts().getTotalMana() == null) {
             return false;
         }
         final String n = h.getName();
         if (GRINDSTONE.equals(n) || SERVANT.equals(n) || SCEPTER.equals(n) || CHANT.equals(n) || SILENCE.equals(n)
-                || ABOLISHER.equals(n)) {
+                || ABOLISHER.equals(n) || OSWALD.equals(n)) {
             return false;
         }
         final int cost = sa.getPayCosts().getTotalMana().getCMC();
@@ -751,6 +752,10 @@ public final class OswaldPilot {
      * aims at {@code target}: hexproof makes it find nothing, whatever it does (damage, destruction, exile, bounce).
      */
     static SpellAbility saver(final Player ai, final List<SpellAbility> all, final SpellAbility top, final Card target) {
+        final SpellAbility viaScepter = scepterSave(ai, all, top, target);
+        if (viaScepter != null) {
+            return viaScepter; // the copy is free and the cards in hand stay there for the next removal
+        }
         for (final String n : SAVERS) {
             if (inHand(ai, n) == null) {
                 continue;
@@ -1665,7 +1670,7 @@ public final class OswaldPilot {
                 if (inHand(ai, CHANT) != null || inHand(ai, SILENCE) != null) {
                     return opp.controlDeck() ? 90 : 70; // the lock is what beats hard control
                 }
-                return 0; // without Orim's Chant or Silence in hand the Scepter is two cards and three turns for a removal
+                return secondImprint(ai, opp) != null ? 45 : 0; // a shield or a removal every turn: good, not urgent
             case "Lavaspur Boots":
                 return shod(ai) ? 10
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
@@ -2529,7 +2534,7 @@ public final class OswaldPilot {
         final String hn = host.getName();
         final Opp opp = opp(ai);
         if (SCEPTER.equals(hn) && destination == ZoneType.Exile) {
-            for (final String n : IMPRINT_ORDER) {
+            for (final String n : imprintOrder(opp)) {
                 final Card c = named(options, n);
                 if (c != null) {
                     log(ai, "Scepter imprints " + n);
@@ -2615,7 +2620,111 @@ public final class OswaldPilot {
                 return s;
             }
         }
+        // no Orim's Chant and no Silence: the Scepter is not a dead card. From the third land it takes the instant
+        // that serves against this deck, a shield for Oswald and the pieces or a removal, every turn
+        final String second = secondImprint(ai, opp(ai));
+        if (second != null && landsInPlay(ai) >= 3 && playable(ai, s)) {
+            log(ai, "casts Isochron Scepter for " + second + " (no Chant, no Silence in hand)");
+            return s;
+        }
         return null;
+    }
+
+    static final List<String> SCEPTER_SHIELDS = Arrays.asList("Surge of Salvation", "Blacksmith's Skill", "Loran's Escape");
+    static final List<String> SCEPTER_REMOVAL = Arrays.asList("Swords to Plowshares", "Path to Exile", "Erode");
+
+    static int landsInPlay(final Player ai) {
+        int n = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            n += c.isLand() ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** They aim removal, burn or bounce at the pieces often enough for a shield on the Scepter to pay. */
+    static boolean shieldDeck(final Opp opp) {
+        return opp.removalDeck() || opp.burnDeck() || opp.controlDeck() || opp.removal >= 6;
+    }
+
+    /** What goes under the Scepter against this deck, best first: the lock, then the shields or the removal. */
+    static List<String> imprintOrder(final Opp opp) {
+        final List<String> order = new ArrayList<>(Arrays.asList(CHANT, SILENCE));
+        if (shieldDeck(opp)) {
+            order.addAll(SCEPTER_SHIELDS);
+            order.addAll(SCEPTER_REMOVAL);
+        } else {
+            order.addAll(SCEPTER_REMOVAL);
+            order.addAll(SCEPTER_SHIELDS);
+        }
+        order.add("Mana Tithe");
+        return order;
+    }
+
+    /** Without Orim's Chant and Silence: the instant in hand the Scepter is worth casting for against this deck, or null. */
+    static String secondImprint(final Player ai, final Opp opp) {
+        final boolean creatures = opp.swarmOrAggro() || opp.creatures >= 12 || bigCommander(ai);
+        for (final String n : imprintOrder(opp)) {
+            if (inHand(ai, n) == null || CHANT.equals(n) || SILENCE.equals(n)) {
+                continue;
+            }
+            if (SCEPTER_SHIELDS.contains(n) && shieldDeck(opp) || SCEPTER_REMOVAL.contains(n) && creatures) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    /** A shield under the Scepter with Oswald or the Servant on the table: two mana stay open for it. */
+    static boolean scepterGuards(final Player ai) {
+        final Card scepter = mine(ai, SCEPTER);
+        if (scepter == null || scepter.getImprintedCards().isEmpty()
+                || !SCEPTER_SHIELDS.contains(scepter.getImprintedCards().get(0).getName())) {
+            return false;
+        }
+        return (mine(ai, OSWALD) != null || mine(ai, SERVANT) != null) && shieldDeck(opp(ai));
+    }
+
+    private static final Map<Game, Card> SAVE_TARGET = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** The shield under the Scepter, in answer to the removal on the stack that aims at {@code target}. */
+    static SpellAbility scepterSave(final Player ai, final List<SpellAbility> all, final SpellAbility top, final Card target) {
+        final Card scepter = mine(ai, SCEPTER);
+        if (scepter == null || scepter.isTapped() || scepter.getImprintedCards().isEmpty()) {
+            return null;
+        }
+        final String imprint = scepter.getImprintedCards().get(0).getName();
+        if (!SCEPTER_SHIELDS.contains(imprint) || "Loran's Escape".equals(imprint) && !target.isArtifact() && !target.isCreature()) {
+            return null;
+        }
+        final SpellAbility act = abilityOf(all, scepter, ApiType.Play);
+        if (act == null || !playable(ai, act)) {
+            return null;
+        }
+        SAVE_TARGET.put(ai.getGame(), target);
+        log(ai, "Scepter: " + imprint + " saves " + target.getName() + " from " + top.getHostCard().getName());
+        return act;
+    }
+
+    /**
+     * The copy the Scepter makes of a shield: cast for sure, on the permanent the pilot fired the Scepter for.
+     * False for any other spell (the rest of the AI decides).
+     */
+    public static boolean scepterCopy(final Player ai, final SpellAbility copy) {
+        if (!active(ai) || copy == null || copy.getHostCard() == null || !SCEPTER_SHIELDS.contains(copy.getHostCard().getName())) {
+            return false;
+        }
+        final Card target = SAVE_TARGET.remove(ai.getGame());
+        if (target == null) {
+            return false;
+        }
+        if (copy.usesTargeting()) {
+            copy.resetTargets();
+            if (!target.isInPlay() || !copy.canTarget(target) || !copy.getTargets().add(target)) {
+                copy.resetTargets();
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Scepter with Orim's Chant or Silence: in the opponent's upkeep. With removal: on a dangerous creature. */
@@ -2632,7 +2741,7 @@ public final class OswaldPilot {
         final String imprint = scepter.getImprintedCards().get(0).getName();
         final boolean lockSpell = CHANT.equals(imprint) || SILENCE.equals(imprint);
         if (!IMPRINT_ORDER.contains(imprint)) {
-            return null; // a card that is no lock and no removal (Brave the Elements): never fired as if it were one
+            return null; // a shield fires in answer to a removal (respond); anything else (Brave the Elements) never
         }
         if (lockSpell && !(ph.is(PhaseType.UPKEEP) && !ph.isPlayerTurn(ai))) {
             return null;
@@ -2804,6 +2913,18 @@ public final class OswaldPilot {
             if (h.getCMC() <= 1) {
                 return "a cheap piece for Oswald to sacrifice";
             }
+            if (SCEPTER.equals(n) && secondImprint(ai, opp) != null) {
+                return "takes " + secondImprint(ai, opp) + ": no Chant and no Silence in hand";
+            }
+            // a piece for Oswald to sacrifice: one mana above it the library holds an artifact worth having,
+            // and no other artifact of this cost is on the table to climb from
+            if (keep(ai, h, opp) < 50 && !stepOnTable(ai, h.getCMC(), opp)) {
+                for (final Card c : ai.getCardsIn(ZoneType.Library)) {
+                    if (c.isArtifact() && !c.isLand() && c.getCMC() == h.getCMC() + 1 && want(ai, c, opp) >= 50) {
+                        return "a step for Oswald to " + c.getName();
+                    }
+                }
+            }
             return null;
         }
         if ("Moat".equals(n)) {
@@ -2813,6 +2934,15 @@ public final class OswaldPilot {
             return opp.creatures >= 15 ? "their creatures enter tapped" : null;
         }
         return "no rule against it";
+    }
+
+    static boolean stepOnTable(final Player ai, final int cmc, final Opp opp) {
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (c.isArtifact() && !c.isLand() && c.getCMC() == cmc && keep(ai, c, opp) < 50) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The reason of a play the pilot allows, once a turn for each card. */
@@ -2900,6 +3030,9 @@ public final class OswaldPilot {
         }
         if (sa.isAbility() && RACK.equals(n)) {
             return hold(ai, h, "only the pilot uses it, right before a shuffle");
+        }
+        if (sa.isAbility() && SCEPTER.equals(n) && sa.getApi() == ApiType.Play) {
+            return true; // only the pilot fires it: the lock in their upkeep, the removal on a threat, the shield in answer
         }
         if (sa.isAbility() && sa.getApi() == ApiType.Tap && ("Pacification Array".equals(n) || "Blinkmoth Well".equals(n))) {
             return hold(ai, h, "only the pilot uses them: on its own Orb, or on the biggest creature before the attack");
