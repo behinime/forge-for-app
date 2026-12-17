@@ -853,4 +853,20 @@ public class OswaldPilotTest extends FlatMcTestBase {
         AssertJUnit.assertTrue(OswaldPilot.opp(ai).fattyDeck());
         AssertJUnit.assertTrue(OswaldPilot.want(ai, moat, OswaldPilot.opp(ai)) >= 85);
     }
+
+    @Test
+    public void theMembraneCostsTwoLifeWhenTheManaPlaysAnotherCard() {
+        int tapped = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (c.isLand() && tapped < 2) {
+                c.tap(true, null, null);
+                tapped++;
+            }
+        }
+        final Card membrane = put("Cathedral Membrane", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertFalse(OswaldPilot.lifeForPhyrexian(ai, membrane.getFirstSpellAbility()));
+        put("Grindstone", ai, ZoneType.Hand);
+        AssertJUnit.assertTrue(OswaldPilot.lifeForPhyrexian(ai, membrane.getFirstSpellAbility()));
+    }
 }

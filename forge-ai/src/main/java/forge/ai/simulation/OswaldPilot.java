@@ -2659,6 +2659,42 @@ public final class OswaldPilot {
     static final List<String> SCEPTER_SHIELDS = Arrays.asList("Surge of Salvation", "Blacksmith's Skill", "Loran's Escape");
     static final List<String> SCEPTER_REMOVAL = Arrays.asList("Swords to Plowshares", "Path to Exile", "Erode");
 
+    /**
+     * Cathedral Membrane for one mana and two life: when the life is there (12 or more, not against burn at 14 or
+     * less) and the mana left after paying it in full would not cast another card the pilot wants this turn.
+     */
+    public static boolean lifeForPhyrexian(final Player ai, final SpellAbility sa) {
+        if (!active(ai) || sa == null || !sa.isSpell() || sa.getHostCard() == null
+                || !"Cathedral Membrane".equals(sa.getHostCard().getName()) || !sa.getHostCard().isInZone(ZoneType.Hand)) {
+            return false;
+        }
+        final Opp opp = opp(ai);
+        if (ai.getLife() < 12 || opp.burnDeck() && ai.getLife() <= 14) {
+            return false;
+        }
+        final int mana = untappedMana(ai);
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            if (c == sa.getHostCard() || c.isLand()) {
+                continue;
+            }
+            final int cmc = c.getCMC();
+            final boolean wanted = SERVANT.equals(c.getName()) || GRINDSTONE.equals(c.getName()) || OSWALD.equals(c.getName())
+                    || want(ai, c, opp) >= 40 || c.isArtifact() && cmc <= 1;
+            if (wanted && cmc > mana - 2 && cmc <= mana - 1) {
+                return true; // paid in full there is no room for it, with the two life there is
+            }
+        }
+        for (final Card c : ai.getCardsIn(ZoneType.Command)) {
+            if (OSWALD.equals(c.getName()) && mine(ai, OSWALD) == null) {
+                final int cost = 2 + 2 * ai.getCommanderCast(c);
+                if (cost > mana - 2 && cost <= mana - 1) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     static int landsInPlay(final Player ai) {
         int n = 0;
         for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {

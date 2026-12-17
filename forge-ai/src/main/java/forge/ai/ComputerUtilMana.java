@@ -805,6 +805,17 @@ public class ComputerUtilMana {
         }
 
         int phyLifeToPay = 2;
+        // the Oswald pilot pays the Phyrexian half with life when the mana it saves plays another card this turn
+        if (cost.containsPhyrexianMana() && forge.ai.simulation.OswaldPilot.lifeForPhyrexian(ai, sa)
+                && canPayLifeForManaShard(ai, sa, 2)) {
+            cost.payPhyrexian();
+            if (!test) {
+                sa.setSpendPhyrexianMana(true);
+                ai.payLife(2, sa, false);
+            } else {
+                phyLifeToPay += 2;
+            }
+        }
         boolean purePhyrexian = cost.containsOnlyPhyrexianMana();
         boolean hasConverge = sa.getHostCard().hasConverge();
         Multimap<ManaCostShard, SpellAbility> sourcesForShards = getSourcesForShards(cost, sa, ai, test, checkPlayable, hasConverge);
