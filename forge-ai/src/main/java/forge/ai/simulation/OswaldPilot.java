@@ -1028,9 +1028,12 @@ public final class OswaldPilot {
                     || bridge != null && c.getNetPower() > ai.getCardsIn(ZoneType.Hand).size()) {
                 continue; // held off already: the removal waits for something worse
             }
-            for (final String n : Arrays.asList("Swords to Plowshares", "Path to Exile", "Dispatch")) {
+            for (final String n : Arrays.asList("Swords to Plowshares", "Path to Exile", "Erode", "Dispatch", "Condemn")) {
                 if ("Dispatch".equals(n) && artifactsOf(ai) < 3) {
                     continue; // without metalcraft it only taps
+                }
+                if ("Condemn".equals(n) && !theyAttack) {
+                    continue; // only an attacking creature
                 }
                 final SpellAbility sa = inHand(ai, n) == null ? null : spellOf(all, n);
                 if (sa == null) {
@@ -3399,7 +3402,8 @@ public final class OswaldPilot {
                 && opponent(ai).getCreaturesInPlay().size() < 3) {
             return hold(ai, h, "the one clean answer to Jace waits for him, unless the table is on fire");
         }
-        if (sa.isSpell() && ("Swords to Plowshares".equals(n) || "Path to Exile".equals(n) || "Dispatch".equals(n)) && bigCommander(ai)
+        if (sa.isSpell() && ("Swords to Plowshares".equals(n) || "Path to Exile".equals(n) || "Dispatch".equals(n)
+                || "Condemn".equals(n) || "Erode".equals(n)) && bigCommander(ai)
                 && h.isInZone(ZoneType.Hand) && sa.usesTargeting() && !creaturePressure(ai, opp)) {
             boolean onCommander = false;
             for (final Card t : sa.getTargets().getTargetCards()) {

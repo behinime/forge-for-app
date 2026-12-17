@@ -955,4 +955,24 @@ public class OswaldPilotTest extends FlatMcTestBase {
         AssertJUnit.assertFalse(ai.getGame().getStack().isEmpty());
         AssertJUnit.assertTrue(ai.getGame().getStack().peekAbility().getSubAbility().getTargets().getTargetCards().contains(aragorn));
     }
+
+    @Test
+    public void condemnWaitsForTheAttack() {
+        put("Plains", ai, ZoneType.Battlefield);
+        final Card aragorn = put("Aragorn, King of Gondor", opp, ZoneType.Battlefield);
+        opp.addCommander(aragorn);
+        put("Condemn", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("nothing", hostOf(OswaldPilot.answerCommander(ai, plays())));
+    }
+
+    @Test
+    public void erodeGoesOnAragorn() {
+        put("Plains", ai, ZoneType.Battlefield);
+        final Card aragorn = put("Aragorn, King of Gondor", opp, ZoneType.Battlefield);
+        opp.addCommander(aragorn);
+        put("Erode", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("Erode", hostOf(OswaldPilot.answerCommander(ai, plays())));
+    }
 }
