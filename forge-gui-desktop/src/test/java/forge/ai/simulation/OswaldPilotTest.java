@@ -940,4 +940,19 @@ public class OswaldPilotTest extends FlatMcTestBase {
         put("Wastes", ai, ZoneType.Battlefield);
         AssertJUnit.assertFalse(OswaldPilot.needsColourless(ai));
     }
+
+    @Test
+    public void theBlastOnAragornGoesOnTheStack() {
+        put("Wastes", ai, ZoneType.Battlefield);
+        put("Plains", ai, ZoneType.Battlefield);
+        final Card aragorn = put("Aragorn, King of Gondor", opp, ZoneType.Battlefield);
+        opp.addCommander(aragorn);
+        put("Null Elemental Blast", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        final SpellAbility sa = OswaldPilot.answerCommander(ai, plays());
+        AssertJUnit.assertEquals("Null Elemental Blast", hostOf(sa));
+        AssertJUnit.assertTrue(forge.ai.ComputerUtil.handlePlayingSpellAbility(ai, sa, null));
+        AssertJUnit.assertFalse(ai.getGame().getStack().isEmpty());
+        AssertJUnit.assertTrue(ai.getGame().getStack().peekAbility().getSubAbility().getTargets().getTargetCards().contains(aragorn));
+    }
 }

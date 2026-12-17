@@ -1138,6 +1138,12 @@ public final class OswaldPilot {
             if (sub.getApi() != ApiType.Destroy) {
                 continue;
             }
+            // the target goes on the chosen mode itself: casting chains the modes again from copies of it
+            sub.setActivatingPlayer(ai);
+            sub.resetTargets();
+            if (!sub.canTarget(c) || !sub.getTargets().add(c)) {
+                continue;
+            }
             final List<forge.game.spellability.AbilitySub> chosen = new ArrayList<>(Collections.singletonList(sub));
             sa.setChosenList(chosen);
             forge.game.ability.effects.CharmEffect.chainAbilities(sa, chosen);
