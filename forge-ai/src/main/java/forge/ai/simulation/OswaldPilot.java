@@ -1825,7 +1825,8 @@ public final class OswaldPilot {
                         || named(ai.getCardsIn(ZoneType.Graveyard), "Ghost Quarter") != null
                         || have(ai, "Dust Bowl") || have(ai, "Ghost Quarter") ? 35 : 15;
             case "Dusk Rose Reliquary":
-                return oppCreatures > 0 ? 40 : 5;
+                // put in by Oswald it skips its sacrifice: the answer to a commander of any cost (Aragorn)
+                return hitterInPlay(ai) && mine(ai, n) == null ? 90 : oppCreatures > 0 ? 40 : 5;
             case "Expedition Map":
                 return mine(ai, "Urza's Saga") == null ? 20 : 5;
             case "Disruptor Flute":
