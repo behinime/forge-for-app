@@ -65,7 +65,10 @@ public final class OswaldPilot {
             "Swiftfoot Boots", "Voice of Victory"));
     static final Set<String> CHEAP_FODDER = new HashSet<>(Arrays.asList("Clue", "Servo", "Tormod's Crypt", "Shield Sphere",
             "Phyrexian Walker", "Codex Shredder", "Ichor Wellspring", "Servo Schematic", "Arcum's Astrolabe", "Ornithopter",
-            "Nesting Bot", "Clown Car", "Phyrexian Mite", "Food"));
+            "Nesting Bot", "Clown Car", "Phyrexian Mite", "Food", "Treasure", "Borg", "Prized Statue", "Gleaming Barrier",
+            "Assembly Specialist"));
+    /** Auras that leave the creature on the table without its abilities: on a commander it never goes back to the command zone */
+    static final List<String> COMMANDER_AURAS = Arrays.asList("Darksteel Mutation", "Swift Reconfiguration");
 
     private static final boolean LOG = System.getProperty("oswald.log") != null;
 
@@ -987,7 +990,22 @@ public final class OswaldPilot {
             return null;
         }
         for (final Card c : opponent(ai).getCreaturesInPlay()) {
-            if (!c.isCommander() || c.getNetPower() < 4) {
+            if (!c.isCommander() || theyAttack && !ai.getGame().getCombat().isAttacking(c)) {
+                continue;
+            }
+            for (final String n : COMMANDER_AURAS) {
+                final SpellAbility sa = inHand(ai, n) == null ? null : spellOf(all, n);
+                if (sa == null || !sa.usesTargeting()) {
+                    continue;
+                }
+                sa.resetTargets();
+                if (sa.canTarget(c) && sa.getTargets().add(c) && playable(ai, sa)) {
+                    log(ai, n + " on " + c.getName() + ": the commander stays on the table with no abilities");
+                    return sa;
+                }
+                sa.resetTargets();
+            }
+            if (c.getNetPower() < 4) {
                 continue;
             }
             if (theyAttack && !ai.getGame().getCombat().isAttacking(c)) {
@@ -998,7 +1016,10 @@ public final class OswaldPilot {
                     || bridge != null && c.getNetPower() > ai.getCardsIn(ZoneType.Hand).size()) {
                 continue; // held off already: the removal waits for something worse
             }
-            for (final String n : Arrays.asList("Swords to Plowshares", "Path to Exile")) {
+            for (final String n : Arrays.asList("Swords to Plowshares", "Path to Exile", "Dispatch")) {
+                if ("Dispatch".equals(n) && artifactsOf(ai) < 3) {
+                    continue; // without metalcraft it only taps
+                }
                 final SpellAbility sa = inHand(ai, n) == null ? null : spellOf(all, n);
                 if (sa == null) {
                     continue;
@@ -1564,7 +1585,8 @@ public final class OswaldPilot {
 
     static final Set<String> COMBO_HAND = new HashSet<>(Arrays.asList(SERVANT, GRINDSTONE, "Enlightened Tutor", "Urza's Saga",
             "Ornithopter", "Phyrexian Walker", "Shield Sphere", "Nesting Bot", "Arcum's Astrolabe", "Portable Hole",
-            "Hope of Ghirapur", "Thraben Inspector", "Novice Inspector", "Servo Schematic", "Stoneforge Mystic"));
+            "Hope of Ghirapur", "Thraben Inspector", "Novice Inspector", "Servo Schematic", "Stoneforge Mystic", "Prized Statue",
+            "Assembly Specialist", "Gleaming Barrier"));
     static final Set<String> PROTECT_HAND = new HashSet<>(Arrays.asList(ABOLISHER, SILENCE, CHANT, "Hope of Ghirapur", SCEPTER,
             "Winter Orb", "Esper Sentinel", "Giver of Runes", "Mother of Runes", "Enlightened Tutor", "Tangle Wire",
             "Benevolent Bodyguard", "Skrelv, Defector Mite", "Voice of Victory", "Conqueror's Flail", "Rebuff the Wicked", "Mana Web"));
@@ -1720,6 +1742,33 @@ public final class OswaldPilot {
         return false;
     }
 
+    static boolean commanderInPlay(final Player ai) {
+        for (final Card c : opponent(ai).getCardsIn(ZoneType.Battlefield)) {
+            if (c.isCommander()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A nonland permanent of theirs worth an exile: four mana or more, a planeswalker, or a creature hitting for three. */
+    static boolean threatOnTable(final Player ai) {
+        for (final Card c : opponent(ai).getCardsIn(ZoneType.Battlefield)) {
+            if (!c.isLand() && !c.isToken() && (c.getCMC() >= 4 || c.isPlaneswalker() || c.isCreature() && c.getNetPower() >= 3)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static int artifactsOf(final Player ai) {
+        int n = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            n += c.isArtifact() ? 1 : 0;
+        }
+        return n;
+    }
+
     /** The opponent's commander hits hard (Atraxa, Aragorn): Ensnaring Bridge and the removal are kept for it. */
     static boolean bigCommander(final Player ai) {
         for (final Card c : opponent(ai).getCommanders()) {
@@ -1860,6 +1909,12 @@ public final class OswaldPilot {
                 return named(ai.getCardsIn(ZoneType.Graveyard), "Dust Bowl") != null
                         || named(ai.getCardsIn(ZoneType.Graveyard), "Ghost Quarter") != null
                         || have(ai, "Dust Bowl") || have(ai, "Ghost Quarter") ? 35 : 15;
+            case "Malfunctioning Holodeck":
+            case "Perilous Snare":
+                // exile on entry: the commander first, then the worst permanent they have
+                return commanderInPlay(ai) && mine(ai, n) == null ? 88 : threatOnTable(ai) ? 55 : 10;
+            case "Prized Statue":
+                return 30; // a step at two that leaves a Treasure, a step at zero
             case "Dusk Rose Reliquary":
                 // put in by Oswald it skips its sacrifice: the answer to a commander of any cost (Aragorn)
                 return hitterInPlay(ai) && mine(ai, n) == null ? 90 : oppCreatures > 0 ? 40 : 5;
@@ -3086,6 +3141,9 @@ public final class OswaldPilot {
             if (h.getCMC() <= 1) {
                 return "a cheap piece for Oswald to sacrifice";
             }
+            if ("Prized Statue".equals(n)) {
+                return "a step at two that leaves a Treasure, a step at zero";
+            }
             if (SCEPTER.equals(n) && secondImprint(ai, opp) != null) {
                 return "takes " + secondImprint(ai, opp) + ": no Chant and no Silence in hand";
             }
@@ -3189,7 +3247,7 @@ public final class OswaldPilot {
                 && opponent(ai).getCreaturesInPlay().size() < 3) {
             return hold(ai, h, "the one clean answer to Jace waits for him, unless the table is on fire");
         }
-        if (sa.isSpell() && ("Swords to Plowshares".equals(n) || "Path to Exile".equals(n)) && bigCommander(ai)
+        if (sa.isSpell() && ("Swords to Plowshares".equals(n) || "Path to Exile".equals(n) || "Dispatch".equals(n)) && bigCommander(ai)
                 && h.isInZone(ZoneType.Hand) && sa.usesTargeting() && !creaturePressure(ai, opp)) {
             boolean onCommander = false;
             for (final Card t : sa.getTargets().getTargetCards()) {
@@ -3198,6 +3256,13 @@ public final class OswaldPilot {
             if (!onCommander && !sa.getTargets().getTargetCards().isEmpty()) {
                 return hold(ai, h, "kept for their commander, who hits harder than this");
             }
+        }
+        if (sa.isSpell() && COMMANDER_AURAS.contains(n) && h.isInZone(ZoneType.Hand) && !creaturePressure(ai, opp)) {
+            return hold(ai, h, "kept for their commander: only the pilot puts it there");
+        }
+        if (sa.isSpell() && "Dispatch".equals(n) && h.isInZone(ZoneType.Hand) && artifactsOf(ai) < 3
+                && !(ai.getGame().getCombat() != null && !ai.getGame().getPhaseHandler().isPlayerTurn(ai))) {
+            return hold(ai, h, "without three artifacts it only taps: it waits for metalcraft");
         }
         if (sa.isSpell() && "Null Elemental Blast".equals(n) && h.isInZone(ZoneType.Hand) && !blastWorthIt(ai, sa)) {
             return hold(ai, h, "kept for their commander or a spell that matters");

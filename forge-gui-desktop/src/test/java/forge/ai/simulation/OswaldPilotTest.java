@@ -894,4 +894,17 @@ public class OswaldPilotTest extends FlatMcTestBase {
         opp.addCommander(aragorn);
         AssertJUnit.assertFalse(OswaldPilot.vetoed(ai, sa));
     }
+
+    @Test
+    public void darksteelMutationGoesOnTheirCommander() {
+        put("Plains", ai, ZoneType.Battlefield);
+        put("Plains", ai, ZoneType.Battlefield);
+        final Card atraxa = put("Atraxa, Grand Unifier", opp, ZoneType.Battlefield);
+        opp.addCommander(atraxa);
+        put("Darksteel Mutation", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        final SpellAbility sa = OswaldPilot.answerCommander(ai, plays());
+        AssertJUnit.assertEquals("Darksteel Mutation", hostOf(sa));
+        AssertJUnit.assertTrue(sa.getTargets().getTargetCards().contains(atraxa));
+    }
 }
