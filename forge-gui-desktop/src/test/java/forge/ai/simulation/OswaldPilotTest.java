@@ -844,4 +844,13 @@ public class OswaldPilotTest extends FlatMcTestBase {
         put("Painter's Servant", ai, ZoneType.Battlefield);
         AssertJUnit.assertFalse(OswaldPilot.scepterNeedsTheMana(ai, climb)); // the kill comes first
     }
+
+    @Test
+    public void againstFewHugeCreaturesTheMoatComesFirst() {
+        put("Worldspine Wurm", 2, opp, ZoneType.Library);
+        put("Mountain", 20, opp, ZoneType.Library);
+        final Card moat = put("Moat", ai, ZoneType.Hand);
+        AssertJUnit.assertTrue(OswaldPilot.opp(ai).fattyDeck());
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, moat, OswaldPilot.opp(ai)) >= 85);
+    }
 }

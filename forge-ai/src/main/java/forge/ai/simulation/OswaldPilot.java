@@ -101,6 +101,13 @@ public final class OswaldPilot {
         boolean fromLibrary;
         String mainColor;
 
+        int fatties;
+
+        /** Few creatures, but huge ones put in early with rituals or cheats (Raph & Mikey, Azusa): Moat and Bridge first. */
+        boolean fattyDeck() {
+            return fatties >= 2 && creatures <= 12;
+        }
+
         boolean counterDeck() {
             return counters >= 3;
         }
@@ -179,6 +186,9 @@ public final class OswaldPilot {
             }
             if (c.isCreature() && !c.getManaAbilities().isEmpty()) {
                 p.dorks++;
+            }
+            if (c.isCreature() && c.getBasePower() >= 7) {
+                p.fatties++; // Galactus, Worldspine Wurm, the Eldrazi: few creatures, each one kills in three hits
             }
             if (c.isCreature()) {
                 p.creatures++;
@@ -1238,7 +1248,7 @@ public final class OswaldPilot {
             }
         }
         // against burn with many creatures Oswald dies at once: the Bridge or the Meekstone from the hand come first
-        if (opp.swarmOrAggro() && (opp.burnDeck() || opponent(ai).getCreaturesInPlay().size() >= 2)) {
+        if (opp.swarmOrAggro() && (opp.burnDeck() || opponent(ai).getCreaturesInPlay().size() >= 2) || opp.fattyDeck()) {
             for (final String wall : Arrays.asList("Authority of the Consuls", "Ensnaring Bridge", "Moat", "Meekstone")) {
                 if ("Moat".equals(wall) && mine(ai, "Ensnaring Bridge") != null) {
                     continue; // one wall is enough before Oswald
@@ -1646,7 +1656,7 @@ public final class OswaldPilot {
         if (bodies == 0 || have(ai, SERVANT) && have(ai, GRINDSTONE)) {
             return false;
         }
-        final boolean creatureDeck = opp.swarmOrAggro() || bigCommander(ai);
+        final boolean creatureDeck = opp.swarmOrAggro() || bigCommander(ai) || opp.fattyDeck();
         return power * 3 >= ai.getLife() || creatureDeck && (bodies >= 2 || ai.getLife() <= 10 && power >= 2);
     }
 
@@ -1718,7 +1728,7 @@ public final class OswaldPilot {
                 if (!have(ai, n) && creaturePressure(ai, opp)) {
                     return 97; // survive first: the kill comes afterwards, behind the Bridge
                 }
-                return opp.swarmOrAggro() || oppCreatures >= 2 ? 75 : bigCommander(ai) ? 65 : 25;
+                return opp.swarmOrAggro() || oppCreatures >= 2 || opp.fattyDeck() ? 75 : bigCommander(ai) ? 65 : 25;
             case "Tangle Wire":
                 return mine(ai, n) == null && lockTime(ai, n, opp) ? 60 : 0;
             case "Winter Orb":
@@ -1732,7 +1742,7 @@ public final class OswaldPilot {
             case "Soulless Jailer":
                 return opp.graveyardDeck() ? 55 : 5;
             case "Moat":
-                return opp.swarmOrAggro() ? 85 : oppCreatures >= 2 ? 50 : 15;
+                return opp.swarmOrAggro() || opp.fattyDeck() ? 85 : oppCreatures >= 2 ? 50 : 15;
             case "Blind Obedience":
                 return opp.swarmOrAggro() ? 35 : 15;
             case "Parallax Wave":
@@ -2963,7 +2973,7 @@ public final class OswaldPilot {
             return null;
         }
         if ("Moat".equals(n)) {
-            return threat > 0 || opp.swarmOrAggro() ? "stops the attackers" : null;
+            return threat > 0 || opp.swarmOrAggro() || opp.fattyDeck() ? "stops the attackers" : null;
         }
         if ("Authority of the Consuls".equals(n)) {
             return opp.creatures >= 15 ? "their creatures enter tapped" : null;
