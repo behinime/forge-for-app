@@ -3152,6 +3152,16 @@ public final class OswaldPilot {
                 && opponent(ai).getCreaturesInPlay().size() < 3) {
             return hold(ai, h, "the one clean answer to Jace waits for him, unless the table is on fire");
         }
+        if (sa.isSpell() && ("Swords to Plowshares".equals(n) || "Path to Exile".equals(n)) && bigCommander(ai)
+                && h.isInZone(ZoneType.Hand) && sa.usesTargeting() && !creaturePressure(ai, opp)) {
+            boolean onCommander = false;
+            for (final Card t : sa.getTargets().getTargetCards()) {
+                onCommander |= t.isCommander();
+            }
+            if (!onCommander && !sa.getTargets().getTargetCards().isEmpty()) {
+                return hold(ai, h, "kept for their commander, who hits harder than this");
+            }
+        }
         if (sa.isSpell() && "Mana Web".equals(n) && !webTime(ai, opp)) {
             return hold(ai, h, "only where it bites, or as the step to a four-mana artifact");
         }
