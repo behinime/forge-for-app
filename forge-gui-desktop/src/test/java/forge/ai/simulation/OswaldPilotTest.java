@@ -704,9 +704,11 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
-    public void manaWebStaysInTheHandAgainstDecksWithoutCounterspells() {
-        final Card web = put("Mana Web", ai, ZoneType.Hand);
-        AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, web.getFirstSpellAbility()));
+    public void bubbleMatrixIsTheFirstThingOswaldLooksForAgainstBurn() {
+        put("Lightning Bolt", 12, opp, ZoneType.Library);
+        final Card matrix = put("Bubble Matrix", ai, ZoneType.Library);
+        final Card greaves = put("Lightning Greaves", ai, ZoneType.Library);
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, matrix, OswaldPilot.opp(ai)) > OswaldPilot.want(ai, greaves, OswaldPilot.opp(ai)));
     }
 
     @Test
@@ -748,5 +750,25 @@ public class OswaldPilotTest extends FlatMcTestBase {
         AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, apparition.getFirstSpellAbility()));
         put("Jace, Wielder of Mysteries", opp, ZoneType.Battlefield);
         AssertJUnit.assertFalse(OswaldPilot.vetoed(ai, apparition.getFirstSpellAbility()));
+    }
+
+    @Test
+    public void defenseGridWaitsWhileTheScepterLocks() {
+        counterOpponent();
+        final Card grid = put("Defense Grid", ai, ZoneType.Hand);
+        AssertJUnit.assertFalse(OswaldPilot.vetoed(ai, grid.getFirstSpellAbility()));
+        final Card scepter = put("Isochron Scepter", ai, ZoneType.Battlefield);
+        scepter.addImprintedCard(put("Orim's Chant", ai, ZoneType.Exile));
+        AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, grid.getFirstSpellAbility()));
+        put("Painter's Servant", ai, ZoneType.Hand);
+        put("Grindstone", ai, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(OswaldPilot.gridWaits(ai));
+    }
+
+    @Test
+    public void tappedLandsDoNotCountForTheScepter() {
+        AssertJUnit.assertEquals(4, OswaldPilot.untappedMana(ai));
+        ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).limit(3).forEach(c -> c.setTapped(true));
+        AssertJUnit.assertEquals(1, OswaldPilot.untappedMana(ai));
     }
 }

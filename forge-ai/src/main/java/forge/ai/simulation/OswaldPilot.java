@@ -353,7 +353,33 @@ public final class OswaldPilot {
             return false;
         }
         final int cost = sa.getPayCosts().getTotalMana().getCMC();
-        return cost > 0 && forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false) - cost < 2;
+        return cost > 0 && untappedMana(ai) - cost < scepterCost(ai);
+    }
+
+    /** Mana still untapped (the estimate of the rest of the AI also counts the lands that are tapped already). */
+    static int untappedMana(final Player ai) {
+        int n = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (!c.isTapped() && !c.getManaAbilities().isEmpty() && !(c.isCreature() && c.isSick())) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Two mana for the Scepter; five under the own Defense Grid, which taxes the copy cast in the opponent's turn. */
+    static int scepterCost(final Player ai) {
+        return mine(ai, "Defense Grid") != null ? 5 : 2;
+    }
+
+    /**
+     * Defense Grid protects the turn of the kill and taxes everything the pilot does in the opponent's turn (the
+     * Scepter, the instants that save a piece). With the Scepter lock on the table or coming it stays in the hand,
+     * or feeds Oswald, until both halves of the kill are there.
+     */
+    static boolean gridWaits(final Player ai) {
+        final boolean lock = scepterLockReady(ai) || have(ai, SCEPTER) && (inHand(ai, CHANT) != null || inHand(ai, SILENCE) != null);
+        return lock && !(have(ai, SERVANT) && have(ai, GRINDSTONE));
     }
 
     static SpellAbility plannedCast(final Player ai, final List<SpellAbility> all) {
@@ -889,7 +915,7 @@ public final class OswaldPilot {
         for (final Card c : opponent(ai).getCreaturesInPlay()) {
             power += Math.max(0, c.getNetPower());
         }
-        if (power < ai.getLife() || forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false) < 2) {
+        if (power < ai.getLife() || untappedMana(ai) < 2) {
             return null;
         }
         final SpellAbility sa = spellOf(all, CHANT);
@@ -1106,8 +1132,9 @@ public final class OswaldPilot {
             }
         }
         // against burn: Absolute Law (no creature can be burnt any more), then Crimson Acolyte, before Oswald
-        if (opp.burnDeck() && !opp.counterDeck() && mine(ai, BARRICADE) == null && mine(ai, ASYLUM) == null) {
-            for (final String shield : Arrays.asList(BARRICADE, ASYLUM, "Absolute Law", "Crimson Acolyte")) {
+        if (opp.burnDeck() && !opp.counterDeck() && mine(ai, BARRICADE) == null && mine(ai, ASYLUM) == null
+                && mine(ai, "Bubble Matrix") == null) {
+            for (final String shield : Arrays.asList("Bubble Matrix", BARRICADE, ASYLUM, "Absolute Law", "Crimson Acolyte")) {
                 final SpellAbility w = spellOf(all, shield);
                 if (w != null && !("Absolute Law".equals(shield) && servantNamesRed(ai)) && mine(ai, shield) == null && inHand(ai, shield) != null && playable(ai, w)) {
                     log(ai, shield + " before Oswald against burn");
@@ -1466,7 +1493,7 @@ public final class OswaldPilot {
 
     /** Against counterspells: Defense Grid before the key spells, when it is not in play yet. */
     static SpellAbility defenseGridFirst(final Player ai, final List<SpellAbility> all, final Opp opp) {
-        if (!opp.counterDeck() || mine(ai, "Defense Grid") != null || mine(ai, ABOLISHER) != null) {
+        if (!opp.counterDeck() || mine(ai, "Defense Grid") != null || mine(ai, ABOLISHER) != null || gridWaits(ai)) {
             return null;
         }
         final SpellAbility grid = spellOf(all, "Defense Grid");
@@ -1624,7 +1651,7 @@ public final class OswaldPilot {
             case "Tormod's Crypt":
                 return opp.graveyardDeck() ? 35 : 5;
             case "Defense Grid":
-                return opp.counterDeck() && (servant || grind) ? 60 : opp.counterDeck() ? 40 : 5;
+                return gridWaits(ai) ? 0 : opp.counterDeck() && (servant || grind) ? 60 : opp.counterDeck() ? 40 : 5;
             case "Ethersworn Canonist":
                 return opp.counterDeck() ? 35 : 25;
             case "Palantír of Orthanc":
@@ -1651,6 +1678,9 @@ public final class OswaldPilot {
             case "Relic Barrier":
                 // with an Orb in play it taps the Orb at the opponent's end step: only the pilot untaps everything
                 return mine(ai, n) == null && (mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null) ? 70 : 15;
+            case "Bubble Matrix":
+                // no damage to creatures: burn and fights no longer take Oswald, the Servant or the blockers
+                return have(ai, n) ? 0 : opp.burn >= 8 ? 92 : opp.burnDeck() ? 80 : opp.swarmOrAggro() ? 45 : 15;
             case BARRICADE:
                 return have(ai, n) ? 0 : vsDeadpool(ai) ? 20 : plan(opp) == Plan.WALL && opp.burn >= 10 ? 85 : opp.burnDeck() ? 30 : 20;
             case FLAIL:
@@ -1676,6 +1706,9 @@ public final class OswaldPilot {
         final String n = c.getName();
         if (c.isLand() && c.isArtifact()) {
             return ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count() <= 4 ? 30 : 6;
+        }
+        if ("Bubble Matrix".equals(n) && c.isInZone(ZoneType.Battlefield) && (opp.burnDeck() || opp.swarmOrAggro())) {
+            return Integer.MAX_VALUE; // it is what keeps Oswald alive
         }
         if (c.isToken()) {
             return 0;
@@ -1742,7 +1775,7 @@ public final class OswaldPilot {
         if (("Lavaspur Boots".equals(n) || "Lightning Greaves".equals(n) || "Swiftfoot Boots".equals(n) || "Mithril Coat".equals(n)
                 || SHIELD.equals(n) && opp.burnDeck())
                 && mine(ai, OSWALD) != null
-                || "Defense Grid".equals(n) && opp.counterDeck()) {
+                || "Defense Grid".equals(n) && opp.counterDeck() && !gridWaits(ai)) {
             return Integer.MAX_VALUE;
         }
         if (("Dusk Rose Reliquary".equals(n) || "Skyclave Apparition".equals(n)) && holdsExiled(ai, c)) {
@@ -2514,11 +2547,15 @@ public final class OswaldPilot {
     /** Scepter with Orim's Chant or Silence: in the opponent's upkeep. With removal: on a dangerous creature. */
     static SpellAbility scepterActivation(final Player ai, final List<SpellAbility> all, final Opp opp) {
         final Card scepter = mine(ai, SCEPTER);
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (scepter != null && scepter.isTapped() && !scepter.getImprintedCards().isEmpty() && ph.is(PhaseType.UPKEEP)
+                && !ph.isPlayerTurn(ai)) {
+            log(ai, "Scepter silent: tapped");
+        }
         if (scepter == null || scepter.isTapped() || scepter.getImprintedCards().isEmpty()) {
             return null;
         }
         final String imprint = scepter.getImprintedCards().get(0).getName();
-        final PhaseHandler ph = ai.getGame().getPhaseHandler();
         final boolean lockSpell = CHANT.equals(imprint) || SILENCE.equals(imprint);
         if (!IMPRINT_ORDER.contains(imprint)) {
             return null; // a card that is no lock and no removal (Brave the Elements): never fired as if it were one
@@ -2533,6 +2570,25 @@ public final class OswaldPilot {
         if (act != null && playable(ai, act)) {
             log(ai, "Scepter: " + imprint + (lockSpell ? " in the opponent's upkeep" : " on a dangerous creature"));
             return act;
+        }
+        if (lockSpell && act != null) {
+            // the rest of the AI sets lands aside for a later step (a trick at the blocks, the second main phase):
+            // the lock comes before any of that
+            for (final forge.ai.AiCardMemory.MemorySet held : new forge.ai.AiCardMemory.MemorySet[] {
+                    forge.ai.AiCardMemory.MemorySet.HELD_MANA_SOURCES_FOR_MAIN2,
+                    forge.ai.AiCardMemory.MemorySet.HELD_MANA_SOURCES_FOR_DECLBLK,
+                    forge.ai.AiCardMemory.MemorySet.HELD_MANA_SOURCES_FOR_ENEMY_DECLBLK,
+                    forge.ai.AiCardMemory.MemorySet.HELD_MANA_SOURCES_FOR_NEXT_SPELL}) {
+                forge.ai.AiCardMemory.clearMemorySet(ai, held);
+            }
+            if (playable(ai, act)) {
+                log(ai, "Scepter: " + imprint + " in the opponent's upkeep (lands released)");
+                return act;
+            }
+        }
+        if (lockSpell) {
+            log(ai, "Scepter silent: " + (act == null ? "no ability offered" : "cannot be played") + ", mana "
+                    + forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false) + ", abilities " + all.size());
         }
         return null;
     }
@@ -2659,14 +2715,14 @@ public final class OswaldPilot {
                 && opponent(ai).getCreaturesInPlay().size() < 3) {
             return true; // the one clean answer to Jace waits for him, unless the table is on fire
         }
+        if (sa.isSpell() && "Defense Grid".equals(n) && gridWaits(ai)) {
+            return true; // it would tax the Scepter: it waits for the turn of the kill
+        }
         if (scepterNeedsTheMana(ai, sa)) {
             return true; // two mana stay open: the Scepter fires in the opponent's upkeep, every turn
         }
         if (sa.isSpell() && coatWaits(ai, n)) {
             return true; // it would land on another legendary creature
-        }
-        if (sa.isSpell() && "Mana Web".equals(n) && !opp.counterDeck() && !opp.controlDeck()) {
-            return true; // it only bites decks that hold mana up; against the others it is food for Oswald
         }
         if (sa.isAbility() && RACK.equals(n)) {
             return true; // only the pilot uses it, right before a shuffle
