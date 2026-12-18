@@ -187,7 +187,10 @@ public final class MetaPilot {
                 return true;
             }
         }
-        return sa.isAbility() && !sa.getHostCard().isInZone(ZoneType.Battlefield); // channel and the like from the hand
+        if (!V1 && CHANNEL_ANSWERS.contains(sa.getHostCard().getName()) && sa.getHostCard().isInZone(ZoneType.Hand)) {
+            return false; // Boseiju and Otawara channelled from the hand are the answers no counterspell stops
+        }
+        return sa.isAbility() && !sa.getHostCard().isInZone(ZoneType.Battlefield); // other abilities from the hand
     }
 
     /**
@@ -554,6 +557,31 @@ public final class MetaPilot {
             sa.resetTargets();
         }
         return null;
+    }
+
+    private static final List<String> CHANNEL_ANSWERS = java.util.Arrays.asList("Boseiju, Who Endures", "Otawara, Soaring City");
+
+    /**
+     * Against Oswald, Boseiju and Otawara are answers that no counterspell stops (destroy the Grindstone, bounce the
+     * Servant): they stay in hand for their channel ability once three lands are in play or another land can be played.
+     * The default AI played them as lands: 2 channels in 950 games.
+     */
+    public static boolean keepsChannelLand(final Player ai, final Card land, final boolean otherLandToPlay) {
+        if (V1 || !enabled || ai == null || land == null || !CHANNEL_ANSWERS.contains(land.getName()) || OswaldPilot.active(ai)) {
+            return false;
+        }
+        boolean oswald = false;
+        for (final Player o : ai.getOpponents()) {
+            oswald |= OswaldPilot.active(o);
+        }
+        if (!oswald) {
+            return false;
+        }
+        int lands = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            lands += c.isLand() ? 1 : 0;
+        }
+        return otherLandToPlay || lands >= 3;
     }
 
     static final String BREACH = "Through the Breach";

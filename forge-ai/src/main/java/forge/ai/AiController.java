@@ -2036,6 +2036,15 @@ public class AiController {
         }
         if (landsWannaPlay != null) {
             landsWannaPlay = filterLandsToPlay(landsWannaPlay);
+            if (landsWannaPlay != null && !landsWannaPlay.isEmpty()) {
+                // against Oswald the channel lands stay in hand as answers
+                final CardCollection others = CardLists.filter(landsWannaPlay,
+                        l -> !forge.ai.simulation.MetaPilot.keepsChannelLand(player, l, false));
+                final boolean other = CardLists.filter(landsWannaPlay,
+                        l -> !forge.ai.simulation.MetaPilot.keepsChannelLand(player, l, true)).size() > 0;
+                landsWannaPlay = other ? CardLists.filter(landsWannaPlay,
+                        l -> !forge.ai.simulation.MetaPilot.keepsChannelLand(player, l, true)) : others;
+            }
             if (landsWannaPlay != null && landsWannaPlay.size() > 1) {
                 // a land that makes no mana yet (Temple of the False God with four lands to come) waits for the others
                 final CardCollection working = CardLists.filter(landsWannaPlay,

@@ -89,6 +89,30 @@ public class MetaPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void boseijuStaysInHandAgainstOswald() {
+        commander("Nissa, Resurgent Animist");
+        final Card him = put("Oswald Fiddlebender", opp, ZoneType.Command);
+        opp.addCommander(him);
+        final Card boseiju = put("Boseiju, Who Endures", ai, ZoneType.Hand);
+        AssertJUnit.assertTrue(MetaPilot.keepsChannelLand(ai, boseiju, true));
+        AssertJUnit.assertFalse(MetaPilot.keepsChannelLand(ai, boseiju, false));
+        put("Forest", 3, ai, ZoneType.Battlefield);
+        AssertJUnit.assertTrue(MetaPilot.keepsChannelLand(ai, boseiju, false));
+    }
+
+    @Test
+    public void boseijuDestroysTheGrindstone() {
+        commander("Nissa, Resurgent Animist");
+        final Card him = put("Oswald Fiddlebender", opp, ZoneType.Command);
+        opp.addCommander(him);
+        put("Grindstone", opp, ZoneType.Battlefield);
+        put("Forest", 3, ai, ZoneType.Battlefield);
+        put("Boseiju, Who Endures", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("Boseiju, Who Endures", hostOf(MetaPilot.answerCombo(ai, plays())));
+    }
+
+    @Test
     public void theCommanderWaitsForItsMana() {
         commander("Slimefoot and Squee");
         put("Forest", 2, ai, ZoneType.Battlefield);
