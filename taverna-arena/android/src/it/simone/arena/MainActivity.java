@@ -21,7 +21,7 @@ import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
-    static final String RES_VERSION = "8";
+    static final String RES_VERSION = "9";
     WebView web;
 
     @Override

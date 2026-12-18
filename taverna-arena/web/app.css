@@ -137,9 +137,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .cd .pt{position:absolute;right:-3px;bottom:-3px;background:#efe6d6;color:#111;font-weight:900;font-size:calc(var(--w)*.17);padding:0 5px;border-radius:6px;border:1px solid #8a7f70;z-index:2;line-height:1.3}
 .cd .pt.up{background:#c9f2c9}.cd .pt.down{background:#ffd0c4}
 .cd .badges{position:absolute;top:-6px;right:-6px;display:flex;gap:2px;z-index:3}
-.cd .bd{background:var(--gold);color:#3a2304;font-weight:900;font-size:11px;border-radius:99px;padding:1px 6px;box-shadow:0 2px 4px rgba(0,0,0,.5);white-space:nowrap}
-.cd .bd.dmg{background:#d2402a;color:#fff}
-.cd .bd.n{background:#f3e9dc;color:#1d1a17}
+.cd .bd,.tapw>.badges .bd{background:var(--gold);color:#3a2304;font-weight:900;font-size:11px;border-radius:99px;padding:1px 6px;box-shadow:0 2px 4px rgba(0,0,0,.5);white-space:nowrap}
+.cd .bd.dmg,.tapw>.badges .bd.dmg{background:#d2402a;color:#fff}
+.cd .bd.n,.tapw>.badges .bd.n{background:#f3e9dc;color:#1d1a17}
 .cd .sick{position:absolute;left:3px;bottom:3px;font-size:calc(var(--w)*.2);z-index:2;filter:drop-shadow(0 1px 2px #000)}
 .cd.sel{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 14px rgba(255,207,90,.75)}
 .cd.act{outline:2px solid #8fe08f;outline-offset:1px;box-shadow:0 0 12px rgba(120,230,120,.55)}
@@ -239,7 +239,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #b3.hide{display:none}
 .pbtns:has(#b3.hide){grid-template-columns:1fr 1fr}
 .cd.phased{opacity:.38;filter:grayscale(.6)}
-.cd .pt.loy{right:auto;left:2px;background:#2b2440;color:#e9dcff}
+.cd .pt.loy,.tapw>.pt.loy{right:auto;left:2px;background:#2b2440;color:#e9dcff}
 .phases{cursor:pointer}
 
 .strow{display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
@@ -288,3 +288,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .pbar .cmdz .xn::after{content:attr(data-n);position:absolute;right:-2px;bottom:-2px;background:var(--acc);color:#000;font:700 10px/1 sans-serif;padding:2px 3px;border-radius:6px}
 .toast{visibility:hidden}
 .toast.on{visibility:visible}
+/* v2.3: badges never push off the card's left edge */
+.cd .badges{max-width:calc(100% + 12px);flex-wrap:wrap;justify-content:flex-end}
+.sitem .stg{color:var(--gold);font-weight:700}
+.cd .pt{z-index:4}
+.tapw>.badges{position:absolute;top:-6px;right:-6px;display:flex;gap:2px;z-index:3;max-width:calc(100% + 12px);flex-wrap:wrap;justify-content:flex-end}
+.tapw>.pt{position:absolute;right:-3px;bottom:-3px;background:#efe6d6;color:#111;font-weight:900;font-size:calc(var(--w)*.17);padding:0 5px;border-radius:6px;border:1px solid #8a7f70;z-index:4;line-height:1.3}
+.tapw>.pt.up{background:#c9f2c9}.tapw>.pt.down{background:#ffd0c4}
+.tapw>.badges,.tapw>.pt{pointer-events:none}

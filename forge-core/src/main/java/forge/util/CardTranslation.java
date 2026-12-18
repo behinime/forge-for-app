@@ -96,6 +96,17 @@ public class CardTranslation {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("emblema con [\"“«](.+?)[\"”»](?:\\.|$|\\s)", java.util.regex.Pattern.DOTALL).matcher(translatedoracles.get(key));
         StringBuilder sb = new StringBuilder();
         while (m.find()) { if (sb.length() > 0) sb.append("\n"); sb.append(m.group(1).trim()); }
+        if (sb.length() == 0) {
+            // old wording without "emblema con": the last loyalty line ("-8: Per il resto della partita, …")
+            String[] ls = translatedoracles.get(key).split("\r?\n+|(?<=[.\"])(?=[-−]\\d+:)");
+            for (int i = ls.length - 1; i >= 0; i--) {
+                String l = ls[i].trim();
+                if (l.matches("^[-−]\\d+:.*")) {
+                    l = l.replaceFirst("^[-−]\\d+:\\s*", "").replaceFirst("^Per il resto della partita, ", "");
+                    if (!l.isEmpty()) return Character.toUpperCase(l.charAt(0)) + l.substring(1);
+                }
+            }
+        }
         return sb.length() == 0 ? null : sb.toString();
     }
 
@@ -375,7 +386,7 @@ public class CardTranslation {
         if (splitTranslatedText.length < splitOracleText.length) {
             List<String> parts = new ArrayList<>();
             for (String t : splitTranslatedText) {
-                parts.addAll(Arrays.asList(t.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])|(?<=\\.\\))(?=[A-ZÈÀ{])|(?<=\\.\")(?=[A-ZÈÀ][a-zà-ù])|(?<=[.)\"])(?=[-−+]\\d+:)|(?<=[.)\"])(?=[-−+]X:)")));
+                parts.addAll(Arrays.asList(t.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])|(?<=\\.\\))(?=[A-ZÈÀ{])|(?<=\\.\")(?=[A-ZÈÀ][a-zà-ù])|(?<=[.)\"])(?=[-−+]\\d+:)|(?<=[.)\"])(?=[-−+]X:)|(?<=[.)\"])(?=0:)|(?<=[A-Za-zà-ù][.)])(?=[A-ZÈÀ{])|(?<=\\.\"|\"\\.)(?=[A-ZÈÀ{])|(?<=\\}\\.)(?=[A-Z])|(?<=\\d\\.)(?=\\{)|(?<=[a-zà-ù]{3})(?=[A-Z]')|(?<=[.—])(?=•)")));
             }
             if (parts.size() == splitOracleText.length) {
                 splitTranslatedText = parts.toArray(new String[0]);
@@ -433,6 +444,12 @@ public class CardTranslation {
                 }
                 String[] ps = body.split(";\\s*oppure\\s+");
                 if (ps.length == g.size() - 1) pieces = ps;
+                if (pieces == null) {
+                    // newer Italian oracles glue the bullets: "Scegli uno —• A.• B."
+                    String[] bs = java.util.Arrays.stream(body.split("•")).map(String::trim).filter(x -> !x.isEmpty()).toArray(String[]::new);
+                    if (bs.length == g.size() - 1) pieces = bs;
+                    else if (bs.length == g.size() && head.equals(tr)) { head = bs[0]; pieces = java.util.Arrays.copyOfRange(bs, 1, bs.length); }
+                }
             }
             for (int k = 0; k < g.size(); k++) {
                 String toracle = replaceCardName("en-US", faceName, oracle[g.get(k)]);

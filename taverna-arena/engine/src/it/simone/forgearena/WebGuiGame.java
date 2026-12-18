@@ -80,7 +80,10 @@ public class WebGuiGame extends AbstractGuiGame {
     private volatile boolean muted = false, conceding = false;
     private void send(JsonObject o) { if (!muted) out.send(o.toString()); }
 
+    private volatile Thread building;
     private void markDirty() {
+        // the snapshot itself can make Forge fire update events (getAllPossibleAbilities on a face-down card): ignore them
+        if (building == Thread.currentThread()) return;
         if (dirty) return;
         dirty = true;
         try { pusher.schedule(this::pushState, 40, TimeUnit.MILLISECONDS); } catch (java.util.concurrent.RejectedExecutionException ignored) { dirty = false; }
@@ -100,7 +103,11 @@ public class WebGuiGame extends AbstractGuiGame {
 
     public void pushState() {
         dirty = false;
-        try { send(snapshot()); } catch (Throwable t) { sendError(t); }
+        building = Thread.currentThread();
+        JsonObject snap;
+        try { snap = snapshot(); } catch (Throwable t) { building = null; sendError(t); return; }
+        building = null;
+        send(snap);
     }
 
     void sendError(Throwable t) {
@@ -142,6 +149,9 @@ public class WebGuiGame extends AbstractGuiGame {
             } else if (curInput instanceof forge.gamemodes.match.input.InputSelectTargets ist) {
                 if (TARGETS_F == null) { TARGETS_F = forge.gamemodes.match.input.InputSelectTargets.class.getDeclaredField("targets"); TARGETS_F.setAccessible(true); }
                 for (Object o : (java.util.Collection<?>) TARGETS_F.get(ist)) if (o instanceof forge.game.card.Card k && k.getId() == c.getId()) hi = true;
+            } else if (curInput instanceof forge.player.HumanCostDecision.InputSelectCardToRemoveCounter rc) {
+                forge.game.card.Card real = curPc.getCard(c);
+                if (real != null && rc.getActivateAction(real) != null) sel = true;
             } else if (curInput instanceof forge.gamemodes.match.input.InputSelectCardsForConvokeOrImprovise cv) {
                 forge.game.card.Card real = curPc.getCard(c);
                 if (real != null) {
@@ -260,6 +270,9 @@ public class WebGuiGame extends AbstractGuiGame {
             JsonArray tp = new JsonArray();
             if (si.getTargetPlayers() != null) for (PlayerView p : si.getTargetPlayers()) tp.add(p.getId());
             j.add("tp", tp);
+            JsonArray ts = new JsonArray();
+            try { if (si.getTargetStackItems() != null) for (StackItemView o : si.getTargetStackItems()) ts.add(o.getId()); } catch (Throwable ignored) { }
+            j.add("ts", ts);
             j.addProperty("sel", isSelectable(si));
             st.add(j);
         }
@@ -324,6 +337,7 @@ public class WebGuiGame extends AbstractGuiGame {
                     if (et != null) { txt = et; j.addProperty("orac", et); }
                 }
             } catch (Throwable ignored) { }
+            txt = txt.replaceAll("(?:\\r?\\n)+[^\\r\\n]+ \\(\\d+\\)\\s*$", ""); // remembered-object line ("Name (id)")
             txt = txt.replace("Tu's Commander", "Comandante tuo").replace("IA's Commander", "Comandante dell'IA");
             j.addProperty("text", txt);
             if (ss.isCreature()) { j.addProperty("pow", ss.getPower()); j.addProperty("tou", ss.getToughness()); }
@@ -356,7 +370,11 @@ public class WebGuiGame extends AbstractGuiGame {
         if (c.isPhasedOut()) j.addProperty("phased", true);
         j.addProperty("sick", c.isSick());
         j.addProperty("token", c.isToken());
-        if ((c.isImmutable() && !c.isEmblem()) || c.getZone() == ZoneType.Command && !c.isCommander() && !c.isEmblem() && c.getCurrentState() != null && c.getCurrentState().getType().isEmpty()) j.addProperty("effect", true);
+        boolean ring = "The Ring".equals(c.getName());
+        if (!ring && ((c.isImmutable() && !c.isEmblem()) || c.getZone() == ZoneType.Command && !c.isCommander() && !c.isEmblem() && c.getCurrentState() != null && c.getCurrentState().getType().isEmpty())) j.addProperty("effect", true);
+        if (ring) j.addProperty("ring", true);
+        try { if (c.isRingBearer()) j.addProperty("ringBearer", true); } catch (Throwable ignored) { }
+        try { String room = c.getCurrentRoom(); if (room != null && !room.isEmpty()) j.addProperty("room", room); } catch (Throwable ignored) { }
         j.addProperty("cmdr", c.isCommander());
         j.addProperty("dmg", c.getDamage());
         j.add("counters", counters(c.getCounters()));
@@ -374,7 +392,16 @@ public class WebGuiGame extends AbstractGuiGame {
                 && c.getZone() != null && c.getZone() != ZoneType.Battlefield && c.getZone() != ZoneType.Hand;
         j.addProperty("sel", (isSelectable(c) && !staleSel) || x[0]);
         boolean paying = curInput instanceof forge.gamemodes.match.input.InputPayMana;
-        j.addProperty("act", isActionable(c) && !combatInput && !(paying && c.isTapped()));
+        boolean actZ = false;
+        if (!isActionable(c) && curPc != null && curInput instanceof forge.gamemodes.match.input.InputPassPriority && (c.getZone() == ZoneType.Graveyard || c.getZone() == ZoneType.Exile) && !c.isFaceDown()) {
+            // Forge's actionable scan skips graveyard cards cast by a static alternative cost (Scourge of Nel Toth)
+            try {
+                forge.game.card.Card real = curPc.getCard(c);
+                if (real != null && real.getZone() != null && real.getZone().getPlayer() == curPc.getPlayer())
+                    for (forge.game.spellability.SpellAbility sa : real.getAllPossibleAbilities(curPc.getPlayer(), true)) if (sa.isSpell()) { actZ = true; break; }
+            } catch (Throwable t) { /* best effort */ }
+        }
+        j.addProperty("act", (isActionable(c) || actZ) && !combatInput && !(paying && c.isTapped()));
         try {
             forge.game.combat.Combat cb = curPc == null ? null : curPc.getGame().getCombat();
             forge.game.card.Card real = cb == null ? null : curPc.getCard(c);
@@ -393,7 +420,7 @@ public class WebGuiGame extends AbstractGuiGame {
             }
         } catch (Throwable ignored) { }
         j.addProperty("auto", getActionableStrength(c) > 1);
-        j.addProperty("hi", isHighlighted(c) || x[1]);
+        j.addProperty("hi", (curInput instanceof forge.gamemodes.match.input.InputSelectCardsForConvokeOrImprovise || curInput instanceof forge.player.HumanCostDecision.InputSelectCardToRemoveCounter ? false : isHighlighted(c)) || x[1]);
         return j;
     }
 
@@ -605,7 +632,7 @@ public class WebGuiGame extends AbstractGuiGame {
         if ((tl.contains("grimorio") || tl.contains("library")) && !tl.contains("cima") && !tl.contains("top") && digToBottom()) o.addProperty("bottom", true);
         List<T> all = new ArrayList<>(source);
         if (all.isEmpty() && dest != null && !dest.isEmpty()) { all = new ArrayList<>(dest); dest = null; }
-        if (all.size() > 1 && remMin <= 0 && remMax <= 0) {
+        if (all.size() > 1 && remMin == 0 && remMax == 0) {
             Set<String> labels = new HashSet<>();
             for (T it : all) labels.add(String.valueOf(it).replaceAll("\\s*\\[.*$", "").replaceAll("\\(\\d+\\)", "").trim());
             if (labels.size() == 1) {
@@ -670,6 +697,7 @@ public class WebGuiGame extends AbstractGuiGame {
     @Override public Map<CardView, Integer> assignCombatDamage(CardView attacker, List<CardView> blockers, int damage, GameEntityView defender, boolean overrideOrder, boolean maySkip) {
         // default: lethal damage to each blocker in order, the rest to the last blocker or to the player (trample)
         Map<CardView, Integer> def = new LinkedHashMap<>();
+        if (damage <= 0) { for (CardView b : blockers) def.put(b, 0); return def; }
         int left = damage;
         boolean trample = attacker.getCurrentState().hasTrample();
         String ot = String.valueOf(attacker.getCurrentState().getOracleText()) + " " + String.valueOf(attacker.getText());
@@ -683,6 +711,9 @@ public class WebGuiGame extends AbstractGuiGame {
             int give = (i == blockers.size() - 1 && defender == null) ? left : Math.min(left, lethal);
             def.put(b, give); left -= give;
         }
+        // banding on my side: I assign the opponent's damage, so by default none goes to me
+        boolean oppAttacker = me != null && attacker.getController() != null && attacker.getController().getId() != me.getId();
+        if (defender != null && oppAttacker && !blockers.isEmpty() && left > 0) { def.merge(blockers.get(blockers.size() - 1), left, Integer::sum); left = 0; }
         if (defender != null) def.put(null, left);
         else if (left > 0 && !blockers.isEmpty()) def.merge(blockers.get(blockers.size() - 1), left, Integer::sum);
         List<Object> targets = new ArrayList<>(def.keySet());
@@ -928,6 +959,9 @@ public class WebGuiGame extends AbstractGuiGame {
     }
 
     /** Concedes the running game, if any, so its thread ends before a new match starts. */
+    public boolean isMuted() { return muted; }
+    public boolean isConceding() { return conceding; }
+
     public void concedeIfRunning() {
         try {
             GameView g = getGameView();
@@ -1020,7 +1054,7 @@ public class WebGuiGame extends AbstractGuiGame {
         String[] t = tr.split("\\r?\\n\\r?\\n|\\\\n"), e = en.trim().split("(?:\\\\n|\\r?\\n)+");
         if (t.length >= e.length) return tr;
         java.util.List<String> parts = new java.util.ArrayList<>();
-        for (String x : t) parts.addAll(java.util.Arrays.asList(x.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])|(?<=\\.\\))(?=[A-ZÈÀ{])|(?<=\\.\")(?=[A-ZÈÀ][a-zà-ù])|(?<=[.)\"])(?=[-−+]\\d+:)|(?<=[.)\"])(?=[-−+]X:)")));
+        for (String x : t) parts.addAll(java.util.Arrays.asList(x.split("(?<=[a-zà-ù]{3})(?=[A-ZÈÀ][a-zà-ù])|(?<=[a-zà-ù]{2}[.)])(?=[A-ZÈÀ{])|(?<=\\d\\.)(?=[A-ZÈÀ][a-zà-ù])|(?<=\\})(?=[A-ZÈÀ][a-zà-ù'][a-zà-ù])|(?<=\\.\\))(?=[A-ZÈÀ{])|(?<=\\.\")(?=[A-ZÈÀ][a-zà-ù])|(?<=[.)\"])(?=[-−+]\\d+:)|(?<=[.)\"])(?=[-−+]X:)|(?<=[.)\"])(?=0:)|(?<=[A-Za-zà-ù][.)])(?=[A-ZÈÀ{])|(?<=\\.\"|\"\\.)(?=[A-ZÈÀ{])|(?<=\\}\\.)(?=[A-Z])|(?<=\\d\\.)(?=\\{)|(?<=[a-zà-ù]{3})(?=[A-Z]')|(?<=[.—])(?=•)")));
         return parts.size() == e.length && t.length < parts.size() ? String.join("\\n", parts) : tr;
     }
 }
