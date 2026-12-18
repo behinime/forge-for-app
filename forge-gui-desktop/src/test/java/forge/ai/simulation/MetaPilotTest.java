@@ -162,6 +162,46 @@ public class MetaPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void emryMillsWithItsOwnGrindstone() {
+        commander("Emry, Lurker of the Loch");
+        put("Grindstone", ai, ZoneType.Battlefield);
+        put("Painter's Servant", ai, ZoneType.Hand);
+        put("Island", 5, ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("Painter's Servant", hostOf(MetaPilot.ownKill(ai, plays())));
+        ai.getGame().getAction().moveToPlay(ai.getCardsIn(ZoneType.Hand).getFirst(), null, null);
+        AssertJUnit.assertEquals("Grindstone", hostOf(MetaPilot.ownKill(ai, plays())));
+    }
+
+    @Test
+    public void flashPutsTheGiantInTheGraveyardForAnimateDead() {
+        commander("Terra, Magical Adept");
+        put("Underground Sea", 4, ai, ZoneType.Battlefield);
+        put("Flash", ai, ZoneType.Hand);
+        put("Griselbrand", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertNull(MetaPilot.flash(ai, plays()));
+        put("Animate Dead", ai, ZoneType.Hand);
+        AssertJUnit.assertEquals("Flash", hostOf(MetaPilot.flash(ai, plays())));
+    }
+
+    @Test
+    public void theHexproofInstantAnswersTheRemovalOnTifa() {
+        final Card tifa = commander("Tifa Lockhart");
+        ai.getGame().getAction().moveToPlay(tifa, null, null);
+        put("Forest", 2, ai, ZoneType.Battlefield);
+        put("Royal Treatment", ai, ZoneType.Hand);
+        final Card swords = put("Swords to Plowshares", opp, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        final SpellAbility sa = swords.getFirstSpellAbility();
+        sa.setActivatingPlayer(opp);
+        sa.getTargets().add(tifa);
+        ai.getGame().getStack().add(sa);
+        final SpellAbility answer = MetaPilot.shield(ai, plays());
+        AssertJUnit.assertEquals("Royal Treatment", hostOf(answer));
+    }
+
+    @Test
     public void lierGoesOffWithHighTide() {
         commander("Lier, Disciple of the Drowned");
         put("Island", 6, ai, ZoneType.Battlefield);

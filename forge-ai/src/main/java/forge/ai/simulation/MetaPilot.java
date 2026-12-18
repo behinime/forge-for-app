@@ -60,6 +60,8 @@ public final class MetaPilot {
         DECKS.put(commander, new Deck(archetype, cast));
     }
 
+    private static final java.util.Set<String> LATE_DECKS = new java.util.HashSet<>();
+
     static {
         final DeckPlan.Archetype aggro = DeckPlan.Archetype.AGGRO;
         final DeckPlan.Archetype mid = DeckPlan.Archetype.MIDRANGE;
@@ -100,6 +102,13 @@ public final class MetaPilot {
         deck("Geist of Saint Traft", aggro, Cast.ON_CURVE);
         deck("Lier, Disciple of the Drowned", null, Cast.FREE);
         deck("Toph, Greatest Earthbender", aggro, Cast.ON_CURVE);
+        // the four decks added to the pool later had no entry: none of the main-phase rules ran for them (Through
+        // the Breach sat in Ureni's hand for 20 turns after its rule was written)
+        for (final String late : new String[] {"Ureni, the Song Unending", "Tannuk, Memorial Ensign", "Ellie, Brick Master",
+                "Ellie, Vengeful Hunter", "Malcolm, Alluring Scoundrel"}) {
+            deck(late, null, Cast.FREE);
+            LATE_DECKS.add(late);
+        }
     }
 
     /** Off: the AI plays every deck with the plain profile, as if the pilots were not there (the app's lower levels). */
@@ -117,7 +126,7 @@ public final class MetaPilot {
         }
         for (final Card c : player.getCommanders()) {
             final Deck d = DECKS.get(c.getName());
-            if (d != null) {
+            if (d != null && !(V1 && LATE_DECKS.contains(c.getName()))) {
                 return d;
             }
         }
@@ -674,6 +683,142 @@ public final class MetaPilot {
         return null;
     }
 
+    /** An instant that makes a creature untouchable for the turn: hexproof, shroud, protection, "can't be the target". */
+    private static boolean givesHexproof(final SpellAbility spell) {
+        for (SpellAbility sa = spell; sa != null; sa = sa.getSubAbility()) {
+            final String kw = sa.getParamOrDefault("KW", "");
+            if (sa.getApi() == forge.game.ability.ApiType.Pump && (kw.contains("Hexproof") || kw.contains("Shroud")
+                    || kw.contains("Protection from each color"))) {
+                return true;
+            }
+            if (sa.getApi() == forge.game.ability.ApiType.Effect && sa.getParamOrDefault("StaticAbilities", "").contains("CantTarget")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A removal spell, an exiling trigger or a hostile Aura of the opponent aimed at the commander: the hexproof instant
+     * in hand answers it. Tifa was exiled or destroyed 40 times in 50 games with Royal Treatment, Hapatra's Mark and
+     * Tamiyo's Safekeeping in hand for 35-46 turns each (cast once or twice).
+     */
+    static SpellAbility shield(final Player ai, final List<SpellAbility> all) {
+        if (V1 || OswaldPilot.active(ai) || ai.getGame().getStack().isEmpty()) {
+            return null;
+        }
+        final SpellAbility top = ai.getGame().getStack().peekAbility();
+        if (top == null || top.getActivatingPlayer() == null || !top.getActivatingPlayer().isOpponentOf(ai) || !top.usesTargeting()) {
+            return null;
+        }
+        final forge.game.ability.ApiType api = top.getApi();
+        if (api != forge.game.ability.ApiType.Destroy && api != forge.game.ability.ApiType.ChangeZone && api != forge.game.ability.ApiType.Attach
+                && api != forge.game.ability.ApiType.DealDamage && api != forge.game.ability.ApiType.GainControl
+                && api != forge.game.ability.ApiType.Animate && api != forge.game.ability.ApiType.Sacrifice) {
+            return null;
+        }
+        Card mine = null;
+        for (final Card t : top.getTargets().getTargetCards()) {
+            if (t.getController() == ai && t.isCreature() && t.isInPlay() && ai.getCommanders().contains(t)) {
+                mine = t;
+            }
+        }
+        if (mine == null) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || !h.isInstant() || !sa.usesTargeting() || !givesHexproof(sa)) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            sa.resetTargets();
+            if (sa.costHasManaX()) {
+                sa.setXManaCostPaid(0);
+            }
+            if (sa.canTarget(mine) && sa.getTargets().add(mine) && OswaldPilot.playable(ai, sa)
+                    && TURBO_TRIES.merge(ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn() + ":s" + h.getId() + ":" + top.getId(),
+                            1, Integer::sum) <= 1) {
+                log(ai, h.getName() + " protects " + mine.getName() + " from " + top.getHostCard().getName());
+                return sa;
+            }
+            sa.resetTargets();
+        }
+        return null;
+    }
+
+    /** A meta deck that owns both the Grindstone and Painter's Servant (Emry): the same kill Oswald has. */
+    static boolean ownsKill(final Player ai) {
+        boolean grind = false;
+        boolean servant = false;
+        for (final Card c : ai.getCardsIn(java.util.Arrays.asList(ZoneType.Library, ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard))) {
+            grind |= OswaldPilot.GRINDSTONE.equals(c.getName());
+            servant |= OswaldPilot.SERVANT.equals(c.getName());
+        }
+        return grind && servant;
+    }
+
+    /**
+     * Emry's deck has the Grindstone and Painter's Servant too and the default AI never put them together (the
+     * Grindstone was activated 18 times in 25 games for two cards each): with both on the table the Grindstone mills
+     * the opponent out; in the own main phase the piece in hand comes down first.
+     */
+    static SpellAbility ownKill(final Player ai, final List<SpellAbility> all) {
+        if (V1 || !ownsKill(ai)) {
+            return null;
+        }
+        final Card grind = inPlay(ai, OswaldPilot.GRINDSTONE);
+        final Card servant = inPlay(ai, OswaldPilot.SERVANT);
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        final String key = ai.getGame().getId() + ":" + ph.getTurn() + ":" + ph.getPhase() + ":k";
+        if (grind != null && servant != null && !grind.isTapped()) {
+            for (final SpellAbility sa : all) {
+                if (sa != null && sa.getHostCard() == grind && sa.isAbility() && !sa.isManaAbility() && OswaldPilot.targetOpponent(ai, sa)
+                        && OswaldPilot.playable(ai, sa) && TURBO_TRIES.merge(key + grind.getId(), 1, Integer::sum) <= 2) {
+                    log(ai, "KILL: its own Grindstone with Painter's Servant");
+                    return sa;
+                }
+            }
+        }
+        if (!ph.isPlayerTurn(ai) || !(ph.is(PhaseType.MAIN1) || ph.is(PhaseType.MAIN2)) || !ai.getGame().getStack().isEmpty()) {
+            return null;
+        }
+        for (final String piece : grind == null ? new String[] {OswaldPilot.GRINDSTONE, OswaldPilot.SERVANT}
+                : new String[] {OswaldPilot.SERVANT}) {
+            if (inPlay(ai, piece) != null) {
+                continue;
+            }
+            for (final SpellAbility sa : all) {
+                final Card h = sa == null ? null : sa.getHostCard();
+                if (h != null && sa.isSpell() && piece.equals(h.getName()) && h.isInZone(ZoneType.Hand) && OswaldPilot.playable(ai, sa)
+                        && TURBO_TRIES.merge(key + h.getId(), 1, Integer::sum) <= 2) {
+                    log(ai, piece + " comes down: a piece of its own kill");
+                    return sa;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A tutor of a deck with its own Grindstone kill finds the piece it does not have yet. */
+    private static Card killPick(final Player ai, final SpellAbility sa, final Iterable<Card> options) {
+        final String dest = sa.getParamOrDefault("Destination", "");
+        if (V1 || !("Hand".equals(dest) || "Battlefield".equals(dest)) || !ownsKill(ai)) {
+            return null;
+        }
+        final boolean grind = inPlay(ai, OswaldPilot.GRINDSTONE) != null || holds(ai, OswaldPilot.GRINDSTONE);
+        final boolean servant = inPlay(ai, OswaldPilot.SERVANT) != null || holds(ai, OswaldPilot.SERVANT);
+        for (final String piece : new String[] {grind ? null : OswaldPilot.GRINDSTONE, servant ? null : OswaldPilot.SERVANT}) {
+            for (final Card c : options) {
+                if (piece != null && piece.equals(c.getName()) && c.getOwner() == ai) {
+                    log(ai, sa.getHostCard().getName() + " finds " + piece + " for its own kill");
+                    return c;
+                }
+            }
+        }
+        return null;
+    }
+
     private static final Map<Game, Card> ETB_ON = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     /** The "when this enters, exile or destroy target ..." ability of a permanent, or null. */
@@ -1035,6 +1180,64 @@ public final class MetaPilot {
         return null;
     }
 
+    private static final List<String> FLASH_VALUE = java.util.Arrays.asList("Atraxa, Grand Unifier", "Ashen Rider",
+            "Archon of Cruelty", "Worldspine Wurm", "Woodfall Primus", "Vaultborn Tyrant", "Agent of Treachery",
+            "Etali, Primal Conqueror", "Angel of Indemnity", "Astral Dragon");
+
+    private static Card flashCreature(final Player ai, final Iterable<Card> options) {
+        for (final String name : FLASH_VALUE) {
+            for (final Card c : options) {
+                if (name.equals(c.getName()) && c.getOwner() == ai) {
+                    return c;
+                }
+            }
+        }
+        for (final String name : FATTIES) {
+            for (final Card c : options) {
+                if (name.equals(c.getName()) && c.getOwner() == ai) {
+                    return c;
+                }
+            }
+        }
+        return fattyInHand(ai, options);
+    }
+
+    /**
+     * Flash (AI:RemoveDeck:All, held 29 turns and never cast by Terra) with a giant in hand: the giant enters, its
+     * trigger resolves, and it goes to the graveyard for Animate Dead. Cast in the first main phase when a reanimation
+     * spell in hand can follow with the mana left, or when the giant's enter trigger alone is worth the card.
+     */
+    static SpellAbility flash(final Player ai, final List<SpellAbility> all) {
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (V1 || !ph.isPlayerTurn(ai) || !ph.is(PhaseType.MAIN1) || !ai.getGame().getStack().isEmpty() || !holds(ai, "Flash")) {
+            return null;
+        }
+        final Card giant = flashCreature(ai, ai.getCardsIn(ZoneType.Hand));
+        if (giant == null) {
+            return null;
+        }
+        final int mana = ComputerUtilMana.getAvailableManaEstimate(ai);
+        boolean follow = FLASH_VALUE.contains(giant.getName());
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            follow |= REANIMATION.contains(c.getName()) && mana >= 2 + c.getCMC();
+        }
+        if (!follow) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !"Flash".equals(h.getName()) || !h.isInZone(ZoneType.Hand)) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay() && once(ai, "Flash")) {
+                log(ai, "Flash puts " + giant.getName() + " in play: its trigger now, the graveyard next");
+                return sa;
+            }
+        }
+        return null;
+    }
+
     static final String TIFA = "Tifa Lockhart";
 
     /** Tifa in play, able to attack this turn, with a land drop still to make: the turn of the doubled punch. */
@@ -1106,6 +1309,14 @@ public final class MetaPilot {
         if (answer != null) {
             return answer;
         }
+        final SpellAbility shield = shield(ai, all);
+        if (shield != null) {
+            return shield;
+        }
+        final SpellAbility kill = ownKill(ai, all);
+        if (kill != null) {
+            return kill;
+        }
         final SpellAbility sacHate = sacHate(ai, all);
         if (sacHate != null) {
             return sacHate;
@@ -1153,6 +1364,10 @@ public final class MetaPilot {
         final SpellAbility breach = breach(ai, all);
         if (breach != null) {
             return breach;
+        }
+        final SpellAbility flash = flash(ai, all);
+        if (flash != null) {
+            return flash;
         }
         final SpellAbility punch = tifaPump(ai, all);
         if (punch != null) {
@@ -1364,6 +1579,19 @@ public final class MetaPilot {
         if (chain.isEmpty() || have < need) {
             return null;
         }
+        if (!V1 && !floating) {
+            // the rituals make red mana: the other colours of the commander must come from what the rituals leave
+            int first = Integer.MAX_VALUE;
+            for (final SpellAbility r : chain) {
+                first = Math.min(first, ritualCosts(r.getHostCard().getName()));
+            }
+            final int spare = ComputerUtilMana.getAvailableManaEstimate(ai, false) - first; // the later rituals go on red mana
+            final forge.card.ColorSet colors = commander.getHostCard().getColor();
+            final int others = colors.countColors() - (colors.hasRed() ? 1 : 0);
+            if (others > 0 && spare < others) {
+                return null;
+            }
+        }
         for (final SpellAbility sa : chain) {
             sa.setActivatingPlayer(ai);
             if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
@@ -1516,6 +1744,13 @@ public final class MetaPilot {
         final Card hate = hatePick(ai, sa, options);
         if (hate != null) {
             return hate;
+        }
+        final Card piece = killPick(ai, sa, options);
+        if (piece != null) {
+            return piece;
+        }
+        if (!V1 && "Flash".equals(host)) {
+            return flashCreature(ai, options);
         }
         if (!V1 && BREACH.equals(host)) {
             final Card fatty = fattyInHand(ai, options);
