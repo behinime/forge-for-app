@@ -1822,13 +1822,21 @@ public final class OswaldPilot {
      * for nothing, and without the Greaves the Mithril Coat is equipped on him for three when no kill is possible this
      * turn (he is not legendary, so the Coat does not attach by itself).
      */
+    /** The Grindstone on the table or in hand: with the Servant in play the kill is a turn away. */
+    static boolean killNear(final Player ai) {
+        return mine(ai, GRINDSTONE) != null || inHand(ai, GRINDSTONE) != null;
+    }
+
     static SpellAbility guardServant(final Player ai, final List<SpellAbility> all) {
         final Card servant = mine(ai, SERVANT);
         if (servant == null) {
             return null;
         }
         final Card greaves = mine(ai, "Lightning Greaves");
-        if (greaves != null) {
+        final Card oswaldNow = mine(ai, OSWALD);
+        // Simone: the Greaves leave Oswald only to protect the Servant with the kill a turn away (the Grindstone on
+        // the table or in hand); Greaves that Oswald does not wear go on the Servant freely
+        if (greaves != null && (killNear(ai) || oswaldNow == null)) {
             if (servant.equals(greaves.getEquipping())) {
                 return null;
             }
@@ -1865,8 +1873,8 @@ public final class OswaldPilot {
                 || mine(ai, "Skrelv, Defector Mite") != null || inHand(ai, "Mithril Coat") != null;
         final Card other = mine(ai, "Swiftfoot Boots") != null ? mine(ai, "Swiftfoot Boots") : mine(ai, "Lavaspur Boots");
         final Card servantNow = mine(ai, SERVANT);
-        // the Greaves that went to the Servant stay there
-        final Card greaves = servantNow != null ? null : mine(ai, "Lightning Greaves");
+        // the Greaves that went to the Servant stay there while the kill is near; otherwise they are Oswald's
+        final Card greaves = servantNow != null && killNear(ai) ? null : mine(ai, "Lightning Greaves");
         final Card boots;
         if (oswald != null && (other != null && oswald.equals(other.getEquipping())
                 || greaves != null && oswald.equals(greaves.getEquipping()))) {

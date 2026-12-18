@@ -1067,10 +1067,23 @@ public class OswaldPilotTest extends FlatMcTestBase {
         put("Plains", ai, ZoneType.Battlefield);
         put("Painter's Servant", ai, ZoneType.Battlefield);
         put("Lightning Greaves", ai, ZoneType.Battlefield);
+        put("Grindstone", ai, ZoneType.Hand);
         at(PhaseType.MAIN1, ai);
         final SpellAbility sa = OswaldPilot.guardServant(ai, plays());
         AssertJUnit.assertEquals("Lightning Greaves", hostOf(sa));
         AssertJUnit.assertEquals("Painter's Servant", sa.getTargets().getFirstTargetedCard().getName());
+    }
+
+    @Test
+    public void theGreavesLeaveOswaldOnlyWithTheKillNear() {
+        put("Plains", ai, ZoneType.Battlefield);
+        put("Painter's Servant", ai, ZoneType.Battlefield);
+        final Card greaves = put("Lightning Greaves", ai, ZoneType.Battlefield);
+        greaves.attachToEntity(oswald, null);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("nothing", hostOf(OswaldPilot.guardServant(ai, plays())));
+        put("Grindstone", ai, ZoneType.Hand);
+        AssertJUnit.assertEquals("Lightning Greaves", hostOf(OswaldPilot.guardServant(ai, plays())));
     }
 
     @Test
