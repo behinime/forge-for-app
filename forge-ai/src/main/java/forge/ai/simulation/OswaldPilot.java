@@ -640,7 +640,7 @@ public final class OswaldPilot {
     }
 
     /** The cheap cards that leave a token or a body behind: each is a step for Oswald, and two when the token stays. */
-    static final List<String> SETUP = Arrays.asList("Prized Statue", "Gleaming Barrier", "Assembly Specialist", "Thraben Inspector",
+    static final List<String> SETUP = Arrays.asList("Ichor Wellspring", "Prized Statue", "Gleaming Barrier", "Assembly Specialist", "Thraben Inspector",
             "Novice Inspector", "Nesting Bot", "Market Gnome");
 
     /**
