@@ -29,9 +29,14 @@
       <button class="chip" data-v="Cautious">Facile</button>
       <button class="chip" data-v="Default">Normale</button>
       <button class="chip" data-v="Hard">Difficile</button>
+      <button class="chip" data-v="Experimental">Esperta</button>
     </div>
+    <div id="aiNote" class="note" style="padding-top:0"></div>
     <div class="sec">Ultime partite <small id="recSum"></small></div>
     <div id="recent" class="list"></div>
+    <div class="sec">Partite salvate per allenare l'IA <small id="logSum"></small></div>
+    <div class="note" style="padding-top:0">Ogni partita viene salvata con il registro delle mosse e i pensieri dell'IA. Esporta il file e mandalo in chat per migliorare il pilota.</div>
+    <div class="grid2" style="padding:0 16px 8px"><button class="btn b-ghost sm" id="logExport">Esporta partite</button><button class="btn b-ghost sm" id="logClear">Svuota</button></div>
     <div id="engineStatus" class="note"></div>
   </div>
   <div class="dock">
@@ -102,5 +107,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="sample-decks.js"></script>
+<script src="meta-decks.js"></script>
 <script src="app.js"></script>
 </body></html>

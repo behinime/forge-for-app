@@ -15,7 +15,7 @@ public class BotDriver {
         Random rnd = new Random(seed);
         forge.util.MyRandom.setRandom(new Random(seed));
         BlockingQueue<String> q = new LinkedBlockingQueue<>();
-        ArenaMatch.start(d1, d2, "Tu", "Default", q::add);
+        ArenaMatch.start(d1, d2, "Tu", System.getProperty("prof", "Default"), q::add);
         Map<String,Integer> kinds = new TreeMap<>();
         Set<String> prompts = new TreeSet<>();
         long t0 = System.currentTimeMillis(); int actions = 0; JsonObject last = null; int idle = 0;

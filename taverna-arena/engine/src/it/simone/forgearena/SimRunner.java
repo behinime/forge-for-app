@@ -30,6 +30,7 @@ public final class SimRunner {
                 w.write("DECKGEN_CARDBASED=false\nUI_LANGUAGE=it-IT\n");
             } catch (java.io.IOException e) { throw new RuntimeException(e); }
         }
+        GameRecorder.init(new java.io.File(assetsDir).getParent());
         GuiBase.setInterface(new ArenaGui(assetsDir));
         FModel.initialize(null, null);
         forge.localinstance.properties.ForgePreferences fp = FModel.getPreferences();

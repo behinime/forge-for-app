@@ -16,8 +16,18 @@ const Bridge = isAndroid ? {
   prepare() { Arena.prepare(); },
   start(my, ai, prof) { Arena.start(my, ai, prof); },
   action(o) { Arena.action(JSON.stringify(o)); },
-  cardInfo(names) { return Promise.resolve(JSON.parse(Arena.cardInfo(JSON.stringify(names)))); }
+  cardInfo(names) { return Promise.resolve(JSON.parse(Arena.cardInfo(JSON.stringify(names)))); },
+  trained(deck) { try { return Promise.resolve(!!(Arena.trained && Arena.trained(deck))); } catch (e) { return Promise.resolve(false); } },
+  logCount() { try { return Promise.resolve(Arena.logCount ? Arena.logCount() : 0); } catch (e) { return Promise.resolve(0); } },
+  exportLogs() { if (Arena.exportLogs) Arena.exportLogs(); },
+  clearLogs() { try { return Promise.resolve(Arena.clearLogs ? Arena.clearLogs() : 0); } catch (e) { return Promise.resolve(0); } },
+  note(text) { try { if (Arena.note) Arena.note(text); } catch (e) {} }
 } : {
+  trained(deck) { return this.post({fn: 'trained', deck}).then(r => r.json()).catch(() => false); },
+  logCount() { return this.post({fn: 'logCount'}).then(r => r.json()).catch(() => 0); },
+  exportLogs() { this.post({fn: 'exportLogs'}).then(r => r.json()).then(v => window.onLogsExported(String(v))).catch(() => window.onLogsExported('errore')); },
+  clearLogs() { return this.post({fn: 'clearLogs'}).then(r => r.json()).catch(() => 0); },
+  note(text) { this.post({fn: 'note', text}); },
   prepare() { setTimeout(() => window.onReady('motore di prova'), 50); this.poll(); },
   post(o) { return fetch('/api/call', {method: 'POST', body: JSON.stringify(o)}); },
   start(my, ai, prof) { this.post({fn: 'start', my, ai, profile: prof}); },
@@ -57,6 +67,8 @@ function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = typeof c
 /* ------------------------------------------------------------------ data */
 let decks = LS.get('ta_decks_v1', null);
 if (!decks) { decks = (window.SAMPLE_DECKS || []).map(d => ({...d, sample: true})); LS.set('ta_decks_v1', decks); }
+// once: the decks the expert AI was trained on (Oswald and the metagame) join the list; they can be deleted like any other
+if (!LS.get('ta_meta_v1', false)) { (window.META_DECKS || []).forEach(d => { if (!decks.some(x => x.id === d.id)) decks.push(JSON.parse(JSON.stringify(d))); }); LS.set('ta_decks_v1', decks); LS.set('ta_meta_v1', true); }
 decks.forEach(d => { if (d.sample) d.cards.forEach(c => { if (c.q === 62 && /^(Mountain|Forest)$/.test(c.n)) c.q = 60; }); });
 const settings = Object.assign({mine: decks[0] && decks[0].id, ai: decks[1] && decks[1].id, level: 'Default'}, LS.get('ta_settings_v1', {}));
 let history = LS.get('ta_hist_v1', []);
@@ -108,8 +120,32 @@ async function sfPrints(name) {
 const namedImg = n => SF + '/cards/named?format=image&version=normal&exact=' + encodeURIComponent(n.split(' // ')[0]);
 
 /* ------------------------------------------------------------------ home */
-const LEVELS = {Cautious: 'Facile', Default: 'Normale', Hard: 'Difficile'};
+const LEVELS = {Cautious: 'Facile', Default: 'Normale', Hard: 'Difficile', Experimental: 'Esperta'};
+// once: the expert level becomes the choice of who already had the app (it can be changed back at any time)
+if (!LS.get('ta_expert_v1', false)) { settings.level = 'Experimental'; LS.set('ta_expert_v1', true); LS.set('ta_settings_v1', settings); }
+let trainedSeq = 0;
+function renderAiNote() {
+  const a = deckById(settings.ai), el = $('#aiNote'), seq = ++trainedSeq;
+  if (!el) return;
+  if (settings.level !== 'Experimental') { el.textContent = ''; return; }
+  el.textContent = "Esperta: l'IA cerca le mosse in profondità. È più lenta a pensare.";
+  if (!engineReady || !a || !hasCmdr(a)) return;
+  Bridge.trained(forgeDeckText(a)).then(t => {
+    if (seq !== trainedSeq) return;
+    el.textContent = t ? `Esperta: l'IA conosce ${cmdrOf(a)} e lo gioca con il pilota allenato. È più lenta a pensare.`
+      : `Esperta: ${cmdrOf(a) || 'questo mazzo'} non è tra i mazzi allenati, l'IA usa la ricerca generica. È più lenta a pensare.`;
+  });
+}
+function renderLogs() {
+  if (!engineReady) return;
+  Bridge.logCount().then(n => { $('#logSum').textContent = n ? `${n} salvate` : 'nessuna'; $('#logExport').disabled = !n; $('#logClear').disabled = !n; });
+}
+window.onLogsExported = s => {
+  if (/^ok:/.test(s)) toast(`Esportate ${s.slice(3)} partite. Manda il file zip in chat.`, 4200);
+  else if (s !== 'annullato') toast('Esportazione non riuscita: ' + s, 4200);
+};
 function renderHome() {
+  renderAiNote(); renderLogs();
   const m = deckById(settings.mine), a = deckById(settings.ai);
   $('#myDeckName').textContent = m ? m.name : 'Scegli un mazzo';
   $('#myDeckCmdr').textContent = m ? cmdrOf(m) : 'tocca per scegliere';
@@ -130,6 +166,13 @@ function renderHome() {
 $$('#aiLevel .chip').forEach(c => c.onclick = () => { settings.level = c.dataset.v; saveSettings(); renderHome(); });
 $('#pickMine').onclick = () => pickDeck('Il tuo mazzo', id => { settings.mine = id; saveSettings(); renderHome(); });
 $('#pickAi').onclick = () => pickDeck("Mazzo dell'IA", id => { settings.ai = id; saveSettings(); renderHome(); });
+$('#logExport').onclick = () => Bridge.exportLogs();
+$('#logClear').onclick = () => openSheet(`<div class="sh-head"><h2>Svuoti le partite salvate?</h2><p>I file già esportati restano dove li hai messi. Quelli nell'app vengono cancellati.</p></div>
+  <div class="sh-foot"><div class="grid2"><button class="btn b-ghost sm" id="lcNo">No</button><button class="btn b-main sm" id="lcYes">Svuota</button></div></div>`);
+document.addEventListener('click', e => {
+  if (e.target.id === 'lcNo') closeSheet();
+  if (e.target.id === 'lcYes') { closeSheet(); Bridge.clearLogs().then(n => { toast(`${n} partite cancellate.`); renderLogs(); }); }
+});
 $('#goDecks').onclick = () => { renderDecks(); show('scrDecks'); };
 $('#goRules').onclick = () => openSheet(`<div class="sh-head"><h2>Come si gioca</h2></div><div class="sh-body" style="font-size:14.5px;line-height:1.45">
 <p>• Le carte che puoi usare adesso hanno il <b style="color:#8fe08f">bordo verde</b>: toccale per giocarle o attivarle.</p><br>
@@ -1876,10 +1919,12 @@ function gameOver(m) {
   closeSheet();
   const o = document.createElement('div'); o.className = 'over';
   o.innerHTML = `<div class="panel box"><span class="kicker">Turno ${m.turn}</span><h2>${r === 'w' ? 'Hai vinto!' : r === 'l' ? 'Hai perso' : 'Pareggio'}</h2><p class="note" style="padding:0 0 14px">${r === 'w' ? "L'IA è a terra. Un'altra?" : r === 'l' ? "L'IA ha avuto la meglio. Rivincita?" : 'Nessun vincitore. Rivincita?'}</p>
+    <textarea id="ovNote" rows="2" placeholder="Nota per allenare l'IA (facoltativa): cosa ha sbagliato, cosa ha fatto bene" style="width:100%;box-sizing:border-box;margin:0 0 12px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:inherit;font:inherit;font-size:13.5px;resize:none"></textarea>
     <div class="grid2"><button class="btn b-ghost sm" id="ovHome">Home</button><button class="btn b-main sm" id="ovAgain">Rivincita</button></div></div>`;
   document.body.appendChild(o);
-  $('#ovHome').onclick = () => { o.remove(); show('scrHome', false); hist.length = 0; renderHome(); };
-  $('#ovAgain').onclick = () => { o.remove(); startGame(); };
+  const saveNote = () => { const t = ($('#ovNote') || {}).value; if (t && t.trim()) Bridge.note(t.trim()); };
+  $('#ovHome').onclick = () => { saveNote(); o.remove(); show('scrHome', false); hist.length = 0; renderHome(); };
+  $('#ovAgain').onclick = () => { saveNote(); o.remove(); startGame(); };
 }
 
 window.addEventListener('resize', () => { if (cur === 'scrGame' && G) renderGame(); });

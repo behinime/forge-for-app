@@ -22,6 +22,10 @@ public final class ArenaMatch {
     public static synchronized void start(String myDeck, String aiDeck, String myName, String aiProfile, WebGuiGame.Transport transport) {
         if (gui != null) { try { gui.releasePending(); gui.concedeIfRunning(); gui.releasePending(); } catch (Throwable ignored) { } }
         if (current != null) { try { current.endCurrentGame(); } catch (Throwable ignored) { } }
+        // "Experimental" is the expert level: Forge's search AI plus the pilots trained deck by deck
+        final boolean expert = "Experimental".equals(aiProfile);
+        forge.ai.simulation.MetaPilot.enabled = expert;
+        GameRecorder.begin(myDeck, aiDeck, aiProfile == null || aiProfile.isEmpty() ? "Default" : aiProfile, expert && trained(aiDeck), VERSION);
         GameType type = GameType.DuelCommander;
         GameRules rules = new GameRules(type);
         rules.setAppliedVariants(EnumSet.of(type));
@@ -43,6 +47,17 @@ public final class ArenaMatch {
             if (cur != null) { try { cur.sendError(ex); cur.message("La partita si è bloccata per un errore del motore. Puoi abbandonarla e iniziarne un'altra.", ""); } catch (Throwable ignored) { } }
         });
         m.startMatch(rules, EnumSet.of(type), Arrays.asList(human, ai), human, g);
+        GameRecorder.attach(m.getGame());
+    }
+
+    public static final String VERSION = "2.11";
+
+    /** True when the deck's commander is one the pilots were trained on (Oswald and the metagame decks). */
+    public static boolean trained(String deckText) {
+        for (String c : GameRecorder.commander(deckText).split(" \\+ ")) {
+            if (forge.ai.simulation.MetaPilot.knows(c.trim())) return true;
+        }
+        return false;
     }
 
     public static void action(String json) {

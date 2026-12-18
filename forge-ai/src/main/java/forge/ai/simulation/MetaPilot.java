@@ -102,9 +102,17 @@ public final class MetaPilot {
         deck("Toph, Greatest Earthbender", aggro, Cast.ON_CURVE);
     }
 
+    /** Off: the AI plays every deck with the plain profile, as if the pilots were not there (the app's lower levels). */
+    public static volatile boolean enabled = true;
+
+    /** A commander whose deck one of the pilots was trained on. */
+    public static boolean knows(final String commander) {
+        return DECKS.containsKey(commander) || OswaldPilot.OSWALD.equals(commander);
+    }
+
     /** The metagame deck of the player, by its commander (the first one that is known), or null. */
     public static Deck of(final Player player) {
-        if (player == null) {
+        if (player == null || !enabled) {
             return null;
         }
         for (final Card c : player.getCommanders()) {

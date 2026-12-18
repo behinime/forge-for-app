@@ -147,7 +147,7 @@ public final class OswaldPilot {
     // ------------------------------------------------------------------------------------ who is playing
 
     public static boolean active(final Player ai) {
-        if (ai == null) {
+        if (ai == null || !MetaPilot.enabled) {
             return false;
         }
         for (final Card c : ai.getCommanders()) {

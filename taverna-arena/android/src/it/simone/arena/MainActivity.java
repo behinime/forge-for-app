@@ -21,7 +21,7 @@ import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
-    static final String RES_VERSION = "9";
+    static final String RES_VERSION = "10";
     WebView web;
 
     @Override
@@ -114,6 +114,23 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> web.evaluateJavascript("window.onArena(" + JSONObject.quote(json) + ")", null));
     }
 
+    static final int REQ_EXPORT = 41;
+
+    /** The person chose where to save the zip of the saved games: write it there. */
+    @Override
+    protected void onActivityResult(int req, int res, android.content.Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_EXPORT) return;
+        if (res != RESULT_OK || data == null || data.getData() == null) { js("onLogsExported", "annullato"); return; }
+        final Uri uri = data.getData();
+        new Thread(() -> {
+            try (OutputStream o = getContentResolver().openOutputStream(uri)) {
+                int n = it.simone.forgearena.GameRecorder.export(o);
+                js("onLogsExported", "ok:" + n);
+            } catch (Throwable t) { js("onLogsExported", "errore: " + t); }
+        }, "export").start();
+    }
+
     @Override
     public void onBackPressed() {
         web.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack()", v -> {
@@ -149,6 +166,39 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void action(final String json) {
             it.simone.forgearena.ArenaMatch.action(json);
+        }
+
+        @JavascriptInterface
+        public boolean trained(final String deck) {
+            try { return it.simone.forgearena.ArenaMatch.trained(deck); } catch (Throwable t) { return false; }
+        }
+
+        @JavascriptInterface
+        public int logCount() {
+            try { return it.simone.forgearena.GameRecorder.count(); } catch (Throwable t) { return 0; }
+        }
+
+        @JavascriptInterface
+        public void exportLogs() {
+            runOnUiThread(() -> {
+                try {
+                    android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                    i.setType("application/zip");
+                    i.putExtra(android.content.Intent.EXTRA_TITLE, "taverna-arena-partite-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".zip");
+                    startActivityForResult(i, REQ_EXPORT);
+                } catch (Throwable t) { js("onLogsExported", "errore: " + t); }
+            });
+        }
+
+        @JavascriptInterface
+        public int clearLogs() {
+            try { return it.simone.forgearena.GameRecorder.clear(); } catch (Throwable t) { return 0; }
+        }
+
+        @JavascriptInterface
+        public void note(final String text) {
+            try { it.simone.forgearena.GameRecorder.note(text); } catch (Throwable ignored) { }
         }
 
         @JavascriptInterface

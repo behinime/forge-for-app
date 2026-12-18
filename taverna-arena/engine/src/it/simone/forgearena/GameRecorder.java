@@ -1,0 +1,242 @@
+package it.simone.forgearena;
+
+import forge.game.Game;
+import forge.game.GameLogEntry;
+import forge.game.GameLogEntryType;
+import forge.game.card.Card;
+import forge.game.player.Player;
+import forge.game.zone.ZoneType;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * Saves every game to a text file: the two decks, the engine's log line by line, the thoughts the AI pilots print
+ * while they decide, the hands at the start of each turn and the result. The files are the material from which
+ * the pilots are improved later, so they are written as the game goes: a game that is cut short is kept too.
+ */
+public final class GameRecorder {
+    /** Bump when the layout of the file changes, so the reading tools can tell. */
+    static final int FORMAT = 1;
+    static final int KEEP = 400;
+    private static File dir;
+    private static PrintStream realOut;
+    private static volatile GameRecorder current;
+
+    private final File file;
+    private Writer out;
+    private Game game;
+    private int written;
+    private boolean closed;
+
+    /** Where the files go; also turns the pilots' printing on and listens to it. Call before any AI class loads. */
+    public static synchronized void init(String baseDir) {
+        if (dir != null) return;
+        dir = new File(baseDir, "partite");
+        dir.mkdirs();
+        System.setProperty("oswald.log", "1");
+        realOut = System.out;
+        System.setOut(new PrintStream(new OutputStream() {
+            private final ByteArrayOutputStream line = new ByteArrayOutputStream();
+            @Override public synchronized void write(int b) {
+                if (b == '\n') {
+                    String s = new String(line.toByteArray(), StandardCharsets.UTF_8);
+                    line.reset();
+                    GameRecorder r = current;
+                    if (r != null && (s.startsWith("[Oswald]") || s.startsWith("[Meta]"))) r.line("P " + s);
+                    else realOut.println(s);
+                } else if (b != '\r') line.write(b);
+            }
+        }, true));
+    }
+
+    public static File dir() { return dir; }
+
+    public static synchronized int count() {
+        File[] f = dir == null ? null : dir.listFiles((d, n) -> n.endsWith(".txt"));
+        return f == null ? 0 : f.length;
+    }
+
+    /** Starts the file of a new game; the previous one, if still open, is closed as it stands. */
+    public static synchronized void begin(String myDeck, String aiDeck, String profile, boolean pilots, String version) {
+        end("interrotta");
+        if (dir == null) return;
+        prune();
+        String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date());
+        GameRecorder r = new GameRecorder(new File(dir, "partita-" + stamp + ".txt"));
+        try {
+            r.out = new OutputStreamWriter(new FileOutputStream(r.file), StandardCharsets.UTF_8);
+            r.raw("# Taverna Arena, partita salvata\nformato=" + FORMAT + "\napp=" + version + "\ndata=" + stamp
+                    + "\nprofilo=" + profile + "\npiloti=" + pilots + "\ncomandante_umano=" + commander(myDeck)
+                    + "\ncomandante_ia=" + commander(aiDeck) + "\n\n[MAZZO UMANO]\n" + myDeck.trim()
+                    + "\n\n[MAZZO IA]\n" + aiDeck.trim()
+                    + "\n\n[EVENTI]\n# L = registro del motore, P = pensiero del pilota, S = stato a inizio turno\n");
+            r.flush();
+            current = r;
+        } catch (IOException e) { current = null; }
+    }
+
+    /** Follows the game's log from now on. */
+    public static void attach(Game g) {
+        GameRecorder r = current;
+        if (r == null || g == null) return;
+        r.game = g;
+        g.getGameLog().addObserver((o, arg) -> r.pump());
+        r.pump();
+    }
+
+    /** Closes the file with the result. Safe to call twice. */
+    public static synchronized void end(String how) {
+        GameRecorder r = current;
+        current = null;
+        if (r != null) r.close(how);
+    }
+
+    /** One zip with every saved game, written to the stream (the page's "Esporta"). */
+    public static synchronized int export(OutputStream to) throws IOException {
+        File[] files = dir == null ? null : dir.listFiles((d, n) -> n.endsWith(".txt"));
+        int n = 0;
+        try (ZipOutputStream z = new ZipOutputStream(to)) {
+            if (files != null) {
+                Arrays.sort(files);
+                byte[] buf = new byte[1 << 15];
+                for (File f : files) {
+                    GameRecorder r = current;
+                    if (r != null && r.file.equals(f)) r.flush();
+                    z.putNextEntry(new ZipEntry(f.getName()));
+                    try (InputStream in = new FileInputStream(f)) { int k; while ((k = in.read(buf)) > 0) z.write(buf, 0, k); }
+                    z.closeEntry();
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    /** Deletes the saved games (after an export, when the person asks). */
+    public static synchronized int clear() {
+        File[] files = dir == null ? null : dir.listFiles((d, n) -> n.endsWith(".txt"));
+        int n = 0;
+        if (files != null) for (File f : files) {
+            GameRecorder r = current;
+            if (r != null && r.file.equals(f)) continue;
+            if (f.delete()) n++;
+        }
+        return n;
+    }
+
+    /** A note of the person about the game just played: appended to the newest file. */
+    public static synchronized void note(String text) {
+        File[] files = dir == null ? null : dir.listFiles((d, n) -> n.endsWith(".txt"));
+        if (files == null || files.length == 0 || text == null || text.trim().isEmpty()) return;
+        Arrays.sort(files);
+        GameRecorder r = current;
+        if (r != null) { r.line("N " + text.trim().replace('\n', ' ')); return; }
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(files[files.length - 1], true), StandardCharsets.UTF_8)) {
+            w.write("\n[NOTA]\n" + text.trim() + "\n");
+        } catch (IOException ignored) { }
+    }
+
+    static String commander(String deck) {
+        boolean in = false;
+        StringBuilder sb = new StringBuilder();
+        for (String l : deck.split("\\r?\\n")) {
+            l = l.trim();
+            if (l.startsWith("[")) { in = l.equalsIgnoreCase("[Commander]"); continue; }
+            if (!in || l.isEmpty()) continue;
+            String n = l.replaceFirst("^\\d+\\s*x?\\s+", "").replaceFirst("\\|.*$", "").trim();
+            if (sb.length() > 0) sb.append(" + ");
+            sb.append(n);
+        }
+        return sb.toString();
+    }
+
+    private GameRecorder(File file) { this.file = file; }
+
+    private static void prune() {
+        File[] files = dir.listFiles((d, n) -> n.endsWith(".txt"));
+        if (files == null || files.length < KEEP) return;
+        Arrays.sort(files);
+        for (int i = 0; i <= files.length - KEEP; i++) files[i].delete();
+    }
+
+    private synchronized void raw(String s) {
+        if (closed || out == null) return;
+        try { out.write(s); } catch (IOException ignored) { }
+    }
+
+    private synchronized void line(String s) {
+        raw(s + "\n");
+    }
+
+    private synchronized void flush() {
+        try { if (out != null && !closed) out.flush(); } catch (IOException ignored) { }
+    }
+
+    /** Writes the log entries that came since the last call (the engine lists the newest first). */
+    private synchronized void pump() {
+        if (closed || game == null) return;
+        try {
+            List<GameLogEntry> all = game.getGameLog().getLogEntries(null);
+            int fresh = all.size() - written;
+            for (int i = fresh - 1; i >= 0; i--) {
+                GameLogEntry e = all.get(i);
+                line("L " + e.type() + " | " + String.valueOf(e.message()).replace('\n', ' '));
+                if (e.type() == GameLogEntryType.TURN) state();
+            }
+            written = all.size();
+            if (fresh > 0) flush();
+        } catch (Throwable ignored) { }
+    }
+
+    /** Both hands and the table in numbers: what the log alone does not say. */
+    private void state() {
+        try {
+            StringBuilder sb = new StringBuilder("S T").append(game.getPhaseHandler().getTurn());
+            for (Player p : game.getPlayers()) {
+                sb.append(" | ").append(p.getName()).append(" vita=").append(p.getLife())
+                        .append(" terre=").append(p.getLandsInPlay().size())
+                        .append(" mazzo=").append(p.getCardsIn(ZoneType.Library).size()).append(" mano=[");
+                boolean first = true;
+                for (Card c : p.getCardsIn(ZoneType.Hand)) {
+                    if (!first) sb.append("; ");
+                    sb.append(c.getName());
+                    first = false;
+                }
+                sb.append("] tavolo=[");
+                first = true;
+                for (Card c : p.getCardsIn(ZoneType.Battlefield)) {
+                    if (c.isLand()) continue;
+                    if (!first) sb.append("; ");
+                    sb.append(c.getName());
+                    first = false;
+                }
+                sb.append(']');
+            }
+            line(sb.toString());
+        } catch (Throwable ignored) { }
+    }
+
+    private synchronized void close(String how) {
+        if (closed) return;
+        pump();
+        StringBuilder sb = new StringBuilder("\n[ESITO]\nfine=").append(how).append('\n');
+        try {
+            if (game != null) {
+                sb.append("turno=").append(game.getPhaseHandler().getTurn()).append('\n');
+                if (game.getOutcome() != null) {
+                    sb.append("vincitore=").append(game.getOutcome().isDraw() ? "pareggio"
+                            : game.getOutcome().getWinningLobbyPlayer() == null ? "?" : game.getOutcome().getWinningLobbyPlayer().getName()).append('\n');
+                }
+                for (Player p : game.getRegisteredPlayers()) sb.append(p.getName()).append(" vita=").append(p.getLife()).append('\n');
+            }
+        } catch (Throwable ignored) { }
+        raw(sb.toString());
+        try { out.close(); } catch (IOException ignored) { }
+        closed = true;
+    }
+}

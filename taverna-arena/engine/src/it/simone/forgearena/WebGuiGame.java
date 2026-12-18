@@ -981,6 +981,7 @@ public class WebGuiGame extends AbstractGuiGame {
 
     @Override public void finishGame() {
         over = true;
+        GameRecorder.end(conceding ? "abbandonata" : "finita");
         shutdownLater();
         releasePending();
         pushState();

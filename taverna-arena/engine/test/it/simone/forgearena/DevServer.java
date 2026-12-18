@@ -39,6 +39,17 @@ public class DevServer {
                     st.applyToGame(g);
                     ArenaMatch.getGui().refreshField();
                     res = "{\"ok\":true}";
+                } else if (fn.equals("trained")) {
+                    res = String.valueOf(ArenaMatch.trained(o.get("deck").getAsString()));
+                } else if (fn.equals("logCount")) {
+                    res = String.valueOf(GameRecorder.count());
+                } else if (fn.equals("clearLogs")) {
+                    res = String.valueOf(GameRecorder.clear());
+                } else if (fn.equals("note")) {
+                    GameRecorder.note(o.get("text").getAsString());
+                } else if (fn.equals("exportLogs")) {
+                    java.io.File z = new java.io.File(GameRecorder.dir(), "../partite.zip");
+                    try (java.io.OutputStream os = new java.io.FileOutputStream(z)) { res = "\"ok:" + GameRecorder.export(os) + "\""; }
                 } else if (fn.equals("cardInfo")) {
                     res = CardInfo.lookup(o.get("names").getAsString());
                 }
