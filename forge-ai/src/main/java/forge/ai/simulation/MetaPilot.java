@@ -2123,7 +2123,8 @@ public final class MetaPilot {
         if (keepsCounterMana(ai, sa)) {
             return hold(ai, h, "the mana stays open for a counterspell");
         }
-        if (keepsShieldMana(ai, sa)) {
+        // tried and dropped: Tifa 9/50 with the hold against 13/50 without, 12 answers in 53 removals
+        if (System.getProperty("meta.shieldmana") != null && keepsShieldMana(ai, sa)) {
             return hold(ai, h, "the mana of the hexproof instant stays open for the commander");
         }
         if (reanimationWaits(ai, sa)) {
