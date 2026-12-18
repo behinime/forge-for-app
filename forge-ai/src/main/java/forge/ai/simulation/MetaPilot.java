@@ -420,8 +420,10 @@ public final class MetaPilot {
                 continue;
             }
             sa.setActivatingPlayer(ai);
-            if (forge.ai.ComputerUtil.cannotPayPact(ai, sa)) {
-                continue; // Summoner's Pact with three lands lost the game at the next upkeep, 4 times in 25
+            if (forge.ai.ComputerUtil.pactCost(sa) != null && (V1 || forge.ai.ComputerUtil.cannotPayPact(ai, sa)
+                    || ai.getLandsInPlay().size() < 5)) {
+                continue; // Summoner's Pact with three lands lost the game at the next upkeep, 4 times in 25; the
+                // mana of Tinder Wall, Lotus Bloom or a depleted land is not there at the upkeep: five real lands
             }
             if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
                 log(ai, sa.getHostCard().getName() + " at the opponent's end step");
@@ -745,6 +747,29 @@ public final class MetaPilot {
             sa.resetTargets();
         }
         return null;
+    }
+
+    /**
+     * Tifa against Oswald (some fifteen removal spells and exiling artifacts): with her in play and a hexproof instant
+     * in hand, a permanent that would leave less mana than the instant costs waits. Of 45 removals aimed at her in 50
+     * games 8 were answered: the others found her controller tapped out.
+     */
+    static boolean keepsShieldMana(final Player ai, final SpellAbility sa) {
+        final Card h = sa.getHostCard();
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (V1 || !commands(ai, TIFA) || inPlay(ai, TIFA) == null || oswaldOpponent(ai) == null || !sa.isSpell()
+                || !h.isInZone(ZoneType.Hand) || h.isInstant() || h.isLand() || !ph.isPlayerTurn(ai)) {
+            return false;
+        }
+        int shield = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            final SpellAbility first = c.getFirstSpellAbility();
+            if (c.isInstant() && first != null && first.usesTargeting() && givesHexproof(first) && c.getCMC() <= 2
+                    && (shield == 0 || c.getCMC() < shield)) {
+                shield = Math.max(1, c.getCMC());
+            }
+        }
+        return shield > 0 && ComputerUtilMana.getAvailableManaEstimate(ai) - h.getCMC() < shield;
     }
 
     /** A meta deck that owns both the Grindstone and Painter's Servant (Emry): the same kill Oswald has. */
@@ -2097,6 +2122,9 @@ public final class MetaPilot {
         }
         if (keepsCounterMana(ai, sa)) {
             return hold(ai, h, "the mana stays open for a counterspell");
+        }
+        if (keepsShieldMana(ai, sa)) {
+            return hold(ai, h, "the mana of the hexproof instant stays open for the commander");
         }
         if (reanimationWaits(ai, sa)) {
             return hold(ai, h, "the reanimation waits for a creature worth it in the graveyard");
