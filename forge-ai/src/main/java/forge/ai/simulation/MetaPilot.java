@@ -345,6 +345,9 @@ public final class MetaPilot {
      * spell at sorcery speed that would leave less mana than the counterspell costs waits.
      */
     static boolean keepsCounterMana(final Player ai, final SpellAbility sa) {
+        if (!V1 && LoopRunner.tideActive(ai)) {
+            return false; // the turn of High Tide spends everything
+        }
         final Card h = sa.getHostCard();
         if (!sa.isSpell() || h.isLand() || (h.isInstant() || h.hasKeyword(forge.game.keyword.Keyword.FLASH)) && !drawsAtInstantSpeed(sa)
                 || sa.getApi() == forge.game.ability.ApiType.Counter) {
@@ -1423,7 +1426,8 @@ public final class MetaPilot {
         if (heldForTheCombo(ai, sa)) {
             return hold(ai, h, "the last removal waits for Oswald, the Servant or the Grindstone");
         }
-        if (sa.isSpell() && LIER.equals(h.getName()) && h.isInZone(ZoneType.Command) && lierWaits(ai)) {
+        if (sa.isSpell() && LIER.equals(h.getName()) && h.isInZone(ZoneType.Command) && lierWaits(ai)
+                && (V1 || !LoopRunner.tideActive(ai))) {
             return hold(ai, h, "the commander waits for the turn of the combo");
         }
         if (sa.isSpell() && "Brain Freeze".equals(h.getName()) && lierDeck(ai) && ai.getSpellsCastThisTurn() < 4) {

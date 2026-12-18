@@ -113,6 +113,19 @@ public class MetaPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void lierGoesOffWithHighTide() {
+        commander("Lier, Disciple of the Drowned");
+        put("Island", 6, ai, ZoneType.Battlefield);
+        put("Island", 30, ai, ZoneType.Library);
+        for (final String n : new String[] {"High Tide", "Turnabout", "Frantic Search", "Brain Freeze", "Ponder", "Preordain", "Opt"}) {
+            put(n, ai, ZoneType.Hand);
+        }
+        at(PhaseType.MAIN1, ai);
+        final boolean wins = TideSolver.wins(ai);
+        AssertJUnit.assertTrue(TideSolver.lastNote, wins);
+    }
+
+    @Test
     public void theCommanderWaitsForItsMana() {
         commander("Slimefoot and Squee");
         put("Forest", 2, ai, ZoneType.Battlefield);

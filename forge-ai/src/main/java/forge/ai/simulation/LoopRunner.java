@@ -353,7 +353,7 @@ public final class LoopRunner {
     /** Untapped Islands needed before High Tide: it takes one, and the first Palinchron needs five mana after (four Islands, two each). */
     static final int ISLANDS_NEEDED = 5;
 
-    private static boolean tideActive(final Player ai) {
+    static boolean tideActive(final Player ai) {
         for (final Card c : ai.getGame().getCardsIn(ZoneType.Command)) {
             // the effect of the spell is a card of the command zone named "High Tide's Effect"
             if (c.getName().startsWith(HIGH_TIDE)) {
@@ -569,7 +569,7 @@ public final class LoopRunner {
 
     /** Something that untaps the lands: Turnabout, Mind Over Matter, Candelabra of Tawnos (in the hand or in play). */
     private static boolean hasUntapper(final Player ai) {
-        return inHand(ai, TURNABOUT) || inHand(ai, MIND_OVER_MATTER) || inPlay(ai, MIND_OVER_MATTER) != null
+        return inHand(ai, TURNABOUT) || inHand(ai, "Frantic Search") || inHand(ai, "Snap") || inHand(ai, MIND_OVER_MATTER) || inPlay(ai, MIND_OVER_MATTER) != null
                 || inHand(ai, CANDELABRA) || inPlay(ai, CANDELABRA) != null;
     }
 
@@ -798,7 +798,116 @@ public final class LoopRunner {
             return other;
         }
         final SpellAbility engine = engineStep(ai, candidates, approve, pool);
-        return engine != null ? engine : drawForMana(ai, candidates, approve, pool, reserve);
+        if (engine != null) {
+            return engine;
+        }
+        final SpellAbility fill = stormFill(ai, candidates, opp, approve, pool);
+        return fill != null ? fill : drawForMana(ai, candidates, approve, pool, reserve);
+    }
+
+    /** The spells that untap lands as they resolve: with High Tide each of them gives back more than it costs. */
+    private static final List<String> FREE_UNTAPS = List.of("Frantic Search", "Snap");
+    /** The cheap spells that draw or search: each is one more copy of Brain Freeze and digs for the next untap. */
+    private static final List<String> CHAIN = List.of("Gitaxian Probe", "Ponder", "Preordain", "Brainstorm", "Opt", "Consider",
+            "Serum Visions", "Sleight of Hand", "Peek", "Thought Scour", "Curate", "Impulse", "Merchant Scroll", "Stock Up",
+            "Solve the Equation", "Intuition");
+    private static final String LIER = "Lier, Disciple of the Drowned";
+
+    private static int manaOf(final SpellAbility sa) {
+        return sa.getPayCosts() == null || sa.getPayCosts().getTotalMana() == null ? 0 : sa.getPayCosts().getTotalMana().getCMC();
+    }
+
+    /** A spell with this name from the hand, or from the graveyard with flashback (Lier gives it to every instant and sorcery). */
+    private static SpellAbility castAnywhere(final Player ai, final List<SpellAbility> candidates, final String name, final int pool) {
+        for (final SpellAbility sa : candidates) {
+            final Card host = sa == null ? null : sa.getHostCard();
+            if (host == null || !sa.isSpell() || !name.equals(host.getName()) || !ai.equals(host.getController())
+                    || !(host.isInZone(ZoneType.Hand) || host.isInZone(ZoneType.Graveyard))) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            if (manaOf(sa) <= pool && sa.canPlay()) {
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    private static boolean aim(final Player ai, final SpellAbility sa, final Player opp) {
+        for (SpellAbility node = sa; node != null; node = node.getSubAbility()) {
+            if (!node.usesTargeting()) {
+                continue;
+            }
+            node.resetTargets();
+            if (node.canTarget(opp)) {
+                node.getTargets().add(opp);
+            } else if (node.canTarget(ai)) {
+                node.getTargets().add(ai);
+            } else {
+                Card creature = null;
+                for (final Card c : ai.getGame().getCardsIn(ZoneType.Battlefield)) {
+                    // Snap: their creature first, never Lier himself while another one is there
+                    if (c.isCreature() && node.canTarget(c) && (creature == null || !ai.equals(c.getController())
+                            && ai.equals(creature.getController()) || LIER.equals(creature.getName()))) {
+                        creature = c;
+                    }
+                }
+                if (creature == null) {
+                    return false;
+                }
+                node.getTargets().add(creature);
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The turn of High Tide in a deck that has no single spell to end it (Lier's): after the lands and the Turnabouts,
+     * the spells that untap lands, the commander himself (every instant and sorcery of the graveyard is cast a second
+     * time), every cheap spell that draws, and Brain Freeze last, from the hand and then from the graveyard. The solver
+     * plays this out in a copy before the turn is started, so it is only begun when it mills the whole library.
+     */
+    private static SpellAbility stormFill(final Player ai, final List<SpellAbility> candidates, final Player opp,
+                                          final Predicate<SpellAbility> approve, final int pool) {
+        boolean lier = false;
+        for (final Card c : ai.getCommanders()) {
+            lier |= LIER.equals(c.getName());
+        }
+        if (!lier || System.getProperty("meta.v1") != null) {
+            return null;
+        }
+        final int library = opp.getCardsIn(ZoneType.Library).size();
+        // the kill itself as soon as the count is there
+        final SpellAbility kill = castAnywhere(ai, candidates, BRAIN_FREEZE, pool);
+        if (kill != null && 3 * (1 + ai.getSpellsCastThisTurn()) >= library && aim(ai, kill, opp) && approve.test(kill)) {
+            return kill;
+        }
+        for (final String name : FREE_UNTAPS) {
+            final SpellAbility sa = castAnywhere(ai, candidates, name, pool);
+            if (sa != null && !RunawayLoop.exceeded(sa, MAX_ACTIVATIONS) && aim(ai, sa, opp) && approve.test(sa)) {
+                return sa;
+            }
+        }
+        for (final SpellAbility sa : candidates) {
+            final Card host = sa == null ? null : sa.getHostCard();
+            if (host != null && sa.isSpell() && LIER.equals(host.getName()) && host.isInZone(ZoneType.Command)) {
+                sa.setActivatingPlayer(ai);
+                if (pool >= host.getCMC() + 2 * ai.getCommanderCast(host) + 2 && sa.canPlay() && approve.test(sa)) {
+                    return sa;
+                }
+            }
+        }
+        for (final String name : CHAIN) {
+            final SpellAbility sa = castAnywhere(ai, candidates, name, pool);
+            if (sa != null && !RunawayLoop.exceeded(sa, MAX_ACTIVATIONS) && aim(ai, sa, opp) && approve.test(sa)) {
+                return sa;
+            }
+        }
+        // nothing else to cast: Brain Freeze for what the count gives (a second one may follow from the graveyard)
+        if (kill != null && ai.getSpellsCastThisTurn() >= 4 && aim(ai, kill, opp) && approve.test(kill)) {
+            return kill;
+        }
+        return null;
     }
 
     /** Finisher cards left to find: the other draw spell and Brain Freeze of the hand, and those of the library. */
