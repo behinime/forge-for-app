@@ -1828,8 +1828,19 @@ public final class OswaldPilot {
     }
 
     static SpellAbility guardServant(final Player ai, final List<SpellAbility> all) {
+        final SpellAbility move = guardServantMove(ai, all);
+        if (move != null && TRIED.merge(ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn() + ":guard"
+                + move.getHostCard().getId(), 1, Integer::sum) > 2) {
+            return null;
+        }
+        return move;
+    }
+
+    private static SpellAbility guardServantMove(final Player ai, final List<SpellAbility> all) {
         final Card servant = mine(ai, SERVANT);
-        if (servant == null) {
+        // a Servant that is no creature any more (Swift Reconfiguration) cannot wear anything: the Greaves were
+        // activated 5674 times in one game against Phelia; one try a turn in any case
+        if (servant == null || !servant.isCreature()) {
             return null;
         }
         final Card greaves = mine(ai, "Lightning Greaves");
