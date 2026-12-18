@@ -113,6 +113,55 @@ public class MetaPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void blastZoneDestroysTheGrindstone() {
+        commander("Azusa, Lost but Seeking");
+        final Card him = put("Oswald Fiddlebender", opp, ZoneType.Command);
+        opp.addCommander(him);
+        put("Grindstone", opp, ZoneType.Battlefield);
+        put("Forest", 3, ai, ZoneType.Battlefield);
+        final Card zone = put("Blast Zone", ai, ZoneType.Battlefield);
+        zone.addCounterInternal(forge.game.card.CounterEnumType.CHARGE, 1, ai, false, null, null);
+        at(PhaseType.MAIN1, ai);
+        final SpellAbility sa = MetaPilot.blastZone(ai, plays());
+        AssertJUnit.assertNotNull(sa);
+        AssertJUnit.assertEquals(forge.game.ability.ApiType.DestroyAll, sa.getApi());
+    }
+
+    @Test
+    public void summonersPactWaitsForItsMana() {
+        commander("Azusa, Lost but Seeking");
+        put("Forest", 3, ai, ZoneType.Battlefield);
+        put("Summoner's Pact", ai, ZoneType.Hand);
+        at(PhaseType.END_OF_TURN, opp);
+        AssertJUnit.assertNull(MetaPilot.endStepDraw(ai, plays()));
+    }
+
+    @Test
+    public void theApparitionComesDownForTheGrindstone() {
+        commander("Cloud, Midgar Mercenary");
+        final Card him = put("Oswald Fiddlebender", opp, ZoneType.Command);
+        opp.addCommander(him);
+        put("Grindstone", opp, ZoneType.Battlefield);
+        put("Plains", 3, ai, ZoneType.Battlefield);
+        put("Skyclave Apparition", ai, ZoneType.Hand);
+        put("March of Otherworldly Light", ai, ZoneType.Hand);
+        put("Drannith Magistrate", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        final java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < 3; i++) {
+            final List<SpellAbility> plays = plays();
+            final SpellAbility sa = MetaPilot.etbAnswer(ai, plays);
+            if (sa == null) {
+                break;
+            }
+            seen.add(hostOf(sa));
+            ai.getGame().getAction().moveToGraveyard(sa.getHostCard(), null);
+        }
+        AssertJUnit.assertTrue(seen.toString(), seen.contains("Skyclave Apparition") && seen.contains("March of Otherworldly Light")
+                && seen.contains("Drannith Magistrate"));
+    }
+
+    @Test
     public void lierGoesOffWithHighTide() {
         commander("Lier, Disciple of the Drowned");
         put("Island", 6, ai, ZoneType.Battlefield);

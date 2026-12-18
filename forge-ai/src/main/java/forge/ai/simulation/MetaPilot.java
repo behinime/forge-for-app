@@ -411,6 +411,9 @@ public final class MetaPilot {
                 continue;
             }
             sa.setActivatingPlayer(ai);
+            if (forge.ai.ComputerUtil.cannotPayPact(ai, sa)) {
+                continue; // Summoner's Pact with three lands lost the game at the next upkeep, 4 times in 25
+            }
             if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
                 log(ai, sa.getHostCard().getName() + " at the opponent's end step");
                 return sa;
@@ -648,7 +651,7 @@ public final class MetaPilot {
     // ------------------------------------------------------------------------------------ answers the decks own
     private static final List<String> SAC_HATE = java.util.Arrays.asList("Insidious Fungus", "Cankerbloom");
     private static final List<String> HATE_TO_FIND = java.util.Arrays.asList("Boseiju, Who Endures", "Otawara, Soaring City",
-            "Haywire Mite", "Insidious Fungus", "Cankerbloom", "Disruptor Flute", "Pithing Needle");
+            "Blast Zone", "Haywire Mite", "Insidious Fungus", "Cankerbloom", "Disruptor Flute", "Pithing Needle");
     private static final Map<Game, Card> SAC_HATE_ON = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     private static Player oswaldOpponent(final Player ai) {
@@ -666,6 +669,170 @@ public final class MetaPilot {
             final Card c = OswaldPilot.mine(oswald, n);
             if (c != null && !("Isochron Scepter".equals(n) && c.getImprintedCards().isEmpty())) {
                 return c;
+            }
+        }
+        return null;
+    }
+
+    private static final Map<Game, Card> ETB_ON = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** The "when this enters, exile or destroy target ..." ability of a permanent, or null. */
+    static SpellAbility etbRemoval(final Card c, final Player ai) {
+        for (final forge.game.trigger.Trigger t : c.getTriggers()) {
+            if (t.getMode() != forge.game.trigger.TriggerType.ChangesZone || !"Battlefield".equals(t.getParamOrDefault("Destination", ""))
+                    || !"Card.Self".equals(t.getParamOrDefault("ValidCard", ""))) {
+                continue;
+            }
+            final SpellAbility sa = t.ensureAbility();
+            if (sa == null || !sa.usesTargeting()) {
+                continue;
+            }
+            final forge.game.ability.ApiType api = sa.getApi();
+            if (api == forge.game.ability.ApiType.Destroy || api == forge.game.ability.ApiType.ChangeZone
+                    && "Battlefield".equals(sa.getParamOrDefault("Origin", "")) && !"Battlefield".equals(sa.getParamOrDefault("Destination", ""))) {
+                sa.setActivatingPlayer(ai);
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    /** The pieces of Oswald's plan on the table, the most urgent first. */
+    private static List<Card> piecesOnTable(final Player oswald) {
+        final List<Card> out = new java.util.ArrayList<>();
+        for (final String n : new String[] {"Grindstone", "Painter's Servant", "Isochron Scepter", "Helm of Obedience", "Ensnaring Bridge",
+                "Oswald Fiddlebender"}) {
+            final Card c = OswaldPilot.mine(oswald, n);
+            if (c != null && !("Isochron Scepter".equals(n) && c.getImprintedCards().isEmpty())) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Against Oswald, in the own main phase: the permanents that exile or destroy something as they enter (Skyclave
+     * Apparition, Witch Enchanter, Portable Hole, Seam Rip, Static Prison...) are cast for a piece of his plan, and the
+     * trigger takes that piece (hook in AiController.doTrigger); March of Otherworldly Light pays X for the piece;
+     * Cathar Commando comes down to be sacrificed; Drannith Magistrate comes down while Oswald is in the command zone.
+     * In 22 games Cloud held the Apparition for 40 turns and cast it 4 times, the Enchanter 19 turns and never.
+     */
+    static SpellAbility etbAnswer(final Player ai, final List<SpellAbility> all) {
+        final Player oswald = V1 ? null : oswaldOpponent(ai);
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (oswald == null || !ai.getGame().getStack().isEmpty()) {
+            return null;
+        }
+        final boolean myMain = ph.isPlayerTurn(ai) && (ph.is(PhaseType.MAIN1) || ph.is(PhaseType.MAIN2));
+        final List<Card> pieces = piecesOnTable(oswald);
+        final String key = ai.getGame().getId() + ":" + ph.getTurn() + ":" + ph.getPhase() + ":e";
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand)) {
+                continue;
+            }
+            if ("March of Otherworldly Light".equals(h.getName())) {
+                for (final Card piece : pieces) {
+                    sa.resetTargets();
+                    sa.setXManaCostPaid(piece.getCMC());
+                    sa.setActivatingPlayer(ai);
+                    if (sa.canTarget(piece) && sa.getTargets().add(piece) && OswaldPilot.playable(ai, sa)
+                            && TURBO_TRIES.merge(key + h.getId(), 1, Integer::sum) <= 2) {
+                        log(ai, "March of Otherworldly Light exiles " + piece.getName());
+                        return sa;
+                    }
+                    sa.resetTargets();
+                }
+                continue;
+            }
+            if (!myMain || !h.isPermanent() || h.isLand()) {
+                continue;
+            }
+            if ("Drannith Magistrate".equals(h.getName()) && oswald.getCardsIn(ZoneType.Command).stream().anyMatch(c -> oswald.getCommanders().contains(c))
+                    && OswaldPilot.playable(ai, sa) && TURBO_TRIES.merge(key + h.getId(), 1, Integer::sum) <= 2) {
+                log(ai, "Drannith Magistrate comes down: Oswald cannot be cast from the command zone");
+                return sa;
+            }
+            if ("Cathar Commando".equals(h.getName()) && comboArtifact(oswald) != null && OswaldPilot.playable(ai, sa)
+                    && TURBO_TRIES.merge(key + h.getId(), 1, Integer::sum) <= 2) {
+                log(ai, "Cathar Commando comes down to destroy " + comboArtifact(oswald).getName());
+                return sa;
+            }
+            final SpellAbility etb = pieces.isEmpty() ? null : etbRemoval(h, ai);
+            if (etb == null) {
+                continue;
+            }
+            for (final Card piece : pieces) {
+                if (etb.canTarget(piece) && OswaldPilot.playable(ai, sa) && TURBO_TRIES.merge(key + h.getId(), 1, Integer::sum) <= 2) {
+                    ETB_ON.put(ai.getGame(), piece);
+                    log(ai, h.getName() + " comes down for " + piece.getName());
+                    return sa;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The enter trigger of a permanent cast by {@link #etbAnswer}: it takes the piece it was cast for. */
+    public static Card etbTarget(final Player ai, final SpellAbility sa) {
+        if (V1 || !enabled || ai == null || sa == null || !sa.isTrigger() || oswaldOpponent(ai) == null) {
+            return null;
+        }
+        final Card piece = ETB_ON.get(ai.getGame());
+        if (piece != null && piece.isInPlay() && sa.canTarget(piece)) {
+            return piece;
+        }
+        for (final Card c : piecesOnTable(oswaldOpponent(ai))) {
+            if (sa.canTarget(c)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Blast Zone (the card is AI:RemoveDeck:All, the default AI never touched it) against Oswald: with as many counters as
+     * the mana value of a combo artifact on the table it is sacrificed; with one counter and no Grindstone to hit, a second
+     * counter goes on for the Servant (or the Scepter) in its own second main phase.
+     */
+    static SpellAbility blastZone(final Player ai, final List<SpellAbility> all) {
+        final Player oswald = V1 ? null : oswaldOpponent(ai);
+        final Card zone = oswald == null ? null : OswaldPilot.mine(ai, "Blast Zone");
+        if (zone == null || zone.isTapped()) {
+            return null;
+        }
+        final int n = zone.getCounters(forge.game.card.CounterEnumType.CHARGE);
+        Card hit = null;
+        boolean two = false;
+        for (final String name : new String[] {"Grindstone", "Painter's Servant", "Isochron Scepter", "Helm of Obedience", "Ensnaring Bridge"}) {
+            final Card c = OswaldPilot.mine(oswald, name);
+            if (c == null || "Isochron Scepter".equals(name) && c.getImprintedCards().isEmpty()) {
+                continue;
+            }
+            if (c.getCMC() == n && hit == null) {
+                hit = c;
+            }
+            two |= c.getCMC() == 2;
+        }
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        for (final SpellAbility sa : all) {
+            if (sa == null || sa.getHostCard() != zone || !sa.isAbility()) {
+                continue;
+            }
+            if (hit != null && sa.getApi() == forge.game.ability.ApiType.DestroyAll) {
+                if (OswaldPilot.playable(ai, sa) && TURBO_TRIES.merge(ai.getGame().getId() + ":" + ph.getTurn() + ":" + ph.getPhase()
+                        + ":z" + zone.getId(), 1, Integer::sum) <= 2) {
+                    log(ai, "Blast Zone is sacrificed to destroy " + hit.getName());
+                    return sa;
+                }
+            } else if (hit == null && n == 1 && two && sa.getApi() == forge.game.ability.ApiType.PutCounter
+                    && ph.isPlayerTurn(ai) && ph.is(PhaseType.MAIN2) && ai.getGame().getStack().isEmpty()) {
+                sa.setXManaCostPaid(1);
+                if (OswaldPilot.playable(ai, sa) && TURBO_TRIES.merge(ai.getGame().getId() + ":" + ph.getTurn() + ":zc" + zone.getId(),
+                        1, Integer::sum) <= 1) {
+                    log(ai, "Blast Zone takes a second counter for the two-mana piece");
+                    return sa;
+                }
             }
         }
         return null;
@@ -756,7 +923,7 @@ public final class MetaPilot {
         final boolean toHand = "Hand".equals(sa.getParamOrDefault("Destination", ""));
         for (final String name : HATE_TO_FIND) {
             for (final Card c : options) {
-                if (name.equals(c.getName()) && c.getOwner() == ai && (!c.isLand() || toHand)) {
+                if (name.equals(c.getName()) && c.getOwner() == ai && (!c.isLand() || toHand || "Blast Zone".equals(name))) {
                     log(ai, sa.getHostCard().getName() + " finds the answer " + name);
                     return c;
                 }
@@ -942,6 +1109,14 @@ public final class MetaPilot {
         final SpellAbility sacHate = sacHate(ai, all);
         if (sacHate != null) {
             return sacHate;
+        }
+        final SpellAbility zone = blastZone(ai, all);
+        if (zone != null) {
+            return zone;
+        }
+        final SpellAbility etb = etbAnswer(ai, all);
+        if (etb != null) {
+            return etb;
         }
         final SpellAbility agent = agentNow(ai, all);
         if (agent != null) {

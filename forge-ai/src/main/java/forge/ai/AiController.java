@@ -3593,7 +3593,10 @@ public class AiController {
         }
         if ((sa.getApi() == ApiType.ChangeZone || sa.getApi() == ApiType.Destroy) && sa.usesTargeting()) {
             // Oswald's pilot cast Holodeck, Perilous Snare or Hardlight Containment for their commander
-            final Card exiled = forge.ai.simulation.OswaldPilot.exileTarget(player, sa);
+            Card exiled = forge.ai.simulation.OswaldPilot.exileTarget(player, sa);
+            if (exiled == null) {
+                exiled = forge.ai.simulation.MetaPilot.etbTarget(player, sa); // a meta deck's Apparition takes the combo piece
+            }
             if (exiled != null) {
                 sa.resetTargets();
                 sa.getTargets().add(exiled);
