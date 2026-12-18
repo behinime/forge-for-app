@@ -661,7 +661,7 @@ public final class MetaPilot {
     private static final List<String> SAC_HATE = java.util.Arrays.asList("Insidious Fungus", "Cankerbloom");
     private static final List<String> HATE_TO_FIND = java.util.Arrays.asList("Boseiju, Who Endures", "Otawara, Soaring City",
             "Blast Zone", "Haywire Mite", "Insidious Fungus", "Cankerbloom", "Disruptor Flute", "Pithing Needle");
-    private static final Map<Game, Card> SAC_HATE_ON = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final Map<Game, java.lang.ref.WeakReference<Card>> SAC_HATE_ON = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     private static Player oswaldOpponent(final Player ai) {
         for (final Player o : ai.getOpponents()) {
@@ -819,7 +819,7 @@ public final class MetaPilot {
         return null;
     }
 
-    private static final Map<Game, Card> ETB_ON = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final Map<Game, java.lang.ref.WeakReference<Card>> ETB_ON = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     /** The "when this enters, exile or destroy target ..." ability of a permanent, or null. */
     static SpellAbility etbRemoval(final Card c, final Player ai) {
@@ -909,7 +909,7 @@ public final class MetaPilot {
             }
             for (final Card piece : pieces) {
                 if (etb.canTarget(piece) && OswaldPilot.playable(ai, sa) && TURBO_TRIES.merge(key + h.getId(), 1, Integer::sum) <= 2) {
-                    ETB_ON.put(ai.getGame(), piece);
+                    ETB_ON.put(ai.getGame(), new java.lang.ref.WeakReference<>(piece));
                     log(ai, h.getName() + " comes down for " + piece.getName());
                     return sa;
                 }
@@ -923,7 +923,8 @@ public final class MetaPilot {
         if (V1 || !enabled || ai == null || sa == null || !sa.isTrigger() || oswaldOpponent(ai) == null) {
             return null;
         }
-        final Card piece = ETB_ON.get(ai.getGame());
+        final java.lang.ref.WeakReference<Card> etbRef = ETB_ON.get(ai.getGame());
+        final Card piece = etbRef == null ? null : etbRef.get();
         if (piece != null && piece.isInPlay() && sa.canTarget(piece)) {
             return piece;
         }
@@ -1002,7 +1003,7 @@ public final class MetaPilot {
             sa.setActivatingPlayer(ai);
             if (OswaldPilot.playable(ai, sa) && TURBO_TRIES.merge(ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn()
                     + ":h" + h.getId(), 1, Integer::sum) <= 2) {
-                SAC_HATE_ON.put(ai.getGame(), target);
+                SAC_HATE_ON.put(ai.getGame(), new java.lang.ref.WeakReference<>(target));
                 log(ai, h.getName() + " is sacrificed to destroy " + target.getName());
                 return sa;
             }
@@ -1016,7 +1017,8 @@ public final class MetaPilot {
         if (V1 || sa == null || sa.getHostCard() == null || possible == null || !SAC_HATE.contains(sa.getHostCard().getName())) {
             return null;
         }
-        final Card target = SAC_HATE_ON.get(ai.getGame());
+        final java.lang.ref.WeakReference<Card> sacRef = SAC_HATE_ON.get(ai.getGame());
+        final Card target = sacRef == null ? null : sacRef.get();
         if (target == null || !target.isInPlay()) {
             return null;
         }
@@ -1033,7 +1035,8 @@ public final class MetaPilot {
         if (V1 || sa == null || sa.getHostCard() == null || !SAC_HATE.contains(sa.getHostCard().getName())) {
             return false;
         }
-        final Card target = SAC_HATE_ON.get(ai.getGame());
+        final java.lang.ref.WeakReference<Card> sacRef = SAC_HATE_ON.get(ai.getGame());
+        final Card target = sacRef == null ? null : sacRef.get();
         final SpellAbility d = sa.getSubAbility();
         if (target == null || !target.isInPlay() || d == null || d.getApi() != forge.game.ability.ApiType.Destroy) {
             return false;

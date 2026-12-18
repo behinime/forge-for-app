@@ -1217,7 +1217,12 @@ public final class OswaldPilot {
     }
 
     /** The target of a mode of Null Elemental Blast cast by the pilot: chosen again while it goes on the stack. */
-    static final Map<Game, Card> BLAST_ON = Collections.synchronizedMap(new WeakHashMap<>());
+    static final Map<Game, java.lang.ref.WeakReference<Card>> BLAST_ON = Collections.synchronizedMap(new WeakHashMap<>());
+
+    private static Card blastOn(final Game game) {
+        final java.lang.ref.WeakReference<Card> ref = BLAST_ON.get(game);
+        return ref == null ? null : ref.get(); // held weakly: the card points back to its game
+    }
 
     /** The trigger of Holodeck, Perilous Snare or Hardlight Containment: the commander it was cast for, if it is still there. */
     public static Card exileTarget(final Player ai, final SpellAbility sa) {
@@ -1226,7 +1231,7 @@ public final class OswaldPilot {
         }
         final String n = sa.getHostCard().getName();
         if ("Null Elemental Blast".equals(n) && sa.getApi() == ApiType.Destroy) {
-            final Card c = BLAST_ON.get(ai.getGame());
+            final Card c = blastOn(ai.getGame());
             return c != null && c.isInPlay() && sa.canTarget(c) ? c : null;
         }
         if (!"Malfunctioning Holodeck".equals(n) && !"Perilous Snare".equals(n) && !"Hardlight Containment".equals(n)) {
@@ -1276,7 +1281,7 @@ public final class OswaldPilot {
             d.resetTargets();
             if (d.canTarget(tgt) && d.getTargets().add(tgt) && playable(ai, sa)) {
                 if (c != null) {
-                    BLAST_ON.put(ai.getGame(), c);
+                    BLAST_ON.put(ai.getGame(), new java.lang.ref.WeakReference<>(c));
                 }
                 return sa;
             }
@@ -1290,7 +1295,7 @@ public final class OswaldPilot {
         if (!active(ai) || sa.getHostCard() == null || !"Null Elemental Blast".equals(sa.getHostCard().getName())) {
             return false;
         }
-        final Card c = BLAST_ON.get(ai.getGame());
+        final Card c = blastOn(ai.getGame());
         final SpellAbility d = sa.getSubAbility();
         if (c == null || !c.isInPlay() || d == null || d.getApi() != ApiType.Destroy) {
             return false;
