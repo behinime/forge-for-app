@@ -481,6 +481,10 @@ public class PlayerControllerAi extends PlayerController {
         if (mode == PlayerActionConfirmMode.ChangeZoneGeneral && forge.ai.simulation.OswaldPilot.rackChoice(player, sa)) {
             return true; // Scroll Rack: no more cards to put back
         }
+        if (mode == PlayerActionConfirmMode.ChangeZoneToAltDestination && sa != null
+                && forge.ai.simulation.MetaPilot.staysInGraveyard(player, sa.getHostCard())) {
+            return false; // Uro waits in the graveyard for his escape instead of going back to the command zone
+        }
         return getAi().confirmAction(sa, mode, message, params);
     }
 

@@ -126,6 +126,20 @@ public class MetaPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void okoMakesAnElkOfTheGrindstone() {
+        commander("Uro, Titan of Nature's Wrath");
+        final Card him = put("Oswald Fiddlebender", opp, ZoneType.Command);
+        opp.addCommander(him);
+        put("Grindstone", opp, ZoneType.Battlefield);
+        put("Island", 3, ai, ZoneType.Battlefield);
+        put("Oko, Thief of Crowns", ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        final SpellAbility sa = MetaPilot.answerCombo(ai, plays());
+        AssertJUnit.assertEquals("Oko, Thief of Crowns", hostOf(sa));
+        AssertJUnit.assertEquals("Grindstone", sa.getTargets().getFirstTargetedCard().getName());
+    }
+
+    @Test
     public void theCommanderWaitsForItsMana() {
         commander("Slimefoot and Squee");
         put("Forest", 2, ai, ZoneType.Battlefield);

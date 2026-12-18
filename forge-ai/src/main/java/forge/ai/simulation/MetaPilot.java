@@ -139,8 +139,21 @@ public final class MetaPilot {
             "Oswald Fiddlebender", "Grindstone"); // Oswald himself as soon as he is there: his search is what no counterspell stops
 
     /** True when the ability takes {@code target} off the battlefield for good: destruction, exile, bounce, enough damage. */
+    static final String OKO = "Oko, Thief of Crowns";
+    static final String TREACHERY = "Treachery";
+
     static boolean removes(final SpellAbility sa, final Card target) {
         final forge.game.ability.ApiType api = sa.getApi();
+        if (!V1 && sa.getHostCard() != null) {
+            // Oko's +1 makes the piece a 3/3 Elk without abilities; Treachery takes Oswald or the Servant for itself
+            if (OKO.equals(sa.getHostCard().getName()) && api == forge.game.ability.ApiType.Animate
+                    && sa.getHostCard().isInZone(ZoneType.Battlefield)) {
+                return !target.getType().hasCreatureType("Elk"); // not the same piece twice
+            }
+            if (TREACHERY.equals(sa.getHostCard().getName()) && sa.isSpell() && sa.getHostCard().isInZone(ZoneType.Hand)) {
+                return target.isCreature();
+            }
+        }
         if (api == forge.game.ability.ApiType.Destroy) {
             return !target.hasKeyword(forge.game.keyword.Keyword.INDESTRUCTIBLE);
         }
@@ -349,6 +362,9 @@ public final class MetaPilot {
             return false; // the turn of High Tide spends everything
         }
         final Card h = sa.getHostCard();
+        if (!V1 && (OKO.equals(h.getName()) || TREACHERY.equals(h.getName()) || "Gitaxian Probe".equals(h.getName()))) {
+            return false; // Oko answers a combo piece every turn, Treachery untaps its own lands, the Probe is free
+        }
         if (!sa.isSpell() || h.isLand() || (h.isInstant() || h.hasKeyword(forge.game.keyword.Keyword.FLASH)) && !drawsAtInstantSpeed(sa)
                 || sa.getApi() == forge.game.ability.ApiType.Counter) {
             return false;
@@ -587,6 +603,79 @@ public final class MetaPilot {
         return otherLandToPlay || lands >= 3;
     }
 
+    /**
+     * Against Oswald, Oko comes down as soon as he can be paid for: every turn he turns a piece of the combo (the
+     * Grindstone, the Servant, the Scepter, Oswald himself) into a 3/3 Elk without abilities. The Probe is a free card.
+     */
+    static SpellAbility okoNow(final Player ai, final List<SpellAbility> all) {
+        if (V1) {
+            return null;
+        }
+        boolean oswald = false;
+        for (final Player o : ai.getOpponents()) {
+            oswald |= OswaldPilot.active(o);
+        }
+        if (!oswald) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand)) {
+                continue;
+            }
+            if (OKO.equals(h.getName()) && inPlay(ai, OKO) == null) {
+                sa.setActivatingPlayer(ai);
+                if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay() && once(ai, OKO)) {
+                    log(ai, "Oko comes down: an Elk a turn out of the pieces of the combo");
+                    return sa;
+                }
+            }
+            if ("Gitaxian Probe".equals(h.getName()) && sa.usesTargeting()) {
+                sa.setActivatingPlayer(ai);
+                sa.resetTargets();
+                final Player opp = ai.getOpponents().get(0);
+                if (sa.canTarget(opp) && sa.getTargets().add(opp) && ComputerUtilMana.canPayManaCost(sa, ai, 0, false)
+                        && sa.canPlay() && ComputerUtilMana.getAvailableManaEstimate(ai) - 1 >= counterMana(ai)
+                        && once(ai, "probe")) {
+                    return sa;
+                }
+                sa.resetTargets();
+            }
+        }
+        return null;
+    }
+
+    static final String URO = "Uro, Titan of Nature's Wrath";
+
+    /**
+     * Uro sacrificed after his first cast stays in the graveyard: from there he escapes for four mana and five cards
+     * and stays as a 6/6 that draws on every attack. Sent back to the command zone he was cast four times a game with
+     * the tax, each time for one card, and never once stayed on the table.
+     */
+    public static boolean staysInGraveyard(final Player ai, final Card c) {
+        return !V1 && enabled && ai != null && c != null && URO.equals(c.getName()) && c.isInZone(ZoneType.Graveyard)
+                && !OswaldPilot.active(ai);
+    }
+
+    /** The escape as soon as the graveyard and the mana pay for it. */
+    static SpellAbility uroEscape(final Player ai, final List<SpellAbility> all) {
+        if (V1) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !sa.isEscape() || !URO.equals(h.getName()) || !h.isInZone(ZoneType.Graveyard)) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            if (OswaldPilot.playable(ai, sa) && once(ai, "uro")) {
+                log(ai, "Uro escapes from the graveyard: a 6/6 that stays");
+                return sa;
+            }
+        }
+        return null;
+    }
+
     static final String BREACH = "Through the Breach";
 
     private static Card fattyInHand(final Player ai, final Iterable<Card> options) {
@@ -713,6 +802,14 @@ public final class MetaPilot {
         final SpellAbility turbo = turbo(ai, all);
         if (turbo != null) {
             return turbo;
+        }
+        final SpellAbility uro = uroEscape(ai, all);
+        if (uro != null) {
+            return uro;
+        }
+        final SpellAbility oko = okoNow(ai, all);
+        if (oko != null) {
+            return oko;
         }
         final SpellAbility breach = breach(ai, all);
         if (breach != null) {

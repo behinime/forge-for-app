@@ -1042,6 +1042,16 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void theTokenMakersComeDownAtOnce() {
+        for (int i = 0; i < 2; i++) {
+            put("Plains", ai, ZoneType.Battlefield);
+        }
+        put("Prized Statue", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("Prized Statue", hostOf(OswaldPilot.plannedCast(ai, plays())));
+    }
+
+    @Test
     public void buriedRuinBringsTheGrindstoneBack() {
         for (int i = 0; i < 3; i++) {
             put("Plains", ai, ZoneType.Battlefield);

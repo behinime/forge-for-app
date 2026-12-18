@@ -617,7 +617,34 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
-        return castLock(ai, all, opp);
+        sa = castLock(ai, all, opp);
+        if (sa != null) {
+            return sa;
+        }
+        return myMain ? setup(ai, all) : null;
+    }
+
+    /** The cheap cards that leave a token or a body behind: each is a step for Oswald, and two when the token stays. */
+    static final List<String> SETUP = Arrays.asList("Prized Statue", "Gleaming Barrier", "Assembly Specialist", "Thraben Inspector",
+            "Novice Inspector", "Nesting Bot", "Market Gnome");
+
+    /**
+     * Nothing of the plan to cast this turn and mana left: the token makers come down at once, so that the steps are
+     * on the table when Oswald needs them. Left to the default AI, the two-mana ones waited two turns or more in four
+     * games out of ten and never came down in one game out of five.
+     */
+    static SpellAbility setup(final Player ai, final List<SpellAbility> all) {
+        if (!ai.getGame().getStack().isEmpty()) {
+            return null;
+        }
+        for (final String name : SETUP) {
+            final SpellAbility sa = spellOf(all, name);
+            if (sa != null && !vetoed(ai, sa) && playable(ai, sa)) {
+                log(ai, "sets up: " + name + " comes down now, a step for Oswald later");
+                return sa;
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------------------------ the symmetric locks
