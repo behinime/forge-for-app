@@ -2031,6 +2031,9 @@ public class AiController {
                 }
             }
         }
+        if (landsWannaPlay != null && forge.ai.simulation.MetaPilot.holdsLand(player)) {
+            landsWannaPlay = null;
+        }
         if (landsWannaPlay != null) {
             landsWannaPlay = filterLandsToPlay(landsWannaPlay);
             if (landsWannaPlay != null && landsWannaPlay.size() > 1) {

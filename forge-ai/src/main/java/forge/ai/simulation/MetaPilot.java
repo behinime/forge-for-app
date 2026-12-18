@@ -556,6 +556,104 @@ public final class MetaPilot {
         return null;
     }
 
+    static final String BREACH = "Through the Breach";
+
+    private static Card fattyInHand(final Player ai, final Iterable<Card> options) {
+        Card best = null;
+        for (final Card c : options) {
+            if (c.isCreature() && c.getOwner() == ai && c.getCMC() >= 6 && c.getNetPower() >= 5
+                    && (best == null || c.getNetPower() > best.getNetPower())) {
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Through the Breach with a giant in hand: cast before the attack, the giant hits at once (Worldspine Wurm is 15 of
+     * the 20 life). The default AI never casts it.
+     */
+    static SpellAbility breach(final Player ai, final List<SpellAbility> all) {
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (V1 || !ph.is(PhaseType.MAIN1) || fattyInHand(ai, ai.getCardsIn(ZoneType.Hand)) == null) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !BREACH.equals(h.getName()) || !h.isInZone(ZoneType.Hand)) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay() && once(ai, BREACH)) {
+                log(ai, "Through the Breach: a giant attacks this turn");
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    static final String TIFA = "Tifa Lockhart";
+
+    /** Tifa in play, able to attack this turn, with a land drop still to make: the turn of the doubled punch. */
+    private static Card tifaReady(final Player ai) {
+        final Game game = ai.getGame();
+        final PhaseHandler ph = game.getPhaseHandler();
+        if (V1 || !enabled || !ph.isPlayerTurn(ai) || !ph.is(PhaseType.MAIN1) || !game.getStack().isEmpty()
+                || ai.getLandsPlayedThisTurn() >= ai.getMaxLandPlays() || !hasLandInHand(ai)) {
+            return null;
+        }
+        final Card tifa = inPlay(ai, TIFA);
+        if (tifa == null || tifa.isTapped() || tifa.isSick() || !forge.game.combat.CombatUtil.canAttack(tifa)) {
+            return null;
+        }
+        return tifa;
+    }
+
+    /**
+     * Tifa's power doubles when a land enters, so the pump spells go on her first and the land comes after them. The
+     * default AI played the land first and kept Embiggen and Berserk in hand.
+     */
+    static SpellAbility tifaPump(final Player ai, final Iterable<SpellAbility> all) {
+        final Card tifa = tifaReady(ai);
+        if (tifa == null) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || !sa.usesTargeting()
+                    || sa.getApi() != forge.game.ability.ApiType.Pump || !sa.hasParam("NumAtt")
+                    || sa.getParam("NumAtt").startsWith("-") || h.isAura()) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            sa.resetTargets();
+            if (sa.canTarget(tifa) && sa.getTargets().add(tifa) && ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                return sa;
+            }
+            sa.resetTargets();
+        }
+        return null;
+    }
+
+    /** The land waits in the first main phase while a pump spell can still go on Tifa. */
+    public static boolean holdsLand(final Player ai) {
+        if (ai == null || OswaldPilot.active(ai) || tifaReady(ai) == null) {
+            return false;
+        }
+        final java.util.ArrayList<SpellAbility> spells = new java.util.ArrayList<>();
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            for (final SpellAbility sa : c.getSpellAbilities()) {
+                spells.add(sa);
+            }
+        }
+        final SpellAbility pump = tifaPump(ai, spells);
+        if (pump != null) {
+            pump.resetTargets();
+            return true;
+        }
+        return false;
+    }
+
     public static SpellAbility sureCast(final Player ai, final List<SpellAbility> all) {
         if (ai == null || all == null || all.isEmpty() || OswaldPilot.active(ai)) {
             return null;
@@ -584,6 +682,15 @@ public final class MetaPilot {
         final SpellAbility turbo = turbo(ai, all);
         if (turbo != null) {
             return turbo;
+        }
+        final SpellAbility breach = breach(ai, all);
+        if (breach != null) {
+            return breach;
+        }
+        final SpellAbility punch = tifaPump(ai, all);
+        if (punch != null) {
+            log(ai, punch.getHostCard().getName() + " on Tifa before the land: the land doubles it");
+            return punch;
         }
         final SpellAbility namer = namer(ai, all);
         if (namer != null) {
@@ -939,6 +1046,13 @@ public final class MetaPilot {
     /** The card a search of the meta decks goes for (Cloud's Equipment, Terra's enchantment), or null. */
     private static Card planPick(final Player ai, final SpellAbility sa, final Iterable<Card> options) {
         final String host = sa.getHostCard().getName();
+        if (!V1 && BREACH.equals(host)) {
+            final Card fatty = fattyInHand(ai, options);
+            if (fatty != null) {
+                log(ai, host + " puts " + fatty.getName() + " in play");
+            }
+            return fatty;
+        }
         List<String> order = null;
         if (commands(ai, CLOUD) && (CLOUD.equals(host) || "Stoneforge Mystic".equals(host))) {
             order = EQUIP_ORDER;

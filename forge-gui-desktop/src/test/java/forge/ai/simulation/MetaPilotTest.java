@@ -54,6 +54,41 @@ public class MetaPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void tifaTakesThePumpBeforeTheLand() {
+        final Card tifa = put("Tifa Lockhart", ai, ZoneType.Battlefield);
+        ai.addCommander(tifa);
+        tifa.setSickness(false);
+        put("Forest", 2, ai, ZoneType.Battlefield);
+        put("Forest", ai, ZoneType.Hand);
+        put("Titanic Growth", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertTrue(MetaPilot.holdsLand(ai));
+        AssertJUnit.assertEquals("Titanic Growth", hostOf(MetaPilot.sureCast(ai, plays())));
+    }
+
+    @Test
+    public void theLandIsPlayedAtOnceWithoutAPump() {
+        final Card tifa = put("Tifa Lockhart", ai, ZoneType.Battlefield);
+        ai.addCommander(tifa);
+        tifa.setSickness(false);
+        put("Forest", 2, ai, ZoneType.Battlefield);
+        put("Forest", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertFalse(MetaPilot.holdsLand(ai));
+    }
+
+    @Test
+    public void throughTheBreachGoesWithAGiantInHand() {
+        commander("Ureni, the Song Unending");
+        put("Mountain", 5, ai, ZoneType.Battlefield);
+        put("Through the Breach", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("nothing", hostOf(MetaPilot.breach(ai, plays())));
+        put("Worldspine Wurm", ai, ZoneType.Hand);
+        AssertJUnit.assertEquals("Through the Breach", hostOf(MetaPilot.breach(ai, plays())));
+    }
+
+    @Test
     public void theCommanderWaitsForItsMana() {
         commander("Slimefoot and Squee");
         put("Forest", 2, ai, ZoneType.Battlefield);
