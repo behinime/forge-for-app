@@ -513,6 +513,14 @@ public final class OswaldPilot {
         if (sa != null) {
             return sa;
         }
+        sa = helm(ai, all, opp, myMain);
+        if (sa != null) {
+            return sa;
+        }
+        sa = myMain ? recover(ai, all) : null;
+        if (sa != null) {
+            return sa;
+        }
         sa = shootJace(ai, all);
         if (sa != null) {
             return sa;
@@ -1430,6 +1438,96 @@ public final class OswaldPilot {
         return null;
     }
 
+    static final String HELM = "Helm of Obedience";
+    static final String RIP = "Rest in Peace";
+
+    /**
+     * The second kill, with neither the Servant nor the Grindstone: under Rest in Peace no card reaches the graveyard, so
+     * the Helm of Obedience with X = 1 never stops and exiles the whole library.
+     */
+    static SpellAbility helm(final Player ai, final List<SpellAbility> all, final Opp opp, final boolean myMain) {
+        if (millHandsTheWin(ai)) {
+            return null;
+        }
+        final Card helm = mine(ai, HELM);
+        final Card rip = mine(ai, RIP);
+        if (helm != null && rip != null && !helm.isTapped()) {
+            final SpellAbility act = abilityOf(all, helm, ApiType.Repeat);
+            if (act != null && targetOpponent(ai, act)) {
+                act.setXManaCostPaid(1);
+                if (playable(ai, act)) {
+                    log(ai, "KILL: Helm of Obedience with Rest in Peace");
+                    return act;
+                }
+            }
+        }
+        if (!myMain) {
+            return null;
+        }
+        final boolean helmNear = helm != null || inHand(ai, HELM) != null;
+        if (rip == null && inHand(ai, RIP) != null && (helmNear || opp.graveyardDeck())) {
+            final SpellAbility sa = spellOf(all, RIP);
+            if (sa != null && playable(ai, sa)) {
+                log(ai, helmNear ? "Rest in Peace comes down: half of the Helm kill" : "Rest in Peace against their graveyard");
+                return sa;
+            }
+        }
+        if (helm == null && inHand(ai, HELM) != null && (rip != null || inHand(ai, RIP) != null)) {
+            final SpellAbility sa = spellOf(all, HELM);
+            if (sa != null && playable(ai, sa)) {
+                log(ai, "casts combo piece Helm of Obedience");
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    /** What is worth a land to take back from the graveyard, most wanted first. */
+    static final List<String> RECOVER = Arrays.asList(GRINDSTONE, SERVANT, HELM, "Isochron Scepter", "Ensnaring Bridge");
+
+    /**
+     * Buried Ruin and Abstergo Entertainment bring a lost piece back from the graveyard to the hand: the way back to
+     * the kill when a removal or a counterspell took half of it.
+     */
+    static SpellAbility recover(final Player ai, final List<SpellAbility> all) {
+        Card lost = null;
+        for (final String n : RECOVER) {
+            if (have(ai, n) || HELM.equals(n) && mine(ai, RIP) == null && inHand(ai, RIP) == null) {
+                continue;
+            }
+            for (final Card c : ai.getCardsIn(ZoneType.Graveyard)) {
+                if (n.equals(c.getName())) {
+                    lost = c;
+                }
+            }
+            if (lost != null) {
+                break;
+            }
+        }
+        if (lost == null) {
+            return null;
+        }
+        for (final String land : Arrays.asList("Buried Ruin", "Abstergo Entertainment")) {
+            final Card l = mine(ai, land);
+            if (l == null || l.isTapped()) {
+                continue;
+            }
+            for (final SpellAbility sa : all) {
+                if (sa == null || sa.getHostCard() != l || sa.getApi() != ApiType.ChangeZone || !sa.usesTargeting()) {
+                    continue;
+                }
+                sa.setActivatingPlayer(ai);
+                sa.resetTargets();
+                if (sa.canTarget(lost) && sa.getTargets().add(lost) && playable(ai, sa)) {
+                    log(ai, land + " brings " + lost.getName() + " back from the graveyard");
+                    return sa;
+                }
+                sa.resetTargets();
+            }
+        }
+        return null;
+    }
+
     /** Silence or Orim's Chant before the kill, leaving {@code spare} mana for it. */
     static SpellAbility protection(final Player ai, final List<SpellAbility> all, final int spare) {
         for (final String n : Arrays.asList(SILENCE, CHANT)) {
@@ -2045,6 +2143,11 @@ public final class OswaldPilot {
                 return grind ? 0 : servant ? 100 : 80;
             case SERVANT:
                 return servant ? 0 : holdServant(ai, opp, 1) ? 0 : grind ? 100 : opp.comboFirst() || vsDeadpool(ai) ? 80 : 45;
+            case HELM:
+                // with Rest in Peace on the table the Helm is the kill itself; without it, a four-mana do-nothing
+                return have(ai, n) || millHandsTheWin(ai) ? 0 : mine(ai, RIP) != null ? 100 : inHand(ai, RIP) != null ? 75 : 12;
+            case RIP:
+                return have(ai, n) ? 0 : mine(ai, HELM) != null || inHand(ai, HELM) != null ? 96 : opp.graveyardDeck() ? 55 : 10;
             case "Nettlecyst":
                 return mine(ai, n) != null ? 0 : opp.controlDeck() || mine(ai, "Winter Orb") != null || mine(ai, "Static Orb") != null ? 65 : 45;
             case "Meekstone": {
@@ -3530,6 +3633,12 @@ public final class OswaldPilot {
         }
         if (sa.isSpell() && "Null Elemental Blast".equals(n) && h.isInZone(ZoneType.Hand) && !blastWorthIt(ai, sa)) {
             return hold(ai, h, "kept for their commander or a spell that matters");
+        }
+        if (sa.isSpell() && HELM.equals(n) && h.isInZone(ZoneType.Hand) && mine(ai, RIP) == null && inHand(ai, RIP) == null) {
+            return hold(ai, h, "without Rest in Peace it does nothing: it waits, or it is a piece for Oswald");
+        }
+        if (sa.isSpell() && RIP.equals(n) && h.isInZone(ZoneType.Hand) && !have(ai, HELM) && !opp.graveyardDeck()) {
+            return hold(ai, h, "kept for the Helm, or for a deck that lives on its graveyard");
         }
         if (sa.isSpell() && "Mana Web".equals(n) && !webTime(ai, opp)) {
             return hold(ai, h, "only where it bites, or as the step to a four-mana artifact");

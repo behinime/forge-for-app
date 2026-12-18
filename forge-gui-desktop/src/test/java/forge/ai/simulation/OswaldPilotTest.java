@@ -1003,4 +1003,37 @@ public class OswaldPilotTest extends FlatMcTestBase {
         final OswaldPilot.Opp o = OswaldPilot.opp(ai);
         AssertJUnit.assertTrue(OswaldPilot.want(ai, bridge, o) > OswaldPilot.wantBase(ai, bridge, o));
     }
+
+    @Test
+    public void theHelmKillsUnderRestInPeace() {
+        for (int i = 0; i < 3; i++) {
+            put("Plains", ai, ZoneType.Battlefield);
+        }
+        put("Helm of Obedience", ai, ZoneType.Battlefield);
+        put("Rest in Peace", ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("Helm of Obedience", hostOf(OswaldPilot.plannedCast(ai, plays())));
+    }
+
+    @Test
+    public void buriedRuinBringsTheGrindstoneBack() {
+        for (int i = 0; i < 3; i++) {
+            put("Plains", ai, ZoneType.Battlefield);
+        }
+        put("Buried Ruin", ai, ZoneType.Battlefield);
+        put("Grindstone", ai, ZoneType.Graveyard);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("Buried Ruin", hostOf(OswaldPilot.plannedCast(ai, plays())));
+    }
+
+    @Test
+    public void abstergoBringsTheServantBack() {
+        for (int i = 0; i < 3; i++) {
+            put("Plains", ai, ZoneType.Battlefield);
+        }
+        put("Abstergo Entertainment", ai, ZoneType.Battlefield);
+        put("Painter's Servant", ai, ZoneType.Graveyard);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertEquals("Abstergo Entertainment", hostOf(OswaldPilot.recover(ai, plays())));
+    }
 }

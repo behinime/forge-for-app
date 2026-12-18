@@ -1981,6 +1981,10 @@ public class PlayerControllerAi extends PlayerController {
         if (piloted != null) {
             return piloted;
         }
+        final String meta = forge.ai.simulation.MetaPilot.cardName(player, sa);
+        if (meta != null) {
+            return meta;
+        }
         if (sa.hasParam("AILogic")) {
             CardCollectionView aiLibrary = player.getCardsIn(ZoneType.Library);
             CardCollectionView oppLibrary = player.getStrongestOpponent().getCardsIn(ZoneType.Library);

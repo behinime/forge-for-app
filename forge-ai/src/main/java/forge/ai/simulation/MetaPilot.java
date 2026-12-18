@@ -356,6 +356,11 @@ public final class MetaPilot {
         for (final Player o : ai.getOpponents()) {
             oswald |= OswaldPilot.active(o);
         }
+        // the commander is the plan of the deck, and a deck that wins with its own engine does not sit on its mana:
+        // Uro held his commander 637 times in 100 games, Emry 131 times
+        if (!V1 && ai.getCommanders().contains(h) || proactive(ai)) {
+            return false;
+        }
         final int counter = oswald ? counterMana(ai) : 0;
         return counter > 0 && ComputerUtilMana.getAvailableManaEstimate(ai) - h.getCMC() < counter;
     }
@@ -392,6 +397,165 @@ public final class MetaPilot {
         return null;
     }
 
+    private static final List<String> PROACTIVE = java.util.Arrays.asList("Emry, Lurker of the Loch", "Cloud, Midgar Mercenary",
+            "Terra, Magical Adept", "Slimefoot and Squee", "Tifa Lockhart", "Nissa, Resurgent Animist", "Azusa, Lost but Seeking",
+            "Grist, the Hunger Tide", "Ureni, the Song Unending");
+
+    /** {@code -Dmeta.v1}: the metagame pilots as they were in the rounds up to m73, to compare lists on equal terms. */
+    static final boolean V1 = System.getProperty("meta.v1") != null;
+
+    /** A deck that wins by building its own table: it taps out for it. */
+    static boolean proactive(final Player ai) {
+        if (V1) {
+            return false;
+        }
+        for (final Card c : ai.getCommanders()) {
+            if (PROACTIVE.contains(c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The second main phase of a deck that is not a control deck: the mana left goes into the most expensive permanent
+     * the hand can cast. In the games read the search left creatures in hand for many turns with the lands untapped
+     * (one turn in four without a spell).
+     */
+    static SpellAbility develop(final Player ai, final List<SpellAbility> all) {
+        final Deck deck = of(ai);
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (V1 || deck == null || deck.archetype == DeckPlan.Archetype.CONTROL || !ph.is(PhaseType.MAIN2) || !ph.isPlayerTurn(ai)
+                || lierDeck(ai)) {
+            return null;
+        }
+        SpellAbility best = null;
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || !h.isPermanent() || h.isLand() || h.isAura()
+                    || sa.usesTargeting() || NAMERS.contains(h.getName()) || sa.costHasManaX()
+                    || best != null && h.getCMC() <= best.getHostCard().getCMC()) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            if (!ComputerUtilMana.canPayManaCost(sa, ai, 0, false) || !sa.canPlay() || vetoed(ai, sa)) {
+                continue;
+            }
+            best = sa;
+        }
+        if (best == null || !once(ai, "develop" + best.getHostCard().getId())) {
+            return null;
+        }
+        log(ai, best.getHostCard().getName() + " comes down: the mana of the turn is not left unused");
+        return best;
+    }
+
+    private static final List<String> NAMERS = java.util.Arrays.asList("Pithing Needle", "Disruptor Flute", "Sorcerous Spyglass");
+
+    /** The card a Needle or a Flute of a metagame deck names: the piece the opponent's plan activates. */
+    public static String cardName(final Player ai, final SpellAbility sa) {
+        if (V1 || ai == null || sa == null || sa.getHostCard() == null || !enabled || OswaldPilot.active(ai)
+                || !NAMERS.contains(sa.getHostCard().getName())) {
+            return null;
+        }
+        final java.util.Set<String> taken = new java.util.HashSet<>();
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (!c.equals(sa.getHostCard()) && c.getNamedCard() != null) {
+                taken.add(c.getNamedCard());
+            }
+        }
+        for (final Player o : ai.getOpponents()) {
+            if (OswaldPilot.active(o)) {
+                for (final String n : new String[] {OswaldPilot.GRINDSTONE, OswaldPilot.OSWALD, "Isochron Scepter"}) {
+                    if (!taken.contains(n)) {
+                        log(ai, sa.getHostCard().getName() + " names " + n);
+                        return n;
+                    }
+                }
+            }
+            for (final Card c : o.getCommanders()) {
+                boolean activated = false;
+                for (final SpellAbility a : c.getSpellAbilities()) {
+                    activated |= a.isActivatedAbility() && !a.isManaAbility();
+                }
+                if (activated && !taken.contains(c.getName())) {
+                    log(ai, sa.getHostCard().getName() + " names " + c.getName());
+                    return c.getName();
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A Needle or a Flute in hand comes down as soon as it has something to name. */
+    static SpellAbility namer(final Player ai, final List<SpellAbility> all) {
+        boolean target = false;
+        if (V1) {
+            return null;
+        }
+        for (final Player o : ai.getOpponents()) {
+            target |= OswaldPilot.active(o);
+            for (final Card c : o.getCommanders()) {
+                for (final SpellAbility a : c.getSpellAbilities()) {
+                    target |= a.isActivatedAbility() && !a.isManaAbility();
+                }
+            }
+        }
+        if (!target) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || !NAMERS.contains(h.getName())) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                log(ai, h.getName() + " comes down to shut their engine");
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * After the blocks of its own attack: a pump spell goes on the biggest attacker that was not blocked. The default AI
+     * left Embiggen and Berserk in Tifa's hand for 350 turns and cast them 3 times.
+     */
+    static SpellAbility pumpUnblocked(final Player ai, final List<SpellAbility> all) {
+        final Game game = ai.getGame();
+        final PhaseHandler ph = game.getPhaseHandler();
+        final forge.game.combat.Combat combat = game.getCombat();
+        if (V1 || !ph.isPlayerTurn(ai) || !ph.is(PhaseType.COMBAT_DECLARE_BLOCKERS) || combat == null || !game.getStack().isEmpty()) {
+            return null;
+        }
+        Card best = null;
+        for (final Card a : combat.getAttackers()) {
+            if (a.getController() == ai && !combat.isBlocked(a) && (best == null || a.getNetPower() > best.getNetPower())) {
+                best = a;
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || !h.isInstant() || !sa.usesTargeting()
+                    || sa.getApi() != forge.game.ability.ApiType.Pump || !sa.hasParam("NumAtt")
+                    || sa.getParam("NumAtt").startsWith("-")) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            sa.resetTargets();
+            if (sa.canTarget(best) && sa.getTargets().add(best) && ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                log(ai, h.getName() + " on " + best.getName() + ": not blocked");
+                return sa;
+            }
+            sa.resetTargets();
+        }
+        return null;
+    }
+
     public static SpellAbility sureCast(final Player ai, final List<SpellAbility> all) {
         if (ai == null || all == null || all.isEmpty() || OswaldPilot.active(ai)) {
             return null;
@@ -400,6 +564,12 @@ public final class MetaPilot {
         final SpellAbility answer = answerCombo(ai, all);
         if (answer != null) {
             return answer;
+        }
+        if (of(ai) != null) {
+            final SpellAbility pump = pumpUnblocked(ai, all);
+            if (pump != null) {
+                return pump;
+            }
         }
         final SpellAbility draw = endStepDraw(ai, all);
         if (draw != null) {
@@ -414,6 +584,10 @@ public final class MetaPilot {
         final SpellAbility turbo = turbo(ai, all);
         if (turbo != null) {
             return turbo;
+        }
+        final SpellAbility namer = namer(ai, all);
+        if (namer != null) {
+            return namer;
         }
         final SpellAbility jace = emptyLibraryWinner(ai, all);
         if (jace != null) {
@@ -431,6 +605,10 @@ public final class MetaPilot {
         final SpellAbility tutor = lierTutor(ai, all);
         if (tutor != null) {
             return tutor;
+        }
+        final SpellAbility develop = develop(ai, all);
+        if (develop != null) {
+            return develop;
         }
         if (deck.cast == Cast.FREE) {
             return null;
