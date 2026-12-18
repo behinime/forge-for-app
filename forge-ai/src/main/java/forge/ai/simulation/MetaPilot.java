@@ -736,6 +736,15 @@ public final class MetaPilot {
      */
     private static Card hatePick(final Player ai, final SpellAbility sa, final Iterable<Card> options) {
         final Player oswald = V1 ? null : oswaldOpponent(ai);
+        if (oswald != null && inPlay(ai, OswaldPilot.AGENT) == null && !holds(ai, OswaldPilot.AGENT)) {
+            // Opposition Agent turns every search of Oswald into a card for us: the first thing a tutor finds
+            for (final Card c : options) {
+                if (OswaldPilot.AGENT.equals(c.getName()) && c.getOwner() == ai) {
+                    log(ai, sa.getHostCard().getName() + " finds Opposition Agent: Oswald's searches become ours");
+                    return c;
+                }
+            }
+        }
         if (oswald == null || comboArtifact(oswald) == null) {
             return null; // only with a piece to destroy on the table: before that the tutor finds the deck's own plan
         }
@@ -750,6 +759,42 @@ public final class MetaPilot {
                 if (name.equals(c.getName()) && c.getOwner() == ai && (!c.isLand() || toHand)) {
                     log(ai, sa.getHostCard().getName() + " finds the answer " + name);
                     return c;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Opposition Agent has flash: it comes down in answer to Oswald's search, at the end of his turn when he is ready to
+     * search, or in the own second main phase.
+     */
+    static SpellAbility agentNow(final Player ai, final List<SpellAbility> all) {
+        final Player oswald = V1 ? null : oswaldOpponent(ai);
+        if (oswald == null || !holds(ai, OswaldPilot.AGENT)) {
+            return null;
+        }
+        final Game game = ai.getGame();
+        final PhaseHandler ph = game.getPhaseHandler();
+        final Card him = OswaldPilot.mine(oswald, "Oswald Fiddlebender");
+        boolean now = false;
+        if (!game.getStack().isEmpty()) {
+            final SpellAbility top = game.getStack().peekAbility();
+            now = top != null && top.getActivatingPlayer() == oswald && top.getApi() == forge.game.ability.ApiType.ChangeZone
+                    && "Library".equals(top.getParamOrDefault("Origin", ""));
+        } else {
+            now = him != null && (ph.isPlayerTurn(oswald) && ph.is(PhaseType.END_OF_TURN) || ph.isPlayerTurn(ai) && ph.is(PhaseType.MAIN2));
+        }
+        if (!now) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h != null && sa.isSpell() && OswaldPilot.AGENT.equals(h.getName()) && h.isInZone(ZoneType.Hand)) {
+                sa.setActivatingPlayer(ai);
+                if (OswaldPilot.playable(ai, sa) && once(ai, "agent" + ph.getPhase())) {
+                    log(ai, "Opposition Agent comes down: Oswald's search is ours");
+                    return sa;
                 }
             }
         }
@@ -897,6 +942,10 @@ public final class MetaPilot {
         final SpellAbility sacHate = sacHate(ai, all);
         if (sacHate != null) {
             return sacHate;
+        }
+        final SpellAbility agent = agentNow(ai, all);
+        if (agent != null) {
+            return agent;
         }
         if (of(ai) != null) {
             final SpellAbility pump = pumpUnblocked(ai, all);

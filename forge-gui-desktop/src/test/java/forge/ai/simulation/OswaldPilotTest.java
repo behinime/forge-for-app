@@ -1052,6 +1052,17 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void theTutorTakesTheServantWhenTheGrindstoneIsThere() {
+        put("Grindstone", ai, ZoneType.Battlefield);
+        final Card servant = put("Painter's Servant", ai, ZoneType.Library);
+        put("Ensnaring Bridge", ai, ZoneType.Library);
+        final Card tutor = put("Enlightened Tutor", ai, ZoneType.Hand);
+        final Card picked = OswaldPilot.pick(ai, tutor.getFirstSpellAbility(), ZoneType.Library,
+                java.util.Arrays.asList(ZoneType.Library), ai.getCardsIn(ZoneType.Library));
+        AssertJUnit.assertEquals(servant, picked);
+    }
+
+    @Test
     public void buriedRuinBringsTheGrindstoneBack() {
         for (int i = 0; i < 3; i++) {
             put("Plains", ai, ZoneType.Battlefield);

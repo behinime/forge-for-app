@@ -128,7 +128,22 @@ public final class OswaldPilot {
 
     /** A creature of theirs that, by the games played, beats us like a commander does. */
     static boolean isThreat(final Player ai, final Card c) {
+        if (AGENT.equals(c.getName()) && c.isCreature()) {
+            return true; // while it is there every search of ours is theirs
+        }
         return c.isCreature() && !c.isToken() && c.getNetPower() >= 3 && priority(ai, 1).contains(c.getName());
+    }
+
+    static final String AGENT = "Opposition Agent";
+
+    /** Opposition Agent on their side: what we search for is exiled and they may play it. No search until it is gone. */
+    static boolean agentWatches(final Player ai) {
+        for (final Card c : opponent(ai).getCardsIn(ZoneType.Battlefield)) {
+            if (AGENT.equals(c.getName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static final boolean LOG = System.getProperty("oswald.log") != null;
@@ -2464,7 +2479,7 @@ public final class OswaldPilot {
 
     static SpellAbility oswaldStep(final Player ai, final List<SpellAbility> all, final Opp opp) {
         final Card oswald = mine(ai, OSWALD);
-        if (oswald == null || oswald.isTapped() || oswald.isSick()) {
+        if (oswald == null || oswald.isTapped() || oswald.isSick() || agentWatches(ai)) {
             return null;
         }
         SpellAbility act = null;
@@ -3181,11 +3196,18 @@ public final class OswaldPilot {
             }
             return null;
         }
-        if (OSWALD.equals(hn) || "Urza's Saga".equals(hn) || "Enlightened Tutor".equals(hn) || "Expedition Map".equals(hn)) {
+        // Tezzeret and Inventors' Fair search by the same wants: left to the default AI they took
+        // whatever it rated highest, not the piece the plan was missing
+        final boolean toHand = "Enlightened Tutor".equals(hn) || "Tezzeret, Cruel Captain".equals(hn) || "Inventors' Fair".equals(hn);
+        if (OSWALD.equals(hn) || "Urza's Saga".equals(hn) || toHand || "Expedition Map".equals(hn)) {
             Card best = null;
             int bestWant = -1;
             for (final Card c : options) {
-                final int w = c.isLand() ? landWant(ai, c) : want(ai, c, opp);
+                int w = c.isLand() ? landWant(ai, c) : want(ai, c, opp);
+                if (toHand && SERVANT.equals(c.getName()) && !have(ai, SERVANT)) {
+                    // a tutor brings the Servant to the hand, where waiting for the turn of the kill costs nothing
+                    w = Math.max(w, have(ai, GRINDSTONE) ? 100 : 60);
+                }
                 if (w > bestWant) {
                     bestWant = w;
                     best = c;
@@ -3647,6 +3669,9 @@ public final class OswaldPilot {
         final Card h = sa.getHostCard();
         final String n = h.getName();
         final Opp opp = opp(ai);
+        if (sa.getApi() == ApiType.ChangeZone && "Library".equals(sa.getParamOrDefault("Origin", "")) && agentWatches(ai)) {
+            return hold(ai, h, "no search under Opposition Agent: what is found would be theirs");
+        }
         if (GRINDSTONE.equals(n) && sa.isAbility() && (mine(ai, SERVANT) == null || millHandsTheWin(ai))) {
             return true; // never without Painter's Servant, never into a Jace that wins on an empty library
         }
