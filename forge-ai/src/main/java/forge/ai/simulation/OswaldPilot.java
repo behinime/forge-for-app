@@ -1445,6 +1445,44 @@ public final class OswaldPilot {
      * The second kill, with neither the Servant nor the Grindstone: under Rest in Peace no card reaches the graveyard, so
      * the Helm of Obedience with X = 1 never stops and exiles the whole library.
      */
+    /** The first combo went wrong: the Grindstone or the Servant is in the graveyard or in exile. */
+    static boolean firstComboBroken(final Player ai) {
+        for (final Card c : ai.getCardsIn(ZoneType.Graveyard, ZoneType.Exile)) {
+            if (c.getOwner() == ai && (GRINDSTONE.equals(c.getName()) || SERVANT.equals(c.getName()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Rest in Peace is the first half of the second combo and comes down only right before it (Simone): with the Helm
+     * near, or with Oswald in play and a three-mana artifact he can turn into the Helm. Never while a land can still
+     * bring a piece of the first combo back from the graveyard.
+     */
+    static boolean restInPeaceTime(final Player ai, final Opp opp) {
+        if (have(ai, HELM) || opp.graveyardDeck()) {
+            return true;
+        }
+        if (mine(ai, "Buried Ruin") != null || mine(ai, "Abstergo Entertainment") != null) {
+            for (final Card c : ai.getCardsIn(ZoneType.Graveyard)) {
+                if (RECOVER.contains(c.getName())) {
+                    return false; // the land brings the piece back first: Rest in Peace would exile it
+                }
+            }
+        }
+        // only right before the second combo: Oswald in play with a three-mana artifact to turn into the Helm
+        if (mine(ai, OSWALD) == null) {
+            return false;
+        }
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (c.isArtifact() && c.getCMC() == 3 && !GRINDSTONE.equals(c.getName()) && !SERVANT.equals(c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static SpellAbility helm(final Player ai, final List<SpellAbility> all, final Opp opp, final boolean myMain) {
         if (millHandsTheWin(ai)) {
             return null;
@@ -1465,10 +1503,12 @@ public final class OswaldPilot {
             return null;
         }
         final boolean helmNear = helm != null || inHand(ai, HELM) != null;
-        if (rip == null && inHand(ai, RIP) != null && (helmNear || opp.graveyardDeck())) {
+        final boolean early = !helmNear && !opp.graveyardDeck() && restInPeaceTime(ai, opp);
+        if (rip == null && inHand(ai, RIP) != null && (helmNear || opp.graveyardDeck() || early)) {
             final SpellAbility sa = spellOf(all, RIP);
             if (sa != null && playable(ai, sa)) {
-                log(ai, helmNear ? "Rest in Peace comes down: half of the Helm kill" : "Rest in Peace against their graveyard");
+                log(ai, helmNear ? "Rest in Peace comes down: half of the Helm kill"
+                        : early ? "Rest in Peace comes down a turn early: the Helm closes next" : "Rest in Peace against their graveyard");
                 return sa;
             }
         }
@@ -2127,6 +2167,12 @@ public final class OswaldPilot {
         return base > 0 && priority(ai, 0).contains(c.getName()) ? Math.min(99, base + 25) : base;
     }
 
+    /** Rest in Peace already on the table and no Helm yet: the second combo is one card away and comes first. */
+    static boolean secondComboFirst(final Player ai) {
+        return mine(ai, RIP) != null && !have(ai, HELM) && !millHandsTheWin(ai)
+                && !(mine(ai, SERVANT) != null && mine(ai, GRINDSTONE) != null);
+    }
+
     static int wantBase(final Player ai, final Card c, final Opp opp) {
         final String n = c.getName();
         final boolean servant = have(ai, SERVANT);
@@ -2140,12 +2186,12 @@ public final class OswaldPilot {
                 // against counterspells Oswald's search is the way around them: the Grindstone comes from the library
                 // the lost games are the games without a kill attempt: the Grindstone comes before every utility,
                 // whatever the plan (only the Bridge against a swarm and the Barricade against real burn come first)
-                return grind ? 0 : servant ? 100 : 80;
+                return grind ? 0 : secondComboFirst(ai) ? 60 : servant ? 100 : 80;
             case SERVANT:
-                return servant ? 0 : holdServant(ai, opp, 1) ? 0 : grind ? 100 : opp.comboFirst() || vsDeadpool(ai) ? 80 : 45;
+                return servant ? 0 : holdServant(ai, opp, 1) ? 0 : secondComboFirst(ai) ? 40 : grind ? 100 : opp.comboFirst() || vsDeadpool(ai) ? 80 : 45;
             case HELM:
                 // with Rest in Peace on the table the Helm is the kill itself; without it, a four-mana do-nothing
-                return have(ai, n) || millHandsTheWin(ai) ? 0 : mine(ai, RIP) != null ? 100 : inHand(ai, RIP) != null ? 75 : 12;
+                return have(ai, n) || millHandsTheWin(ai) ? 0 : mine(ai, RIP) != null ? 100 : inHand(ai, RIP) != null ? (firstComboBroken(ai) ? 95 : 75) : 12;
             case RIP:
                 return have(ai, n) ? 0 : mine(ai, HELM) != null || inHand(ai, HELM) != null ? 96 : opp.graveyardDeck() ? 55 : 10;
             case "Nettlecyst":
@@ -3637,7 +3683,7 @@ public final class OswaldPilot {
         if (sa.isSpell() && HELM.equals(n) && h.isInZone(ZoneType.Hand) && mine(ai, RIP) == null && inHand(ai, RIP) == null) {
             return hold(ai, h, "without Rest in Peace it does nothing: it waits, or it is a piece for Oswald");
         }
-        if (sa.isSpell() && RIP.equals(n) && h.isInZone(ZoneType.Hand) && !have(ai, HELM) && !opp.graveyardDeck()) {
+        if (sa.isSpell() && RIP.equals(n) && h.isInZone(ZoneType.Hand) && !restInPeaceTime(ai, opp)) {
             return hold(ai, h, "kept for the Helm, or for a deck that lives on its graveyard");
         }
         if (sa.isSpell() && "Mana Web".equals(n) && !webTime(ai, opp)) {

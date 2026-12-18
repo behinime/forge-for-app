@@ -1016,6 +1016,32 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void restInPeaceComesDownOnlyRightBeforeTheHelm() {
+        for (int i = 0; i < 2; i++) {
+            put("Plains", ai, ZoneType.Battlefield);
+        }
+        put("Rest in Peace", ai, ZoneType.Hand);
+        put("Grindstone", ai, ZoneType.Exile);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertFalse(OswaldPilot.restInPeaceTime(ai, OswaldPilot.opp(ai)));
+        put("Oswald Fiddlebender", ai, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(OswaldPilot.restInPeaceTime(ai, OswaldPilot.opp(ai)));
+        put("Tangle Wire", ai, ZoneType.Battlefield);
+        AssertJUnit.assertTrue(OswaldPilot.restInPeaceTime(ai, OswaldPilot.opp(ai)));
+        put("Buried Ruin", ai, ZoneType.Battlefield);
+        put("Painter's Servant", ai, ZoneType.Graveyard);
+        AssertJUnit.assertFalse(OswaldPilot.restInPeaceTime(ai, OswaldPilot.opp(ai)));
+    }
+
+    @Test
+    public void withRestInPeaceDownTheHelmComesBeforeTheGrindstone() {
+        put("Rest in Peace", ai, ZoneType.Battlefield);
+        final Card helm = put("Helm of Obedience", ai, ZoneType.Library);
+        final Card grind = put("Grindstone", ai, ZoneType.Library);
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, helm, OswaldPilot.opp(ai)) > OswaldPilot.want(ai, grind, OswaldPilot.opp(ai)));
+    }
+
+    @Test
     public void buriedRuinBringsTheGrindstoneBack() {
         for (int i = 0; i < 3; i++) {
             put("Plains", ai, ZoneType.Battlefield);
