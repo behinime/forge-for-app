@@ -3588,6 +3588,9 @@ public class AiController {
         if (sa.getApi() == ApiType.Charm && forge.ai.simulation.OswaldPilot.blastTargets(player, sa)) {
             return true;
         }
+        if (sa.getApi() == ApiType.Charm && forge.ai.simulation.MetaPilot.hateTargets(player, sa)) {
+            return true;
+        }
         if ((sa.getApi() == ApiType.ChangeZone || sa.getApi() == ApiType.Destroy) && sa.usesTargeting()) {
             // Oswald's pilot cast Holodeck, Perilous Snare or Hardlight Containment for their commander
             final Card exiled = forge.ai.simulation.OswaldPilot.exileTarget(player, sa);

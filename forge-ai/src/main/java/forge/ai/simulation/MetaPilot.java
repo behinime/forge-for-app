@@ -645,6 +645,117 @@ public final class MetaPilot {
         return null;
     }
 
+    // ------------------------------------------------------------------------------------ answers the decks own
+    private static final List<String> SAC_HATE = java.util.Arrays.asList("Insidious Fungus", "Cankerbloom");
+    private static final List<String> HATE_TO_FIND = java.util.Arrays.asList("Boseiju, Who Endures", "Otawara, Soaring City",
+            "Haywire Mite", "Insidious Fungus", "Cankerbloom", "Disruptor Flute", "Pithing Needle");
+    private static final Map<Game, Card> SAC_HATE_ON = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static Player oswaldOpponent(final Player ai) {
+        for (final Player o : ai.getOpponents()) {
+            if (OswaldPilot.active(o)) {
+                return o;
+            }
+        }
+        return null;
+    }
+
+    /** The artifact of the combo to destroy first: the Grindstone, the Servant, a loaded Scepter, the Bridge. */
+    private static Card comboArtifact(final Player oswald) {
+        for (final String n : new String[] {"Grindstone", "Painter's Servant", "Isochron Scepter", "Helm of Obedience", "Ensnaring Bridge"}) {
+            final Card c = OswaldPilot.mine(oswald, n);
+            if (c != null && !("Isochron Scepter".equals(n) && c.getImprintedCards().isEmpty())) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Insidious Fungus and Cankerbloom are sacrificed to destroy a piece of the combo. The default AI attacked with them
+     * for one damage and never used the ability (0 times in 50 games).
+     */
+    static SpellAbility sacHate(final Player ai, final List<SpellAbility> all) {
+        final Player oswald = V1 ? null : oswaldOpponent(ai);
+        final Card target = oswald == null ? null : comboArtifact(oswald);
+        if (target == null) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isAbility() || sa.getApi() != forge.game.ability.ApiType.Charm || !SAC_HATE.contains(h.getName())
+                    || !h.isInZone(ZoneType.Battlefield)) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            if (OswaldPilot.playable(ai, sa) && TURBO_TRIES.merge(ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn()
+                    + ":h" + h.getId(), 1, Integer::sum) <= 2) {
+                SAC_HATE_ON.put(ai.getGame(), target);
+                log(ai, h.getName() + " is sacrificed to destroy " + target.getName());
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    /** The mode of the charm: destroy target artifact. */
+    public static List<forge.game.spellability.AbilitySub> hateModes(final Player ai, final SpellAbility sa,
+                                                                     final List<forge.game.spellability.AbilitySub> possible) {
+        if (V1 || sa == null || sa.getHostCard() == null || possible == null || !SAC_HATE.contains(sa.getHostCard().getName())) {
+            return null;
+        }
+        final Card target = SAC_HATE_ON.get(ai.getGame());
+        if (target == null || !target.isInPlay()) {
+            return null;
+        }
+        for (final forge.game.spellability.AbilitySub mode : possible) {
+            if (mode.getApi() == forge.game.ability.ApiType.Destroy && mode.getParamOrDefault("ValidTgts", "").contains("Artifact")) {
+                return new java.util.ArrayList<>(java.util.Collections.singletonList(mode));
+            }
+        }
+        return null;
+    }
+
+    /** The target of the mode chosen above. */
+    public static boolean hateTargets(final Player ai, final SpellAbility sa) {
+        if (V1 || sa == null || sa.getHostCard() == null || !SAC_HATE.contains(sa.getHostCard().getName())) {
+            return false;
+        }
+        final Card target = SAC_HATE_ON.get(ai.getGame());
+        final SpellAbility d = sa.getSubAbility();
+        if (target == null || !target.isInPlay() || d == null || d.getApi() != forge.game.ability.ApiType.Destroy) {
+            return false;
+        }
+        d.resetTargets();
+        return d.canTarget(target) && d.getTargets().add(target);
+    }
+
+    /**
+     * A tutor against Oswald with an artifact of the combo on the table: the answer the deck owns comes
+     * first (Boseiju or Otawara to the hand, the creatures that destroy an artifact, the Flute), unless one is in hand.
+     */
+    private static Card hatePick(final Player ai, final SpellAbility sa, final Iterable<Card> options) {
+        final Player oswald = V1 ? null : oswaldOpponent(ai);
+        if (oswald == null || comboArtifact(oswald) == null) {
+            return null; // only with a piece to destroy on the table: before that the tutor finds the deck's own plan
+        }
+        for (final Card c : ai.getCardsIn(ZoneType.Hand, ZoneType.Battlefield)) {
+            if (HATE_TO_FIND.contains(c.getName()) && !(c.isLand() && c.isInZone(ZoneType.Battlefield))) {
+                return null;
+            }
+        }
+        final boolean toHand = "Hand".equals(sa.getParamOrDefault("Destination", ""));
+        for (final String name : HATE_TO_FIND) {
+            for (final Card c : options) {
+                if (name.equals(c.getName()) && c.getOwner() == ai && (!c.isLand() || toHand)) {
+                    log(ai, sa.getHostCard().getName() + " finds the answer " + name);
+                    return c;
+                }
+            }
+        }
+        return null;
+    }
+
     static final String URO = "Uro, Titan of Nature's Wrath";
 
     /**
@@ -782,6 +893,10 @@ public final class MetaPilot {
         final SpellAbility answer = answerCombo(ai, all);
         if (answer != null) {
             return answer;
+        }
+        final SpellAbility sacHate = sacHate(ai, all);
+        if (sacHate != null) {
+            return sacHate;
         }
         if (of(ai) != null) {
             final SpellAbility pump = pumpUnblocked(ai, all);
@@ -1174,6 +1289,10 @@ public final class MetaPilot {
     /** The card a search of the meta decks goes for (Cloud's Equipment, Terra's enchantment), or null. */
     private static Card planPick(final Player ai, final SpellAbility sa, final Iterable<Card> options) {
         final String host = sa.getHostCard().getName();
+        final Card hate = hatePick(ai, sa, options);
+        if (hate != null) {
+            return hate;
+        }
         if (!V1 && BREACH.equals(host)) {
             final Card fatty = fattyInHand(ai, options);
             if (fatty != null) {

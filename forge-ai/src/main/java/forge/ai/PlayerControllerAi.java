@@ -1285,6 +1285,10 @@ public class PlayerControllerAi extends PlayerController {
         if (piloted != null) {
             return piloted;
         }
+        final List<AbilitySub> hate = forge.ai.simulation.MetaPilot.hateModes(player, sa, possible);
+        if (hate != null) {
+            return hate;
+        }
         List<AbilitySub> result = brains.chooseModeForAbility(sa, possible, min, num, allowRepeat);
         if (untapMode != null && result != null && !result.isEmpty() && !result.contains(untapMode)) {
             // several modes to choose: the number stays, the Untap mode takes the first place
