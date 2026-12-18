@@ -869,8 +869,33 @@ public final class OswaldPilot {
      * save Oswald or the Servant while one of them is on the table. The rest (Orbs, Tangle Wire, Palantír, equipment,
      * creatures) is played at once, whatever its usual timing.
      */
+    /**
+     * Under our own Bridge with a hand that still lets their creatures through, and those creatures kill in three
+     * turns or less: nothing is worth keeping. Against Muxus 8 of 31 lost games ended with the Bridge on the table and
+     * 3 to 7 cards in hand (Scepter, Helm, Mana Web, the Servant, kept "for later").
+     */
+    static boolean BRIDGE_EMERGENCY = System.getProperty("oswald.bridgeEmergency") != null;
+
+    static boolean bridgeEmergency(final Player ai) {
+        // tried and switched off: against Muxus, Krenko and The Great Goblin 86/150 with it, 93/150 without
+        if (!BRIDGE_EMERGENCY || mine(ai, "Ensnaring Bridge") == null) {
+            return false;
+        }
+        final int hand = ai.getCardsIn(ZoneType.Hand).size();
+        int through = 0;
+        for (final Card c : opponent(ai).getCreaturesInPlay()) {
+            if (c.getNetPower() > 0 && c.getNetPower() <= hand) {
+                through += c.getNetPower();
+            }
+        }
+        return through > 0 && through * 3 >= ai.getLife();
+    }
+
     static boolean keptUnderBridge(final Player ai, final Card h) {
         final String n = h.getName();
+        if (bridgeEmergency(ai)) {
+            return SAVERS.contains(n) || CHANT.equals(n) || SILENCE.equals(n);
+        }
         if (SERVANT.equals(n) || GRINDSTONE.equals(n) || SCEPTER.equals(n) || CHANT.equals(n) || SILENCE.equals(n)) {
             return true;
         }
@@ -3799,13 +3824,14 @@ public final class OswaldPilot {
         if (sa.isSpell() && "Null Elemental Blast".equals(n) && h.isInZone(ZoneType.Hand) && !blastWorthIt(ai, sa)) {
             return hold(ai, h, "kept for their commander or a spell that matters");
         }
-        if (sa.isSpell() && HELM.equals(n) && h.isInZone(ZoneType.Hand) && mine(ai, RIP) == null && inHand(ai, RIP) == null) {
+        if (sa.isSpell() && HELM.equals(n) && h.isInZone(ZoneType.Hand) && mine(ai, RIP) == null && inHand(ai, RIP) == null
+                && !bridgeEmergency(ai)) {
             return hold(ai, h, "without Rest in Peace it does nothing: it waits, or it is a piece for Oswald");
         }
         if (sa.isSpell() && RIP.equals(n) && h.isInZone(ZoneType.Hand) && !restInPeaceTime(ai, opp)) {
             return hold(ai, h, "kept for the Helm, or for a deck that lives on its graveyard");
         }
-        if (sa.isSpell() && "Mana Web".equals(n) && !webTime(ai, opp)) {
+        if (sa.isSpell() && "Mana Web".equals(n) && !webTime(ai, opp) && !bridgeEmergency(ai)) {
             return hold(ai, h, "only where it bites, or as the step to a four-mana artifact");
         }
         if (sa.isSpell() && "Defense Grid".equals(n) && gridWaits(ai)) {

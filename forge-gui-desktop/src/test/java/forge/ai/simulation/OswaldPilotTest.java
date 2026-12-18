@@ -1087,6 +1087,22 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void underTheBridgeWithTheGoblinsComingNothingIsKept() {
+        put("Plains", 4, ai, ZoneType.Battlefield);
+        put("Ensnaring Bridge", ai, ZoneType.Battlefield);
+        final Card helm = put("Helm of Obedience", ai, ZoneType.Hand);
+        put("Snow-Covered Plains", 2, ai, ZoneType.Hand);
+        OswaldPilot.BRIDGE_EMERGENCY = true;
+        AssertJUnit.assertFalse(OswaldPilot.bridgeEmergency(ai));
+        put("Goblin Piker", 4, opp, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertTrue(OswaldPilot.bridgeEmergency(ai));
+        AssertJUnit.assertFalse(OswaldPilot.keptUnderBridge(ai, helm));
+        AssertJUnit.assertEquals("Helm of Obedience", hostOf(OswaldPilot.dumpUnderBridge(ai, plays())));
+        OswaldPilot.BRIDGE_EMERGENCY = false;
+    }
+
+    @Test
     public void buriedRuinBringsTheGrindstoneBack() {
         for (int i = 0; i < 3; i++) {
             put("Plains", ai, ZoneType.Battlefield);
