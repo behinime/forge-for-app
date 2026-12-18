@@ -1063,6 +1063,17 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void theGreavesMoveToTheServant() {
+        put("Plains", ai, ZoneType.Battlefield);
+        put("Painter's Servant", ai, ZoneType.Battlefield);
+        put("Lightning Greaves", ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        final SpellAbility sa = OswaldPilot.guardServant(ai, plays());
+        AssertJUnit.assertEquals("Lightning Greaves", hostOf(sa));
+        AssertJUnit.assertEquals("Painter's Servant", sa.getTargets().getFirstTargetedCard().getName());
+    }
+
+    @Test
     public void buriedRuinBringsTheGrindstoneBack() {
         for (int i = 0; i < 3; i++) {
             put("Plains", ai, ZoneType.Battlefield);

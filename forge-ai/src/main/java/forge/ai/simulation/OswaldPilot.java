@@ -1812,14 +1812,56 @@ public final class OswaldPilot {
         return mine(ai, "Lightning Greaves") != null || mine(ai, "Swiftfoot Boots") != null || mine(ai, "Lavaspur Boots") != null;
     }
 
+    /**
+     * With Painter's Servant on the table he is the piece their removal wants (Simone): Lightning Greaves move onto him
+     * for nothing, and without the Greaves the Mithril Coat is equipped on him for three when no kill is possible this
+     * turn (he is not legendary, so the Coat does not attach by itself).
+     */
+    static SpellAbility guardServant(final Player ai, final List<SpellAbility> all) {
+        final Card servant = mine(ai, SERVANT);
+        if (servant == null) {
+            return null;
+        }
+        final Card greaves = mine(ai, "Lightning Greaves");
+        if (greaves != null) {
+            if (servant.equals(greaves.getEquipping())) {
+                return null;
+            }
+            final SpellAbility move = equip(ai, all, greaves, servant);
+            if (move != null) {
+                log(ai, "Lightning Greaves move to Painter's Servant: the piece their removal wants");
+                return move;
+            }
+        }
+        final Card coat = mine(ai, "Mithril Coat");
+        final Card grind = mine(ai, GRINDSTONE);
+        if (coat != null && !servant.equals(coat.getEquipping()) && (grind == null || grind.isTapped())
+                && (opp(ai).removalDeck() || opp(ai).burnDeck())) {
+            final SpellAbility wear = equip(ai, all, coat, servant);
+            if (wear != null) {
+                log(ai, "Mithril Coat is equipped on Painter's Servant: indestructible until the kill");
+                return wear;
+            }
+        }
+        return null;
+    }
+
     static SpellAbility equipBoots(final Player ai, final List<SpellAbility> all) {
         final Card oswald = mine(ai, OSWALD);
+        if (mine(ai, SERVANT) != null) {
+            final SpellAbility guard = guardServant(ai, all);
+            if (guard != null) {
+                return guard;
+            }
+        }
         // the shroud of the Greaves also stops Mother of Runes, Giver of Runes, Skrelv and the other equipment:
         // with one of them around the Boots go first
         final boolean targetsWanted = mine(ai, "Mother of Runes") != null || mine(ai, "Giver of Runes") != null
                 || mine(ai, "Skrelv, Defector Mite") != null || inHand(ai, "Mithril Coat") != null;
         final Card other = mine(ai, "Swiftfoot Boots") != null ? mine(ai, "Swiftfoot Boots") : mine(ai, "Lavaspur Boots");
-        final Card greaves = mine(ai, "Lightning Greaves");
+        final Card servantNow = mine(ai, SERVANT);
+        // the Greaves that went to the Servant stay there
+        final Card greaves = servantNow != null ? null : mine(ai, "Lightning Greaves");
         final Card boots;
         if (oswald != null && (other != null && oswald.equals(other.getEquipping())
                 || greaves != null && oswald.equals(greaves.getEquipping()))) {
@@ -1834,6 +1876,7 @@ public final class OswaldPilot {
         // Mithril Coat left behind by an Oswald who died or came back: it goes on the new one
         final Card coat = mine(ai, "Mithril Coat");
         if (coat != null && oswald != null && !oswald.equals(coat.getEquipping())
+                && (servantNow == null || !servantNow.equals(coat.getEquipping()))
                 && (opp(ai).burnDeck() || opp(ai).removalDeck())) {
             final SpellAbility wear = equip(ai, all, coat, oswald);
             if (wear != null) {
