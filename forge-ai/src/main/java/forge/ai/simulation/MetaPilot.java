@@ -500,6 +500,13 @@ public final class MetaPilot {
                 taken.add(c.getNamedCard());
             }
         }
+        if (DarettiPilot.active(ai)) {
+            final String d = DarettiPilot.nameFor(ai, sa, taken);
+            if (d != null) {
+                log(ai, sa.getHostCard().getName() + " names " + d);
+                return d;
+            }
+        }
         for (final Player o : ai.getOpponents()) {
             if (OswaldPilot.painterDeck(o)) {
                 for (final String n : new String[] {OswaldPilot.GRINDSTONE, OswaldPilot.OSWALD, "Isochron Scepter"}) {

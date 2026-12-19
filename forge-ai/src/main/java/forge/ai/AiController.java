@@ -1689,7 +1689,7 @@ public class AiController {
         final Map<Card, GameEntity> attackers = attackOverride;
         attackOverride = null;
         for (final Map.Entry<Card, GameEntity> e : attackers.entrySet()) {
-            if (CombatUtil.canAttack(e.getKey(), e.getValue())) {
+            if (CombatUtil.canAttack(e.getKey(), e.getValue()) && !forge.ai.simulation.DarettiPilot.staysHome(player, e.getKey())) {
                 combat.addAttacker(e.getKey(), e.getValue());
             }
         }
@@ -1730,7 +1730,7 @@ public class AiController {
         for (final Map.Entry<Card, GameEntity> e : result.attackers.entrySet()) {
             // an attacker the rollouts added to what the heuristics sent still must not be a plain gift to a blocker
             // (Dryad Arbor into Lyra Dawnbringer), nor one with nothing to do in combat (a 0/4 Spellskite)
-            if (CombatUtil.canAttack(e.getKey(), e.getValue())
+            if (CombatUtil.canAttack(e.getKey(), e.getValue()) && !forge.ai.simulation.DarettiPilot.staysHome(player, e.getKey())
                     && (before.containsKey(e.getKey()) || !AiAttackController.isGiftToABlocker(player, e.getKey(), combat, e.getValue())
                     && !AiAttackController.isPointlessAttacker(player, e.getKey(), e.getValue(), result.attackers))) {
                 combat.addAttacker(e.getKey(), e.getValue());
@@ -1804,7 +1804,7 @@ public class AiController {
     /** Puts back the committed attackers (see {@link #commitAttackers}) that the attack search took out. */
     private void restoreCommittedAttackers(final Combat combat, final Map<Card, GameEntity> committed) {
         for (final Map.Entry<Card, GameEntity> e : committed.entrySet()) {
-            if (!combat.isAttacking(e.getKey()) && CombatUtil.canAttack(e.getKey(), e.getValue())) {
+            if (!combat.isAttacking(e.getKey()) && CombatUtil.canAttack(e.getKey(), e.getValue()) && !forge.ai.simulation.DarettiPilot.staysHome(player, e.getKey())) {
                 combat.addAttacker(e.getKey(), e.getValue());
             }
         }

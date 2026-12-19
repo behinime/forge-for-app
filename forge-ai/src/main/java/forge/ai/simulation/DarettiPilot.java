@@ -88,7 +88,61 @@ public final class DarettiPilot {
         if (!WELDER.equals(n) && !ENGINEER.equals(n) && !SERVANT.equals(n)) {
             return false;
         }
-        return !OswaldPilot.opponent(ai).getCreaturesInPlay().isEmpty();
+        return true;
+    }
+
+    /** Needle / Flute name: their planeswalker in play, then their commander (Flute taxes any), then a card with an
+     *  activated ability they have in play; never a card of our own list. */
+    static String nameFor(final Player ai, final SpellAbility sa, final java.util.Set<String> taken) {
+        final java.util.Set<String> ownNames = new java.util.HashSet<>();
+        for (final Card c : ai.getAllCards()) {
+            ownNames.add(c.getName());
+        }
+        final boolean flute = "Disruptor Flute".equals(sa.getHostCard().getName());
+        final Player o = OswaldPilot.opponent(ai);
+        final List<String> order = new ArrayList<>();
+        for (final Card c : o.getCardsIn(ZoneType.Battlefield)) {
+            if (c.isPlaneswalker()) {
+                order.add(c.getName());
+            }
+        }
+        for (final Card c : o.getCommanders()) {
+            if (flute || hasActivated(c)) {
+                order.add(c.getName());
+            }
+        }
+        for (final Card c : o.getCardsIn(ZoneType.Battlefield)) {
+            if (!c.isLand() && hasActivated(c)) {
+                order.add(c.getName());
+            }
+        }
+        for (final String n : order) {
+            if (!taken.contains(n) && !ownNames.contains(n)) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    static boolean hasActivated(final Card c) {
+        for (final SpellAbility a : c.getSpellAbilities()) {
+            if (a.isActivatedAbility() && !a.isManaAbility()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Needle and Flute come down once they have a good name (the default AI never casts the Flute). */
+    static SpellAbility namer(final Player ai, final List<SpellAbility> all) {
+        for (final String n : new String[] {"Disruptor Flute", "Pithing Needle"}) {
+            final SpellAbility sa = spell(all, n);
+            if (sa != null && nameFor(ai, sa, new java.util.HashSet<>()) != null && playable(ai, sa)) {
+                log(ai, "casts " + n);
+                return sa;
+            }
+        }
+        return null;
     }
 
     public static boolean active(final Player ai) {
@@ -145,7 +199,8 @@ public final class DarettiPilot {
     /** The other half of the kill is on the battlefield or in the hand. */
     static boolean partnerNear(final Player ai, final String piece) {
         final String other = SERVANT.equals(piece) ? GRINDSTONE : SERVANT;
-        return owns(ai, other);
+        return owns(ai, other) || inZone(ai, ZoneType.Graveyard, other) != null
+                && (mine(ai, WELDER) != null || mine(ai, ENGINEER) != null || mine(ai, DARETTI) != null || owns(ai, TRASH));
     }
 
     /** How much the pilot wants this artifact on its battlefield (to keep it, or to bring it back). */
@@ -203,7 +258,10 @@ public final class DarettiPilot {
     static Card fodder(final Player ai, final Card except) {
         Card best = null;
         for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
-            if (!c.isArtifact() || c.equals(except)) {
+            if (!c.isArtifact() || c.equals(except) || SERVANT.equals(c.getName()) || GRINDSTONE.equals(c.getName())) {
+                continue;
+            }
+            if (c.isLand() && landCount(ai) <= 4) {
                 continue;
             }
             if (best == null || value(ai, c) < value(ai, best)) {
@@ -225,6 +283,14 @@ public final class DarettiPilot {
             }
         }
         return best;
+    }
+
+    static int landCount(final Player ai) {
+        int n = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            n += c.isLand() ? 1 : 0;
+        }
+        return n;
     }
 
     static boolean worthSwap(final Player ai, final Card target, final Card fodder) {
@@ -292,6 +358,9 @@ public final class DarettiPilot {
         if (sa == null) {
             sa = landDenial(ai, all);
         }
+        if (sa == null) {
+            sa = namer(ai, all);
+        }
         return sa;
     }
 
@@ -352,7 +421,7 @@ public final class DarettiPilot {
             log(ai, "combo: Servant with the Grindstone in play");
             return s;
         }
-        if (!grindIn && g != null && s != null && m >= 5 && playable(ai, g)) {
+        if (!grindIn && g != null && s != null && m >= 1 && playable(ai, g)) {
             log(ai, "combo: both in hand, Grindstone first");
             return g;
         }
@@ -400,7 +469,7 @@ public final class DarettiPilot {
         }
         final Card t = bestTarget(ai, 99);
         final Card f = fodder(ai, null);
-        if (!worthSwap(ai, t, f) || d.getCounters(forge.game.card.CounterEnumType.LOYALTY) < 2) {
+        if (!worthSwap(ai, t, f) || value(ai, t) < 100 || d.getCounters(forge.game.card.CounterEnumType.LOYALTY) < 2) {
             return null;
         }
         for (final SpellAbility sa : all) {
@@ -578,15 +647,18 @@ public final class DarettiPilot {
             if (GRINDSTONE.equals(n) && sa.getApi() == ApiType.Repeat && mine(ai, SERVANT) == null) {
                 return true; // two cards milled are nothing: the Grindstone waits for the Servant
             }
-            if (GRINDSTONE.equals(n) && sa.isSpell() && mine(ai, SERVANT) == null) {
-                return true; // a lone Grindstone gets removed or exiled: it comes down with the Servant (assemble)
-            }
             if ((WELDER.equals(n) && sa.getApi() == ApiType.TargetOnly) || (ENGINEER.equals(n) && sa.isAbility())) {
                 return true; // the swaps are the pilot's (welder, engineerAbility), never the default AI's
             }
-            if (("Gamble".equals(n) || "Reckless Handling".equals(n)) && sa.isSpell()
-                    && ai.getCardsIn(ZoneType.Hand).size() < 5 && !reanimatorReady(ai)) {
-                return true; // the random discard would take the card just found
+            if (("Gamble".equals(n) || "Reckless Handling".equals(n)) && sa.isSpell()) {
+                final CardCollectionView h = ai.getCardsIn(ZoneType.Hand);
+                boolean key = false;
+                for (final Card c : h) {
+                    key |= KEEP.contains(c.getName());
+                }
+                if (key && h.size() < 6 || h.size() < 5 && !reanimatorReady(ai)) {
+                    return true; // the random discard would take a key card or the one just found
+                }
             }
             if ("Brotherhood's End".equals(n) && sa.isSpell() && mine(ai, DARETTI) != null
                     && mine(ai, DARETTI).getCounters(forge.game.card.CounterEnumType.LOYALTY) <= 3) {
@@ -598,6 +670,21 @@ public final class DarettiPilot {
             if (LAND_DENIAL.contains(n) && sa.isSpell()) {
                 return !landDenialTime(ai);
             }
+            if (("Winter Orb".equals(n) || "Tangle Wire".equals(n)) && sa.isSpell()) {
+                if (owns(ai, SERVANT) || owns(ai, GRINDSTONE)) {
+                    return true; // the kill needs open mana
+                }
+                if ("Winter Orb".equals(n) && !landDenialTime(ai)) {
+                    return true;
+                }
+                if ("Tangle Wire".equals(n) && ai.getCardsIn(ZoneType.Battlefield).size()
+                        >= OswaldPilot.opponent(ai).getCardsIn(ZoneType.Battlefield).size()) {
+                    return true;
+                }
+            }
+            if ("Winter Moon".equals(n) && sa.isSpell() && mine(ai, "Urza's Saga") != null) {
+                return true;
+            }
             if ("Magus of the Moon".equals(n) && sa.isSpell() && mine(ai, "Urza's Saga") != null) {
                 return true; // the Saga would die at once
             }
@@ -608,7 +695,10 @@ public final class DarettiPilot {
                 }
                 int ours = 0;
                 for (final Card c : ai.getCreaturesInPlay()) {
-                    ours += c.getNetToughness() <= 3 && !c.isToken() ? 1 : 0;
+                    if (c.getNetToughness() <= 3 && !c.isToken()) {
+                        final String cn = c.getName();
+                        ours += WELDER.equals(cn) || ENGINEER.equals(cn) || SERVANT.equals(cn) ? 3 : 1;
+                    }
                 }
                 if (theirs == 0 || theirs <= ours) {
                     return true; // the sweeper would hit our goblins and Servant as hard as theirs
@@ -740,8 +830,8 @@ public final class DarettiPilot {
             return named(options, SERVANT);
         }
         if (!haveS && !haveG) {
-            final Card g = named(options, GRINDSTONE);
-            return g != null ? g : named(options, SERVANT);
+            final Card sv = named(options, SERVANT); // the hard half: Saga and Map find the Grindstone later
+            return sv != null ? sv : named(options, GRINDSTONE);
         }
         return null;
     }
