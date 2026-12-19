@@ -130,7 +130,8 @@ public class AiAttackController {
         }
         this.attackers = new ArrayList<>();
         for (Card c : myList) {
-            if (canAttackWrapper(c, defender) && !isPointlessAttackOnProtectedPlayer(c, defender)) {
+            if (canAttackWrapper(c, defender) && !isPointlessAttackOnProtectedPlayer(c, defender)
+                    && !forge.ai.simulation.DarettiPilot.staysHome(ai, c)) {
                 attackers.add(c);
             }
         }

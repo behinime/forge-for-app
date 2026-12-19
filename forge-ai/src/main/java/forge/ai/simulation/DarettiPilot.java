@@ -64,12 +64,32 @@ public final class DarettiPilot {
             "Crucible of Worlds", "Defense Grid", "Pithing Needle", "Disruptor Flute", "Lightning Greaves", "Lavaspur Boots",
             "Mana Web", "Smokestack"));
     static final Set<String> SWEEPERS = new HashSet<>(Arrays.asList("Pyroclasm", "Anger of the Gods", "Brotherhood's End",
-            "Sweltering Suns"));
+            "Sweltering Suns", "Kozilek's Return"));
     static final Set<String> LAND_DENIAL = new HashSet<>(Arrays.asList("Wildfire", "Burning of Xinye", "Devastation",
             "Destructive Force", "Obliterate"));
 
     static final Set<String> KEEP = new HashSet<>(Arrays.asList(SERVANT, GRINDSTONE, WELDER, ENGINEER, TRASH,
             "Urza's Saga", "Inventors' Fair"));
+
+    /** Welder untapped in play or Daretti with 2 loyalty: a fatty in the graveyard comes back next. */
+    static boolean reanimatorReady(final Player ai) {
+        final Card w = mine(ai, WELDER);
+        final Card d = mine(ai, DARETTI);
+        return w != null && fodder(ai, null) != null
+                || d != null && d.getCounters(forge.game.card.CounterEnumType.LOYALTY) >= 2 && fodder(ai, null) != null;
+    }
+
+    /** The engine creatures do not attack into blockers: Welder, Engineer and the Servant stay home. */
+    public static boolean staysHome(final Player ai, final Card c) {
+        if (!active(ai) || c == null) {
+            return false;
+        }
+        final String n = c.getName();
+        if (!WELDER.equals(n) && !ENGINEER.equals(n) && !SERVANT.equals(n)) {
+            return false;
+        }
+        return !OswaldPilot.opponent(ai).getCreaturesInPlay().isEmpty();
+    }
 
     public static boolean active(final Player ai) {
         if (ai == null || !MetaPilot.enabled) {
@@ -565,7 +585,7 @@ public final class DarettiPilot {
                 return true; // the swaps are the pilot's (welder, engineerAbility), never the default AI's
             }
             if (("Gamble".equals(n) || "Reckless Handling".equals(n)) && sa.isSpell()
-                    && ai.getCardsIn(ZoneType.Hand).size() < 4) {
+                    && ai.getCardsIn(ZoneType.Hand).size() < 5 && !reanimatorReady(ai)) {
                 return true; // the random discard would take the card just found
             }
             if ("Brotherhood's End".equals(n) && sa.isSpell() && mine(ai, DARETTI) != null
@@ -581,12 +601,25 @@ public final class DarettiPilot {
             if ("Magus of the Moon".equals(n) && sa.isSpell() && mine(ai, "Urza's Saga") != null) {
                 return true; // the Saga would die at once
             }
-            if (SWEEPERS.contains(n) && sa.isSpell() && (mine(ai, WELDER) != null || mine(ai, ENGINEER) != null)) {
+            if (SWEEPERS.contains(n) && sa.isSpell()) {
                 int theirs = 0;
                 for (final Card c : OswaldPilot.opponent(ai).getCreaturesInPlay()) {
                     theirs += c.getNetToughness() <= 3 ? 1 : 0;
                 }
-                return theirs < 2; // our goblins die too: only against a real board
+                int ours = 0;
+                for (final Card c : ai.getCreaturesInPlay()) {
+                    ours += c.getNetToughness() <= 3 && !c.isToken() ? 1 : 0;
+                }
+                if (theirs == 0 || theirs <= ours) {
+                    return true; // the sweeper would hit our goblins and Servant as hard as theirs
+                }
+            }
+            if (LAND_DENIAL.contains(n) && sa.isSpell() && mine(ai, SERVANT) != null) {
+                return true; // Wildfire kills the Servant
+            }
+            if (LAND_DENIAL.contains(n) && sa.isSpell() && (mine(ai, WELDER) != null || mine(ai, ENGINEER) != null)
+                    && bestTarget(ai, 99) != null && value(ai, bestTarget(ai, 99)) >= 100) {
+                return true; // the goblin brings the fatty back first, Wildfire after
             }
             if ("Ensnaring Bridge".equals(n) && sa.isSpell() && ai.getCardsIn(ZoneType.Hand).size() > 3) {
                 return true;
@@ -647,6 +680,15 @@ public final class DarettiPilot {
                 }
                 final Card p = missingPiece(ai, options);
                 return p == null ? null : choose(ai, p, sa);
+            }
+            if (destination == ZoneType.Hand && ("Gamble".equals(host) || "Reckless Handling".equals(host))
+                    && reanimatorReady(ai) && ai.getCardsIn(ZoneType.Hand).size() < 5) {
+                for (final String f : new String[] {"Wurmcoil Engine", "Myr Battlesphere", "Portal to Phyrexia",
+                        "Combustible Gearhulk", "Darksteel Juggernaut"}) {
+                    if (named(options, f) != null) {
+                        return choose(ai, named(options, f), sa);
+                    }
+                }
             }
             if (destination == ZoneType.Hand || destination == ZoneType.Battlefield) {
                 if (!owns(ai, SERVANT) && !owns(ai, GRINDSTONE) && named(options, GRINDSTONE) == null) {
