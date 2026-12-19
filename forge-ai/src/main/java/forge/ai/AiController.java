@@ -1390,6 +1390,10 @@ public class AiController {
     }
 
     public CardCollection getCardsToDiscard(final int min, final int max, final CardCollection validCards, final SpellAbility sa) {
+        final CardCollection darDiscard = forge.ai.simulation.DarettiPilot.discards(player, validCards, min, max, sa);
+        if (darDiscard != null) {
+            return darDiscard;
+        }
         if (validCards.size() > min) {
             // the High Tide loop keeps its Stroke of Genius, High Tide, untap spells and counterspells
             final CardCollection tideSafe = LoopRunner.withoutTideKeys(player, validCards);
@@ -2460,6 +2464,13 @@ public class AiController {
         }
         if (forge.ai.simulation.OswaldPilot.active(player)) {
             saList.removeIf(spellAbility -> forge.ai.simulation.OswaldPilot.vetoed(player, spellAbility));
+        }
+        final SpellAbility daretti = forge.ai.simulation.DarettiPilot.sureCast(player, saList);
+        if (daretti != null) {
+            return daretti;
+        }
+        if (forge.ai.simulation.DarettiPilot.active(player)) {
+            saList.removeIf(spellAbility -> forge.ai.simulation.DarettiPilot.vetoed(player, spellAbility));
         }
         // the decks of the Duel Commander metagame cast their commander when their guides say (on curve, or on a stable board)
         saList.removeIf(spellAbility -> forge.ai.simulation.MetaPilot.vetoed(player, spellAbility));
@@ -4081,6 +4092,10 @@ public class AiController {
         }
 
         if (decider == player && sa.getApi() != ApiType.Learn) {
+            final Card darPick = forge.ai.simulation.DarettiPilot.pick(player, sa, destination, fetchList);
+            if (darPick != null) {
+                return darPick;
+            }
             final Card piloted = forge.ai.simulation.OswaldPilot.pick(player, sa, destination, origin, fetchList);
             if (piloted != null) {
                 return piloted;

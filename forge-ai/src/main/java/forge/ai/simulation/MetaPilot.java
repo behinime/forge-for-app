@@ -145,7 +145,7 @@ public final class MetaPilot {
      */
     /** The pieces of the Painter's Servant kill and of the Scepter lock, in the order an opponent should remove them. */
     private static final List<String> COMBO_PIECES = java.util.Arrays.asList("Painter's Servant", "Isochron Scepter",
-            "Oswald Fiddlebender", "Grindstone"); // Oswald himself as soon as he is there: his search is what no counterspell stops
+            "Oswald Fiddlebender", "Grindstone", "Daretti, Scrap Savant", "Goblin Welder"); // Oswald himself as soon as he is there: his search is what no counterspell stops
 
     /** True when the ability takes {@code target} off the battlefield for good: destruction, exile, bounce, enough damage. */
     static final String OKO = "Oko, Thief of Crowns";
@@ -222,7 +222,7 @@ public final class MetaPilot {
      */
     static SpellAbility answerCombo(final Player ai, final List<SpellAbility> all) {
         for (final Player o : ai.getOpponents()) {
-            if (!OswaldPilot.active(o)) {
+            if (!OswaldPilot.painterDeck(o)) {
                 continue;
             }
             final SpellAbility counter = counterCombo(ai, o, all);
@@ -283,7 +283,7 @@ public final class MetaPilot {
         }
         Player oswald = null;
         for (final Player o : ai.getOpponents()) {
-            oswald = OswaldPilot.active(o) ? o : oswald;
+            oswald = OswaldPilot.painterDeck(o) ? o : oswald;
         }
         if (oswald == null) {
             return false;
@@ -310,7 +310,7 @@ public final class MetaPilot {
     }
 
     /** What a counterspell is kept for against the Oswald deck: the commander, the pieces of the kill and of the lock. */
-    private static final List<String> COUNTER_THESE = java.util.Arrays.asList("Oswald Fiddlebender", "Painter's Servant",
+    private static final List<String> COUNTER_THESE = java.util.Arrays.asList("Oswald Fiddlebender", "Daretti, Scrap Savant", "Painter's Servant",
             "Grindstone", "Isochron Scepter", "Ensnaring Bridge");
 
     /** A counterspell on the commander or on a piece of the combo of the Oswald deck, when one is on the stack. */
@@ -385,7 +385,7 @@ public final class MetaPilot {
         }
         boolean oswald = false;
         for (final Player o : ai.getOpponents()) {
-            oswald |= OswaldPilot.active(o);
+            oswald |= OswaldPilot.painterDeck(o);
         }
         // the commander is the plan of the deck, and a deck that wins with its own engine does not sit on its mana:
         // Uro held his commander 637 times in 100 games, Emry 131 times
@@ -501,7 +501,7 @@ public final class MetaPilot {
             }
         }
         for (final Player o : ai.getOpponents()) {
-            if (OswaldPilot.active(o)) {
+            if (OswaldPilot.painterDeck(o)) {
                 for (final String n : new String[] {OswaldPilot.GRINDSTONE, OswaldPilot.OSWALD, "Isochron Scepter"}) {
                     if (!taken.contains(n)) {
                         log(ai, sa.getHostCard().getName() + " names " + n);
@@ -530,7 +530,7 @@ public final class MetaPilot {
             return null;
         }
         for (final Player o : ai.getOpponents()) {
-            target |= OswaldPilot.active(o);
+            target |= OswaldPilot.painterDeck(o);
             for (final Card c : o.getCommanders()) {
                 for (final SpellAbility a : c.getSpellAbilities()) {
                     target |= a.isActivatedAbility() && !a.isManaAbility();
@@ -605,7 +605,7 @@ public final class MetaPilot {
         }
         boolean oswald = false;
         for (final Player o : ai.getOpponents()) {
-            oswald |= OswaldPilot.active(o);
+            oswald |= OswaldPilot.painterDeck(o);
         }
         if (!oswald) {
             return false;
@@ -627,7 +627,7 @@ public final class MetaPilot {
         }
         boolean oswald = false;
         for (final Player o : ai.getOpponents()) {
-            oswald |= OswaldPilot.active(o);
+            oswald |= OswaldPilot.painterDeck(o);
         }
         if (!oswald) {
             return null;
@@ -667,7 +667,7 @@ public final class MetaPilot {
 
     private static Player oswaldOpponent(final Player ai) {
         for (final Player o : ai.getOpponents()) {
-            if (OswaldPilot.active(o)) {
+            if (OswaldPilot.painterDeck(o)) {
                 return o;
             }
         }
@@ -1482,7 +1482,7 @@ public final class MetaPilot {
     static SpellAbility emptyLibraryWinner(final Player ai, final List<SpellAbility> all) {
         boolean oswald = false;
         for (final Player o : ai.getOpponents()) {
-            oswald |= OswaldPilot.active(o);
+            oswald |= OswaldPilot.painterDeck(o);
         }
         if (!oswald) {
             return null;
@@ -2071,7 +2071,7 @@ public final class MetaPilot {
         }
         Player oswald = null;
         for (final Player o : ai.getOpponents()) {
-            oswald = OswaldPilot.active(o) ? o : oswald;
+            oswald = OswaldPilot.painterDeck(o) ? o : oswald;
         }
         final StringBuilder sb = new StringBuilder("THINK hand=[");
         int removal = 0, counters = 0, lands = 0;

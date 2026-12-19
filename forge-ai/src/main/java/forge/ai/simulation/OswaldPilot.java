@@ -173,6 +173,28 @@ public final class OswaldPilot {
         return false;
     }
 
+    /** Daretti, Scrap Savant: the mono-red deck with the same Painter's Servant + Grindstone kill. */
+    public static final String DARETTI = "Daretti, Scrap Savant";
+
+    /**
+     * A player whose deck wins with Painter's Servant + Grindstone: Oswald (with his own pilot) or Daretti. The meta
+     * decks answer both the same way.
+     */
+    public static boolean painterDeck(final Player p) {
+        if (active(p)) {
+            return true;
+        }
+        if (p == null || !MetaPilot.enabled) {
+            return false;
+        }
+        for (final Card c : p.getCommanders()) {
+            if (DARETTI.equals(c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** What the opponent's list is about, read once per game from all of its cards (the metagame lists are known). */
     static final class Opp {
         int counters, burn, creatures, cheapCreatures, artifactHate, graveyard, removal, colors, dorks;

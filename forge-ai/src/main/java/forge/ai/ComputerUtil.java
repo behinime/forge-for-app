@@ -620,6 +620,12 @@ public class ComputerUtil {
         if (typeList.size() < amount) {
             return null;
         }
+        if (!ability.isManaAbility()) {
+            final CardCollection darSac = forge.ai.simulation.DarettiPilot.sacrifice(ai, typeList, amount);
+            if (darSac != null) {
+                return darSac;
+            }
+        }
 
         final CardCollection sacList = new CardCollection();
         int count = 0;
@@ -868,6 +874,12 @@ public class ComputerUtil {
 
     public static CardCollection choosePermanentsToSacrifice(final Player ai, final CardCollectionView cardlist, final int amount, final SpellAbility source,
             final boolean destroy, final boolean isOptional) {
+        if (!destroy) {
+            final CardCollection darSac = forge.ai.simulation.DarettiPilot.sacrifice(ai, new CardCollection(cardlist), amount);
+            if (darSac != null) {
+                return darSac;
+            }
+        }
         CardCollection remaining = new CardCollection(cardlist);
         final CardCollection sacrificed = new CardCollection();
         final Card host = source.getHostCard();
