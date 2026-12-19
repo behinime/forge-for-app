@@ -328,6 +328,9 @@ public final class DarettiPilot {
             return null;
         }
         SpellAbility sa = kill(ai, all);
+        if (sa == null && STAX_FIRST) {
+            sa = staxFirst(ai, all);
+        }
         if (sa == null) {
             sa = shieldFirst(ai, all);
         }
@@ -383,6 +386,50 @@ public final class DarettiPilot {
             final Card h = sa == null ? null : sa.getHostCard();
             if (h != null && sa.isSpell() && name.equals(h.getName())
                     && (h.isInZone(ZoneType.Hand) || h.isInZone(ZoneType.Command))) {
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    static final boolean STAX_FIRST = System.getProperty("daretti.stax") != null;
+
+    /** Stax mode: rocks first, then the locks, then the protected combo (unless the kill is on this turn). */
+    static SpellAbility staxFirst(final Player ai, final List<SpellAbility> all) {
+        final int m = mana(ai);
+        final boolean killNow = (mine(ai, SERVANT) != null && owns(ai, GRINDSTONE) && m >= 4)
+                || (mine(ai, GRINDSTONE) != null && owns(ai, SERVANT) && m >= 4) || owns(ai, SERVANT) && owns(ai, GRINDSTONE) && m >= 5;
+        if (killNow) {
+            return null;
+        }
+        final SpellAbility dar = castCommander(ai, all); // Daretti as soon as possible
+        if (dar != null) {
+            return dar;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa.getHostCard();
+            if (h != null && sa.isSpell() && h.isInZone(ZoneType.Hand) && ROCKS.contains(h.getName()) && playable(ai, sa)) {
+                log(ai, "stax mode: rock " + h.getName());
+                return sa;
+            }
+        }
+        int rocks = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            rocks += c.isArtifact() && !c.isLand() && !c.getManaAbilities().isEmpty() ? 1 : 0;
+        }
+        final List<String> locks = new ArrayList<>(Arrays.asList("Magus of the Moon", "Winter Moon", "Tangle Wire"));
+        if (rocks >= 2) {
+            locks.add(0, "Winter Orb");
+        }
+        if (ai.getCardsIn(ZoneType.Hand).size() <= 3) {
+            locks.add("Ensnaring Bridge");
+        }
+        for (final String n : locks) {
+            final SpellAbility sa = spell(all, n);
+            if (sa != null && mine(ai, n) == null && playable(ai, sa)
+                    && !("Magus of the Moon".equals(n) || "Winter Moon".equals(n)) || sa != null && mine(ai, n) == null
+                    && mine(ai, "Urza's Saga") == null && playable(ai, sa)) {
+                log(ai, "stax mode: lock " + n);
                 return sa;
             }
         }
@@ -670,7 +717,7 @@ public final class DarettiPilot {
             if (LAND_DENIAL.contains(n) && sa.isSpell()) {
                 return !landDenialTime(ai);
             }
-            if (("Winter Orb".equals(n) || "Tangle Wire".equals(n)) && sa.isSpell()) {
+            if (("Winter Orb".equals(n) || "Tangle Wire".equals(n)) && sa.isSpell() && !STAX_FIRST) {
                 if (owns(ai, SERVANT) || owns(ai, GRINDSTONE)) {
                     return true; // the kill needs open mana
                 }
