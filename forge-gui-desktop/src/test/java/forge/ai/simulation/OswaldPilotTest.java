@@ -670,6 +670,22 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void eldritchImmunitySavesTheServantFromTheBolt() {
+        final Card servant = put("Painter's Servant", ai, ZoneType.Battlefield);
+        put("Wastes", ai, ZoneType.Battlefield);
+        put("Eldritch Immunity", ai, ZoneType.Hand);
+        final Card bolt = put("Lightning Bolt", opp, ZoneType.Hand);
+        at(PhaseType.MAIN1, opp);
+        final SpellAbility sa = bolt.getFirstSpellAbility();
+        sa.setActivatingPlayer(opp);
+        sa.getTargets().add(servant);
+        game.getStack().add(sa);
+        final SpellAbility answer = OswaldPilot.respond(ai, plays());
+        AssertJUnit.assertEquals("Eldritch Immunity", hostOf(answer));
+        AssertJUnit.assertTrue(answer.getTargets().contains(servant));
+    }
+
+    @Test
     public void surgeOfSalvationSavesOswaldFromTheExile() {
         put("Surge of Salvation", ai, ZoneType.Hand);
         final Card swords = put("Swords to Plowshares", opp, ZoneType.Hand);

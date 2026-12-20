@@ -910,7 +910,7 @@ public final class OswaldPilot {
     }
 
     /** One white mana, at instant speed: the permanent (Surge of Salvation: all of them) becomes hexproof and the removal finds nothing. */
-    static final List<String> SAVERS = Arrays.asList("Loran's Escape", "Blacksmith's Skill", "Surge of Salvation");
+    static final List<String> SAVERS = Arrays.asList("Loran's Escape", "Blacksmith's Skill", "Surge of Salvation", "Eldritch Immunity");
 
     /**
      * Loran's Escape, Blacksmith's Skill or Surge of Salvation in answer to the spell or ability on top of the stack that
@@ -924,6 +924,10 @@ public final class OswaldPilot {
         for (final String n : SAVERS) {
             if (inHand(ai, n) == null) {
                 continue;
+            }
+            if ("Eldritch Immunity".equals(n) && (!target.isCreature() || top.getHostCard() == null
+                    || top.getHostCard().getColor().isColorless())) {
+                continue; // protection from each colour: only a creature, and only from a coloured source
             }
             final SpellAbility sa = spellOf(all, n);
             if (sa == null) {
