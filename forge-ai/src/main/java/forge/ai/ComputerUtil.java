@@ -780,6 +780,7 @@ public class ComputerUtil {
 
         CardLists.sortByPowerAsc(typeList);
         // TODO prefer noncreatures without tap abilities
+        forge.ai.simulation.MagdaPilot.orderTappers(ai, typeList);
 
         final CardCollection tapList = new CardCollection();
 
@@ -806,6 +807,7 @@ public class ComputerUtil {
         }
         ComputerUtilCard.sortByEvaluateCreature(typeList);
         Collections.reverse(typeList);
+        forge.ai.simulation.MagdaPilot.orderTappers(ai, typeList);
 
         final CardCollection tapList = new CardCollection();
 

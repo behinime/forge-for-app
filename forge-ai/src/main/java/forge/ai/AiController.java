@@ -2465,6 +2465,10 @@ public class AiController {
         if (forge.ai.simulation.OswaldPilot.active(player)) {
             saList.removeIf(spellAbility -> forge.ai.simulation.OswaldPilot.vetoed(player, spellAbility));
         }
+        final SpellAbility magda = forge.ai.simulation.MagdaPilot.sureCast(player, saList);
+        if (magda != null) {
+            return magda;
+        }
         final SpellAbility daretti = forge.ai.simulation.DarettiPilot.sureCast(player, saList);
         if (daretti != null) {
             return daretti;
@@ -4092,6 +4096,10 @@ public class AiController {
         }
 
         if (decider == player && sa.getApi() != ApiType.Learn) {
+            final Card magPick = forge.ai.simulation.MagdaPilot.pick(player, sa, destination, fetchList);
+            if (magPick != null) {
+                return magPick;
+            }
             final Card darPick = forge.ai.simulation.DarettiPilot.pick(player, sa, destination, fetchList);
             if (darPick != null) {
                 return darPick;
