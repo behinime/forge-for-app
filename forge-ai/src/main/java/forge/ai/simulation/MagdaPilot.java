@@ -2,6 +2,8 @@ package forge.ai.simulation;
 
 import java.util.List;
 
+import forge.game.ability.AbilityUtils;
+import forge.game.ability.ApiType;
 import forge.game.card.Card;
 import forge.game.card.CardCollection;
 import forge.game.cost.CostTapType;
@@ -74,6 +76,10 @@ public final class MagdaPilot {
             return null;
         }
         try {
+            final SpellAbility burn = burnCommander(ai, all);
+            if (burn != null) {
+                return burn;
+            }
             if (!main1(ai) || !magdaInPlay(ai)) {
                 return null;
             }
@@ -112,6 +118,62 @@ public final class MagdaPilot {
             return null;
         }
         return null;
+    }
+
+    /** Their commander creature dies to our cheapest burn as soon as it lands (Light-Paws before the Auras, Zurgo). */
+    static SpellAbility burnCommander(final Player ai, final List<SpellAbility> all) {
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (!ph.isPlayerTurn(ai) || !(ph.is(PhaseType.MAIN1) || ph.is(PhaseType.MAIN2)) || !ai.getGame().getStack().isEmpty()) {
+            return null;
+        }
+        Card target = null;
+        for (final Card c : OswaldPilot.opponent(ai).getCreaturesInPlay()) {
+            if (c.isCommander() && (target == null || c.getNetPower() > target.getNetPower())) {
+                target = c;
+            }
+        }
+        if (target == null || target.hasKeyword(forge.game.keyword.Keyword.INDESTRUCTIBLE)) {
+            return null;
+        }
+        final int need = target.getNetToughness() - target.getDamage();
+        SpellAbility best = null;
+        int bestCmc = 99;
+        for (final SpellAbility sa : all) {
+            final Card h = sa.getHostCard();
+            if (h == null || !sa.isSpell() || !(h.isInstant() || h.isSorcery()) || sa.getApi() != ApiType.DealDamage
+                    || !h.isInZone(ZoneType.Hand) || sa.isDividedAsYouChoose() || !sa.hasParam("NumDmg")) {
+                continue;
+            }
+            int dmg;
+            try {
+                dmg = AbilityUtils.calculateAmount(h, sa.getParam("NumDmg"), sa);
+            } catch (final RuntimeException e) {
+                continue;
+            }
+            if (dmg < need || h.getCMC() >= bestCmc) {
+                continue;
+            }
+            sa.resetTargets();
+            if (sa.canTarget(target) && OswaldPilot.playable(ai, sa)) {
+                best = sa;
+                bestCmc = h.getCMC();
+            }
+            sa.resetTargets();
+        }
+        if (best == null && LOG) {
+            final StringBuilder sb = new StringBuilder();
+            for (final SpellAbility sa : all) {
+                if (sa.getHostCard() != null && sa.getHostCard().isInZone(ZoneType.Hand)) {
+                    sb.append(sa.getHostCard().getName()).append('/').append(sa.getApi()).append("; ");
+                }
+            }
+            log(ai, "no burn for " + target.getName() + " need " + need + " in " + sb);
+        }
+        if (best != null) {
+            best.getTargets().add(target);
+            log(ai, "burns their commander " + target.getName() + " with " + best.getHostCard().getName());
+        }
+        return best;
     }
 
     /** Crew and Station: the sick Dwarves tap first (they make Treasures and could not attack). */
