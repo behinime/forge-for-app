@@ -675,7 +675,7 @@ public final class OswaldPilot {
 
     /** The pilot is not losing the race on the table: a combat lock is in play, or its creatures are not outnumbered. */
     static boolean boardHeld(final Player ai) {
-        return mine(ai, "Ensnaring Bridge") != null || moatLike(ai)
+        return mine(ai, "Ensnaring Bridge") != null || moatLike(ai) || tableLocked(ai)
                 || opponent(ai).getCreaturesInPlay().size() <= ai.getCreaturesInPlay().size();
     }
 
@@ -1489,6 +1489,13 @@ public final class OswaldPilot {
         }
         final Card servant = mine(ai, SERVANT);
         final Card grind = mine(ai, GRINDSTONE);
+        if (servant == null && grind != null && !grind.isTapped() && grindAlone(ai)) {
+            final SpellAbility slow = abilityOf(all, grind, ApiType.Repeat);
+            if (slow != null && targetOpponent(ai, slow) && playable(ai, slow)) {
+                log(ai, "under the lock: Grindstone without the Servant at their end step");
+                return slow;
+            }
+        }
         if (servant == null || grind == null || grind.isTapped()) {
             return null;
         }
@@ -2239,6 +2246,60 @@ public final class OswaldPilot {
     }
 
     /**
+     * One of the opponent's creatures cannot hurt us in combat any more: Moat or Sanctuary on the ground, Reverence
+     * at power 2 or less, the Bridge above the cards in our hand, Meekstone on a tapped creature of power 3 or more
+     * (entered tapped under Authority of the Consuls, or tapped by Tangle Wire or by its own attack).
+     */
+    static boolean heldOff(final Player ai, final Card c) {
+        final int p = c.getNetPower();
+        if (p <= 0) {
+            return true;
+        }
+        if (moatLike(ai) && !c.hasKeyword(Keyword.FLYING)) {
+            return true;
+        }
+        if (mine(ai, REVERENCE) != null && p <= 2) {
+            return true;
+        }
+        if (mine(ai, "Ensnaring Bridge") != null && p > ai.getCardsIn(ZoneType.Hand).size()) {
+            return true;
+        }
+        return mine(ai, "Meekstone") != null && p >= 3 && c.isTapped();
+    }
+
+    /**
+     * Grindstone without the Servant: only when the table is locked, at the opponent's end step, with three lands to
+     * spare beyond the two the Scepter copy needs in their upkeep.
+     */
+    static boolean grindAlone(final Player ai) {
+        final forge.game.phase.PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (!tableLocked(ai) || ph.isPlayerTurn(ai) || !ph.is(PhaseType.END_OF_TURN)) {
+            return false;
+        }
+        final Card scepter = mine(ai, SCEPTER);
+        final int reserve = scepter != null && !scepter.getImprintedCards().isEmpty() ? 2 : 0;
+        int untapped = 0;
+        for (final Card l : ai.getCardsIn(ZoneType.Battlefield)) {
+            untapped += l.isLand() && !l.isTapped() ? 1 : 0;
+        }
+        return untapped >= 3 + reserve;
+    }
+
+    /** Every creature of theirs is held off by our locks (at least one lock on the table): the table is ours. */
+    static boolean tableLocked(final Player ai) {
+        if (mine(ai, "Ensnaring Bridge") == null && mine(ai, REVERENCE) == null && !moatLike(ai)
+                && mine(ai, "Meekstone") == null) {
+            return false;
+        }
+        for (final Card c : opponent(ai).getCreaturesInPlay()) {
+            if (!heldOff(ai, c)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Island Sanctuary: the draw is skipped when a creature on the ground could hit us, or against a creature deck
      * (haste); otherwise the card is worth more than the wall.
      */
@@ -2387,13 +2448,24 @@ public final class OswaldPilot {
                 for (final Card oc : opponent(ai).getCreaturesInPlay()) {
                     big += oc.getNetPower() >= 3 ? 1 : 0;
                 }
+                if (opp.creatures >= 15 && (have(ai, "Authority of the Consuls") || mine(ai, "Tangle Wire") != null
+                        || mine(ai, REVERENCE) != null)) {
+                    return Math.max(big >= 2 ? 70 : 50, 60); // what enters or is tapped big never untaps again
+                }
                 return big >= 2 ? 70 : big == 1 ? 50 : 15;
             }
+            case "Authority of the Consuls":
+                // their creatures enter tapped: no haste, and with Meekstone the big ones never untap
+                return have(ai, n) ? 0 : opp.creatures >= 15 && have(ai, "Meekstone") ? 70
+                        : opp.swarmOrAggro() ? 45 : opp.creatures >= 15 ? 30 : 10;
             case SCEPTER:
                 if (mine(ai, SCEPTER) != null) {
                     return 0;
                 }
                 if (inHand(ai, CHANT) != null || inHand(ai, SILENCE) != null) {
+                    if (tableLocked(ai)) {
+                        return 95; // no attacks and, with the Chant every upkeep, no spells to break the walls
+                    }
                     return opp.controlDeck() ? 90 : 70; // the lock is what beats hard control
                 }
                 return secondImprint(ai, opp) != null ? 45 : 0; // a shield or a removal every turn: good, not urgent
@@ -2446,7 +2518,7 @@ public final class OswaldPilot {
                 return opp.graveyardDeck() ? 55 : 5;
             case REVERENCE:
                 // power 2 or less: the swarms on its own, everything together with the Bridge and a hand of two
-                return mine(ai, n) != null ? 0 : have(ai, "Ensnaring Bridge") || opp.swarmOrAggro() ? 85
+                return mine(ai, n) != null ? 0 : have(ai, "Ensnaring Bridge") || mine(ai, "Meekstone") != null || opp.swarmOrAggro() ? 85
                         : oppCreatures >= 2 ? 50 : 15;
             case "Moat":
             case SANCTUARY:
@@ -3821,6 +3893,9 @@ public final class OswaldPilot {
         final Opp opp = opp(ai);
         if (sa.getApi() == ApiType.ChangeZone && "Library".equals(sa.getParamOrDefault("Origin", "")) && agentWatches(ai)) {
             return hold(ai, h, "no search under Opposition Agent: what is found would be theirs");
+        }
+        if (GRINDSTONE.equals(n) && sa.isAbility() && !millHandsTheWin(ai) && mine(ai, SERVANT) == null && grindAlone(ai)) {
+            return false; // the table is locked: two cards a turn is a slow kill, but a kill
         }
         if (GRINDSTONE.equals(n) && sa.isAbility() && (mine(ai, SERVANT) == null || millHandsTheWin(ai))) {
             return true; // never without Painter's Servant, never into a Jace that wins on an empty library

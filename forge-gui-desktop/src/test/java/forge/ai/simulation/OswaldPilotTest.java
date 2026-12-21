@@ -659,6 +659,37 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void bridgeAndReverenceLockTheTableAndGrindstoneMillsAlone() {
+        put("Ensnaring Bridge", ai, ZoneType.Battlefield);
+        put("Goblin Guide", 2, opp, ZoneType.Battlefield);
+        final Card giant = put("Hill Giant", opp, ZoneType.Battlefield);
+        put("Snow-Covered Plains", 4, ai, ZoneType.Battlefield);
+        put("Static Orb", ai, ZoneType.Hand);
+        put("Meekstone", ai, ZoneType.Hand);
+        put("Tangle Wire", ai, ZoneType.Hand);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertFalse(OswaldPilot.tableLocked(ai)); // three cards: the Giant passes, Reverence missing
+        put("Reverence", ai, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(OswaldPilot.tableLocked(ai)); // the Giant (3) still passes with three cards in hand
+        game.getAction().moveTo(ZoneType.Graveyard, ai.getCardsIn(ZoneType.Hand).get(0), null, null);
+        AssertJUnit.assertTrue(OswaldPilot.tableLocked(ai));
+        put("Grindstone", ai, ZoneType.Battlefield);
+        at(PhaseType.END_OF_TURN, opp);
+        AssertJUnit.assertTrue(OswaldPilot.grindAlone(ai));
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertFalse(OswaldPilot.grindAlone(ai));
+        AssertJUnit.assertNotNull(giant);
+    }
+
+    @Test
+    public void authorityOfTheConsulsComesWithMeekstone() {
+        final Card authority = put("Authority of the Consuls", ai, ZoneType.Library);
+        final int alone = OswaldPilot.want(ai, authority, OswaldPilot.opp(ai));
+        put("Meekstone", ai, ZoneType.Battlefield);
+        AssertJUnit.assertTrue(OswaldPilot.want(ai, authority, OswaldPilot.opp(ai)) >= alone);
+    }
+
+    @Test
     public void theGrindstoneWaitsWhileJaceWinsOnAnEmptyLibrary() {
         put("Painter's Servant", ai, ZoneType.Battlefield);
         final Card grindstone = put("Grindstone", ai, ZoneType.Battlefield);
