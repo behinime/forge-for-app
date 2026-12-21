@@ -670,6 +670,17 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void islandSanctuarySkipsTheDrawOnlyAgainstTheGround() {
+        put("Island Sanctuary", ai, ZoneType.Battlefield);
+        final Card bird = put("Birds of Paradise", opp, ZoneType.Battlefield);
+        bird.setSickness(false);
+        AssertJUnit.assertFalse(OswaldPilot.sanctuarySkip(ai));
+        put("Grizzly Bears", opp, ZoneType.Battlefield);
+        AssertJUnit.assertTrue(OswaldPilot.sanctuarySkip(ai));
+        AssertJUnit.assertTrue(OswaldPilot.moatLike(ai));
+    }
+
+    @Test
     public void eldritchImmunitySavesTheServantFromTheBolt() {
         final Card servant = put("Painter's Servant", ai, ZoneType.Battlefield);
         put("Wastes", ai, ZoneType.Battlefield);

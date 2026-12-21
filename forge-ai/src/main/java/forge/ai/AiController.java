@@ -3619,6 +3619,10 @@ public class AiController {
      * @return true, if successful
      */
     public final boolean aiShouldRun(final CardTraitBase effect, final SpellAbility sa, final Card host, final GameEntity affected) {
+        if (host != null && "Island Sanctuary".equals(host.getName()) && forge.ai.simulation.OswaldPilot.active(player)
+                && effect instanceof forge.game.replacement.ReplacementEffect) {
+            return forge.ai.simulation.OswaldPilot.sanctuarySkip(player);
+        }
         if (host != null && forge.ai.simulation.MetaPilot.DEADPOOL.equals(host.getName())
                 && effect instanceof forge.game.replacement.ReplacementEffect) {
             // Deadpool, Trading Card: the exchange is the point of the card whenever an opposing creature can take his text

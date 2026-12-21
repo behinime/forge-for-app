@@ -59,7 +59,8 @@ public final class OswaldPilot {
             "Erode", "Mana Tithe");
     static final Set<String> SYMMETRIC_LOCKS = new HashSet<>(Arrays.asList("Winter Orb", "Static Orb", "Tangle Wire",
             "Trinisphere", "Winter Moon"));
-    static final Set<String> COMBAT_LOCKS = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Moat"));
+    static final String SANCTUARY = "Island Sanctuary";
+    static final Set<String> COMBAT_LOCKS = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Moat", SANCTUARY));
     static final Set<String> PROTECTION = new HashSet<>(Arrays.asList("Giver of Runes", ABOLISHER, "Lavaspur Boots",
             "Ranger-Captain of Eos", "Defense Grid", "Mother of Runes", "Benevolent Bodyguard", "Lightning Greaves",
             "Swiftfoot Boots", "Voice of Victory"));
@@ -90,12 +91,12 @@ public final class OswaldPilot {
         PRIORITY.put("Glarb, Calamity's Augur", Arrays.asList(Arrays.asList("Mother of Runes", "Hardlight Containment", "Ranger-Captain of Eos", "Giver of Runes"), Arrays.asList("Brainsurge", "Jace, Wielder of Mysteries", "Fire Nation Occupation", "Doctor Doom, Unrivaled", "Soldier Token")));
         PRIORITY.put("The Great Goblin", Arrays.asList(Arrays.asList("Swords to Plowshares", "Shield Sphere", "Esper Sentinel", "Tezzeret, Cruel Captain"), Arrays.asList("Molten Collapse", "Broadside Bombardiers", "Boggart Cursecrafter", "Goblin Token", "Goblin Guide")));
         PRIORITY.put("Grist, the Hunger Tide", Arrays.asList(Arrays.asList("Silence", "On Thin Ice", "Hardlight Containment", "Ghost Vacuum"), Arrays.asList("Barrowgoyf", "Animate Dead", "Hogaak, Arisen Necropolis", "Enroot", "Insect Token", "Carnivorous Cultivator")));
-        PRIORITY.put("Kraum, Ludevic's Opus", Arrays.asList(Arrays.asList("Prized Statue", "Moat", "Mithril Coat", "Thraben Inspector"), Arrays.asList("Thopter Token", "Detective's Phoenix")));
-        PRIORITY.put("Yoshimaru, Ever Faithful", Arrays.asList(Arrays.asList("Prized Statue", "Moat", "Mithril Coat", "Thraben Inspector"), Arrays.asList("Thopter Token", "Detective's Phoenix")));
+        PRIORITY.put("Kraum, Ludevic's Opus", Arrays.asList(Arrays.asList("Prized Statue", "Moat", SANCTUARY, "Mithril Coat", "Thraben Inspector"), Arrays.asList("Thopter Token", "Detective's Phoenix")));
+        PRIORITY.put("Yoshimaru, Ever Faithful", Arrays.asList(Arrays.asList("Prized Statue", "Moat", SANCTUARY, "Mithril Coat", "Thraben Inspector"), Arrays.asList("Thopter Token", "Detective's Phoenix")));
         PRIORITY.put("Krenko, Mob Boss", Arrays.asList(Arrays.asList("Tezzeret, Cruel Captain", "Tangle Wire", "Novice Inspector", "Swords to Plowshares"), Arrays.asList("Battle Squadron", "Goblin King", "Mizzium Mortars", "Legion Warboss", "Goblin Token")));
         PRIORITY.put("Lier, Disciple of the Drowned", Arrays.asList(Arrays.asList(), Arrays.asList()));
         PRIORITY.put("Light-Paws, Emperor's Voice", Arrays.asList(Arrays.asList("Ornithopter", "Cathedral Membrane", "Swift Reconfiguration", "Swords to Plowshares"), Arrays.asList("Sheltered by Ghosts", "Military Discipline", "Idolized", "Selfless Savior", "Warrior Token")));
-        PRIORITY.put("Magda, Brazen Outlaw", Arrays.asList(Arrays.asList("Moat", "Phyrexian Walker", "Pithing Needle", "Assembly Specialist"), Arrays.asList("Dwarven Grunt", "Knuckles the Echidna", "Dwarf Token")));
+        PRIORITY.put("Magda, Brazen Outlaw", Arrays.asList(Arrays.asList("Moat", SANCTUARY, "Phyrexian Walker", "Pithing Needle", "Assembly Specialist"), Arrays.asList("Dwarven Grunt", "Knuckles the Echidna", "Dwarf Token")));
         PRIORITY.put("Malcolm, Alluring Scoundrel", Arrays.asList(Arrays.asList("Hope of Ghirapur", "Mana Web", "Market Gnome"), Arrays.asList("The Wondrous Wasp", "Chandra, Chill of Compliance", "Vedalken Shackles", "Unable to Scream", "Wan Shi Tong, Librarian")));
         PRIORITY.put("Muxus, Goblin Grandee", Arrays.asList(Arrays.asList("Arcum's Astrolabe", "Shield Sphere", "Nesting Bot", "Giver of Runes"), Arrays.asList("Howlsquad Heavy", "Goblin King", "Lightning Bolt", "Goblin Token", "Changeling Berserker")));
         PRIORITY.put("Nissa, Resurgent Animist", Arrays.asList(Arrays.asList("Mother of Runes", "Swift Reconfiguration", "Pithing Needle", "Expedition Map"), Arrays.asList("Nature's Rhythm", "Spatial Contortion", "Lumra, Bellow of the Woods", "Springheart Nantuko", "Primeval Titan", "Insect Token")));
@@ -673,7 +674,7 @@ public final class OswaldPilot {
 
     /** The pilot is not losing the race on the table: a combat lock is in play, or its creatures are not outnumbered. */
     static boolean boardHeld(final Player ai) {
-        return mine(ai, "Ensnaring Bridge") != null || mine(ai, "Moat") != null
+        return mine(ai, "Ensnaring Bridge") != null || moatLike(ai)
                 || opponent(ai).getCreaturesInPlay().size() <= ai.getCreaturesInPlay().size();
     }
 
@@ -790,7 +791,7 @@ public final class OswaldPilot {
             final Card array = mine(ai, "Pacification Array");
             final boolean orbWaits = mine(ai, "Relic Barrier") == null
                     && (mine(ai, "Static Orb") != null || mine(ai, "Winter Orb") != null);
-            if (array == null || array.isTapped() || orbWaits || mine(ai, "Ensnaring Bridge") != null || mine(ai, "Moat") != null) {
+            if (array == null || array.isTapped() || orbWaits || mine(ai, "Ensnaring Bridge") != null || moatLike(ai)) {
                 return null;
             }
             Card big = null;
@@ -1164,7 +1165,7 @@ public final class OswaldPilot {
                 continue;
             }
             final Card bridge = mine(ai, "Ensnaring Bridge");
-            if (mine(ai, "Moat") != null && !c.hasKeyword(Keyword.FLYING)
+            if (moatLike(ai) && !c.hasKeyword(Keyword.FLYING)
                     || bridge != null && c.getNetPower() > ai.getCardsIn(ZoneType.Hand).size()) {
                 continue; // held off already: the removal waits for something worse
             }
@@ -1417,7 +1418,7 @@ public final class OswaldPilot {
     static SpellAbility lastChant(final Player ai, final List<SpellAbility> all) {
         final PhaseHandler ph = ai.getGame().getPhaseHandler();
         if (ph.isPlayerTurn(ai) || !ph.is(PhaseType.UPKEEP) || inHand(ai, CHANT) == null || scepterLockReady(ai)
-                || mine(ai, "Ensnaring Bridge") != null || mine(ai, "Moat") != null) {
+                || mine(ai, "Ensnaring Bridge") != null || moatLike(ai)) {
             return null;
         }
         int power = 0;
@@ -1787,8 +1788,8 @@ public final class OswaldPilot {
         }
         // against burn with many creatures Oswald dies at once: the Bridge or the Meekstone from the hand come first
         if (opp.swarmOrAggro() && (opp.burnDeck() || opponent(ai).getCreaturesInPlay().size() >= 2) || opp.fattyDeck()) {
-            for (final String wall : Arrays.asList("Authority of the Consuls", "Ensnaring Bridge", "Moat", "Meekstone")) {
-                if ("Moat".equals(wall) && mine(ai, "Ensnaring Bridge") != null) {
+            for (final String wall : Arrays.asList("Authority of the Consuls", "Ensnaring Bridge", "Moat", SANCTUARY, "Meekstone")) {
+                if (("Moat".equals(wall) || SANCTUARY.equals(wall)) && mine(ai, "Ensnaring Bridge") != null) {
                     continue; // one wall is enough before Oswald
                 }
                 final SpellAbility w = spellOf(all, wall);
@@ -2231,6 +2232,29 @@ public final class OswaldPilot {
     }
 
     /** The opponent's commander is on the table and hits for four or more. */
+    /** Moat, or Island Sanctuary (it holds the ground on the turns its draw is skipped). */
+    static boolean moatLike(final Player ai) {
+        return mine(ai, "Moat") != null || mine(ai, SANCTUARY) != null;
+    }
+
+    /**
+     * Island Sanctuary: the draw is skipped when a creature on the ground could hit us, or against a creature deck
+     * (haste); otherwise the card is worth more than the wall.
+     */
+    public static boolean sanctuarySkip(final Player ai) {
+        for (final Card c : opponent(ai).getCreaturesInPlay()) {
+            if (c.getNetPower() > 0 && !c.hasKeyword(Keyword.FLYING) && !c.hasKeyword("Landwalk:Island")) {
+                log(ai, "Island Sanctuary: skips the draw, " + c.getName() + " stays on the ground");
+                return true;
+            }
+        }
+        if (opp(ai).swarmOrAggro()) {
+            log(ai, "Island Sanctuary: skips the draw against the hasty creatures");
+            return true;
+        }
+        return false;
+    }
+
     static boolean hitterInPlay(final Player ai) {
         for (final Card c : opponent(ai).getCreaturesInPlay()) {
             if (c.isCommander() && c.getNetPower() >= 4 && !c.hasKeyword(Keyword.FLYING)) {
@@ -2397,6 +2421,7 @@ public final class OswaldPilot {
             case "Soulless Jailer":
                 return opp.graveyardDeck() ? 55 : 5;
             case "Moat":
+            case SANCTUARY:
                 return opp.swarmOrAggro() || opp.fattyDeck() || hitterInPlay(ai) ? 85 : oppCreatures >= 2 ? 50 : 15;
             case "Blind Obedience":
                 return opp.swarmOrAggro() ? 35 : 15;
@@ -3083,7 +3108,7 @@ public final class OswaldPilot {
         final boolean anchor = mine(ai, OSWALD) != null || mine(ai, "Ensnaring Bridge") != null;
         final boolean ahead = o.getCardsIn(ZoneType.Battlefield).size() >= ai.getCardsIn(ZoneType.Battlefield).size();
         final boolean lost = oppCreatures >= 3 && oppPower * 2 >= ai.getLife() && mine(ai, "Ensnaring Bridge") == null
-                && mine(ai, "Moat") == null;
+                && !moatLike(ai);
         if (mine(ai, SERVANT) != null && mine(ai, GRINDSTONE) != null) {
             return null;
         }
@@ -3110,7 +3135,7 @@ public final class OswaldPilot {
                 score = 200;
             } else if (SCEPTER.equals(n) && !c.getImprintedCards().isEmpty()) {
                 score = 95;
-            } else if ("Ensnaring Bridge".equals(n) || "Moat".equals(n)) {
+            } else if ("Ensnaring Bridge".equals(n) || "Moat".equals(n) || SANCTUARY.equals(n)) {
                 score = oppCreatures ? 100 : 30;
             } else if (GRINDSTONE.equals(n) || SERVANT.equals(n)) {
                 score = 70;
@@ -3715,7 +3740,7 @@ public final class OswaldPilot {
             }
             return null;
         }
-        if ("Moat".equals(n)) {
+        if ("Moat".equals(n) || SANCTUARY.equals(n)) {
             return threat > 0 || opp.swarmOrAggro() || opp.fattyDeck() ? "stops the attackers" : null;
         }
         if ("Authority of the Consuls".equals(n)) {
