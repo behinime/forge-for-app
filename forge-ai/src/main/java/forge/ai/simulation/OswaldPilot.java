@@ -2422,6 +2422,9 @@ public final class OswaldPilot {
                 return opp.creatures >= 20 ? 45 : 30;
             }
             case "Ensnaring Bridge":
+                if (!have(ai, n) && mine(ai, REVERENCE) != null && !opponent(ai).getCreaturesInPlay().isEmpty()) {
+                    return 92; // Reverence holds power 2 or less, the Bridge the rest: together nothing attacks
+                }
                 if (opp.burnDeck() && opp.swarmOrAggro() && !have(ai, n)) {
                     return 95; // the only plan that does not need Oswald alive
                 }
