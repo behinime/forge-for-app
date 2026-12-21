@@ -325,12 +325,14 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
-    public void winterOrbWaitsUntilTheTableIsHeld() {
+    public void winterOrbWaitsForTheHardLock() {
         counterOpponent();
         final Card orb = put("Winter Orb", ai, ZoneType.Hand);
         put("Craw Wurm", 2, opp, ZoneType.Battlefield);
         AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, orb.getFirstSpellAbility()));
         put("Ensnaring Bridge", ai, ZoneType.Battlefield);
+        AssertJUnit.assertTrue(OswaldPilot.vetoed(ai, orb.getFirstSpellAbility())); // Bridge alone is not the hard lock
+        put("Island Sanctuary", ai, ZoneType.Battlefield);
         AssertJUnit.assertFalse(OswaldPilot.vetoed(ai, orb.getFirstSpellAbility()));
     }
 
@@ -667,6 +669,22 @@ public class OswaldPilotTest extends FlatMcTestBase {
         final SpellAbility answer = OswaldPilot.respond(ai, plays());
         AssertJUnit.assertEquals("Loran's Escape", hostOf(answer));
         AssertJUnit.assertTrue(answer.getTargets().contains(grindstone));
+    }
+
+    @Test
+    public void winterOrbOnlyClosesTheHardLock() {
+        put(OswaldPilot.OSWALD, ai, ZoneType.Battlefield);
+        for (int i = 0; i < 3; i++) {
+            put("Plains", ai, ZoneType.Battlefield);
+        }
+        put("Grizzly Bears", opp, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(OswaldPilot.lockTime(ai, "Winter Orb", OswaldPilot.opp(ai)));
+        put("Ensnaring Bridge", ai, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(OswaldPilot.lockTime(ai, "Winter Orb", OswaldPilot.opp(ai)));
+        put("Island Sanctuary", ai, ZoneType.Battlefield);
+        AssertJUnit.assertTrue(OswaldPilot.lockTime(ai, "Winter Orb", OswaldPilot.opp(ai)));
+        put("Winter Orb", ai, ZoneType.Battlefield);
+        AssertJUnit.assertTrue(OswaldPilot.sanctuarySkip(ai));
     }
 
     @Test

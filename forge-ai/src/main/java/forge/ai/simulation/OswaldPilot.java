@@ -708,11 +708,9 @@ public final class OswaldPilot {
         }
         switch (name) {
             case "Winter Orb":
-                if (opp.counterDeck() && count(mineBf, Card::isLand) >= 2 && count(theirsBf, Card::isLand) >= 2) {
-                    return true; // under the Orb nobody keeps counterspell mana open: it comes before Oswald
-                }
-                return barrier && boardHeld(ai) || mine(ai, OSWALD) != null && boardHeld(ai)
-                        && count(mineBf, Card::isLand) >= 2;
+                // Simone's rule: the Orb hurts us too, it is only the last piece of the hard lock
+                // (Island Sanctuary and Ensnaring Bridge already on the table)
+                return mine(ai, SANCTUARY) != null && mine(ai, "Ensnaring Bridge") != null;
             case "Static Orb":
                 return (barrier || scepterLock) && boardHeld(ai);
             case "Winter Moon": {
@@ -2244,6 +2242,10 @@ public final class OswaldPilot {
     public static boolean sanctuarySkip(final Player ai) {
         // the draw is a card for the combo: it is given up only when the ground attack really hurts
         final Card bridge = mine(ai, "Ensnaring Bridge");
+        if (bridge != null && mine(ai, "Winter Orb") != null) {
+            log(ai, "Island Sanctuary: skips the draw, hard lock with Winter Orb and the Bridge (the hand stays small)");
+            return true;
+        }
         final int hand = ai.getCardsIn(ZoneType.Hand).size();
         int ground = 0;
         Card biggest = null;
