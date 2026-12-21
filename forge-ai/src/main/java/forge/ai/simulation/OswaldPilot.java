@@ -60,7 +60,8 @@ public final class OswaldPilot {
     static final Set<String> SYMMETRIC_LOCKS = new HashSet<>(Arrays.asList("Winter Orb", "Static Orb", "Tangle Wire",
             "Trinisphere", "Winter Moon"));
     static final String SANCTUARY = "Island Sanctuary";
-    static final Set<String> COMBAT_LOCKS = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Moat", SANCTUARY));
+    static final String REVERENCE = "Reverence";
+    static final Set<String> COMBAT_LOCKS = new HashSet<>(Arrays.asList("Ensnaring Bridge", "Moat", SANCTUARY, REVERENCE));
     static final Set<String> PROTECTION = new HashSet<>(Arrays.asList("Giver of Runes", ABOLISHER, "Lavaspur Boots",
             "Ranger-Captain of Eos", "Defense Grid", "Mother of Runes", "Benevolent Bodyguard", "Lightning Greaves",
             "Swiftfoot Boots", "Voice of Victory"));
@@ -91,12 +92,12 @@ public final class OswaldPilot {
         PRIORITY.put("Glarb, Calamity's Augur", Arrays.asList(Arrays.asList("Mother of Runes", "Hardlight Containment", "Ranger-Captain of Eos", "Giver of Runes"), Arrays.asList("Brainsurge", "Jace, Wielder of Mysteries", "Fire Nation Occupation", "Doctor Doom, Unrivaled", "Soldier Token")));
         PRIORITY.put("The Great Goblin", Arrays.asList(Arrays.asList("Swords to Plowshares", "Shield Sphere", "Esper Sentinel", "Tezzeret, Cruel Captain"), Arrays.asList("Molten Collapse", "Broadside Bombardiers", "Boggart Cursecrafter", "Goblin Token", "Goblin Guide")));
         PRIORITY.put("Grist, the Hunger Tide", Arrays.asList(Arrays.asList("Silence", "On Thin Ice", "Hardlight Containment", "Ghost Vacuum"), Arrays.asList("Barrowgoyf", "Animate Dead", "Hogaak, Arisen Necropolis", "Enroot", "Insect Token", "Carnivorous Cultivator")));
-        PRIORITY.put("Kraum, Ludevic's Opus", Arrays.asList(Arrays.asList("Prized Statue", "Moat", SANCTUARY, "Mithril Coat", "Thraben Inspector"), Arrays.asList("Thopter Token", "Detective's Phoenix")));
-        PRIORITY.put("Yoshimaru, Ever Faithful", Arrays.asList(Arrays.asList("Prized Statue", "Moat", SANCTUARY, "Mithril Coat", "Thraben Inspector"), Arrays.asList("Thopter Token", "Detective's Phoenix")));
+        PRIORITY.put("Kraum, Ludevic's Opus", Arrays.asList(Arrays.asList("Prized Statue", "Moat", SANCTUARY, REVERENCE, "Mithril Coat", "Thraben Inspector"), Arrays.asList("Thopter Token", "Detective's Phoenix")));
+        PRIORITY.put("Yoshimaru, Ever Faithful", Arrays.asList(Arrays.asList("Prized Statue", "Moat", SANCTUARY, REVERENCE, "Mithril Coat", "Thraben Inspector"), Arrays.asList("Thopter Token", "Detective's Phoenix")));
         PRIORITY.put("Krenko, Mob Boss", Arrays.asList(Arrays.asList("Tezzeret, Cruel Captain", "Tangle Wire", "Novice Inspector", "Swords to Plowshares"), Arrays.asList("Battle Squadron", "Goblin King", "Mizzium Mortars", "Legion Warboss", "Goblin Token")));
         PRIORITY.put("Lier, Disciple of the Drowned", Arrays.asList(Arrays.asList(), Arrays.asList()));
         PRIORITY.put("Light-Paws, Emperor's Voice", Arrays.asList(Arrays.asList("Ornithopter", "Cathedral Membrane", "Swift Reconfiguration", "Swords to Plowshares"), Arrays.asList("Sheltered by Ghosts", "Military Discipline", "Idolized", "Selfless Savior", "Warrior Token")));
-        PRIORITY.put("Magda, Brazen Outlaw", Arrays.asList(Arrays.asList("Moat", SANCTUARY, "Phyrexian Walker", "Pithing Needle", "Assembly Specialist"), Arrays.asList("Dwarven Grunt", "Knuckles the Echidna", "Dwarf Token")));
+        PRIORITY.put("Magda, Brazen Outlaw", Arrays.asList(Arrays.asList("Moat", SANCTUARY, REVERENCE, "Phyrexian Walker", "Pithing Needle", "Assembly Specialist"), Arrays.asList("Dwarven Grunt", "Knuckles the Echidna", "Dwarf Token")));
         PRIORITY.put("Malcolm, Alluring Scoundrel", Arrays.asList(Arrays.asList("Hope of Ghirapur", "Mana Web", "Market Gnome"), Arrays.asList("The Wondrous Wasp", "Chandra, Chill of Compliance", "Vedalken Shackles", "Unable to Scream", "Wan Shi Tong, Librarian")));
         PRIORITY.put("Muxus, Goblin Grandee", Arrays.asList(Arrays.asList("Arcum's Astrolabe", "Shield Sphere", "Nesting Bot", "Giver of Runes"), Arrays.asList("Howlsquad Heavy", "Goblin King", "Lightning Bolt", "Goblin Token", "Changeling Berserker")));
         PRIORITY.put("Nissa, Resurgent Animist", Arrays.asList(Arrays.asList("Mother of Runes", "Swift Reconfiguration", "Pithing Needle", "Expedition Map"), Arrays.asList("Nature's Rhythm", "Spatial Contortion", "Lumra, Bellow of the Woods", "Springheart Nantuko", "Primeval Titan", "Insect Token")));
@@ -956,8 +957,10 @@ public final class OswaldPilot {
         }
         final int hand = ai.getCardsIn(ZoneType.Hand).size();
         boolean threat = false;
+        final boolean reverence = mine(ai, REVERENCE) != null;
         for (final Card c : opponent(ai).getCreaturesInPlay()) {
-            threat |= c.getNetPower() > 0 && c.getNetPower() <= hand;
+            // Reverence holds power 2 or less: with it the hand only has to go down to two cards
+            threat |= c.getNetPower() > 0 && c.getNetPower() <= hand && !(reverence && c.getNetPower() <= 2);
         }
         if (!threat) {
             return null;
@@ -1786,7 +1789,7 @@ public final class OswaldPilot {
         }
         // against burn with many creatures Oswald dies at once: the Bridge or the Meekstone from the hand come first
         if (opp.swarmOrAggro() && (opp.burnDeck() || opponent(ai).getCreaturesInPlay().size() >= 2) || opp.fattyDeck()) {
-            for (final String wall : Arrays.asList("Authority of the Consuls", "Ensnaring Bridge", "Moat", SANCTUARY, "Meekstone")) {
+            for (final String wall : Arrays.asList("Authority of the Consuls", "Ensnaring Bridge", "Moat", SANCTUARY, REVERENCE, "Meekstone")) {
                 if (("Moat".equals(wall) || SANCTUARY.equals(wall)) && mine(ai, "Ensnaring Bridge") != null) {
                     continue; // one wall is enough before Oswald
                 }
@@ -2438,6 +2441,10 @@ public final class OswaldPilot {
                 return opp.fromLibrary ? 70 : opp.graveyardDeck() ? 55 : 5;
             case "Soulless Jailer":
                 return opp.graveyardDeck() ? 55 : 5;
+            case REVERENCE:
+                // power 2 or less: the swarms on its own, everything together with the Bridge and a hand of two
+                return mine(ai, n) != null ? 0 : have(ai, "Ensnaring Bridge") || opp.swarmOrAggro() ? 85
+                        : oppCreatures >= 2 ? 50 : 15;
             case "Moat":
             case SANCTUARY:
                 return opp.swarmOrAggro() || opp.fattyDeck() || hitterInPlay(ai) ? 85 : oppCreatures >= 2 ? 50 : 15;
@@ -3153,7 +3160,7 @@ public final class OswaldPilot {
                 score = 200;
             } else if (SCEPTER.equals(n) && !c.getImprintedCards().isEmpty()) {
                 score = 95;
-            } else if ("Ensnaring Bridge".equals(n) || "Moat".equals(n) || SANCTUARY.equals(n)) {
+            } else if ("Ensnaring Bridge".equals(n) || "Moat".equals(n) || SANCTUARY.equals(n) || REVERENCE.equals(n)) {
                 score = oppCreatures ? 100 : 30;
             } else if (GRINDSTONE.equals(n) || SERVANT.equals(n)) {
                 score = 70;
@@ -3703,7 +3710,8 @@ public final class OswaldPilot {
      */
     static String reason(final Player ai, final Card h, final SpellAbility sa, final Opp opp) {
         final String n = h.getName();
-        if (mine(ai, "Ensnaring Bridge") != null && !keptUnderBridge(ai, h)) {
+        if (mine(ai, "Ensnaring Bridge") != null && !keptUnderBridge(ai, h)
+                && !(mine(ai, REVERENCE) != null && ai.getCardsIn(ZoneType.Hand).size() <= 2)) {
             return "empties the hand under the Bridge";
         }
         if (SERVANT.equals(n) || GRINDSTONE.equals(n)) {
@@ -3758,7 +3766,7 @@ public final class OswaldPilot {
             }
             return null;
         }
-        if ("Moat".equals(n) || SANCTUARY.equals(n)) {
+        if ("Moat".equals(n) || SANCTUARY.equals(n) || REVERENCE.equals(n)) {
             return threat > 0 || opp.swarmOrAggro() || opp.fattyDeck() ? "stops the attackers" : null;
         }
         if ("Authority of the Consuls".equals(n)) {

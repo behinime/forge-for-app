@@ -642,6 +642,23 @@ public class OswaldPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void reverenceAndTheBridgeKeepTwoCardsInHand() {
+        put("Ensnaring Bridge", ai, ZoneType.Battlefield);
+        put("Reverence", ai, ZoneType.Battlefield);
+        put("Goblin Guide", 2, opp, ZoneType.Battlefield);
+        put("Snow-Covered Plains", 4, ai, ZoneType.Battlefield);
+        put("Static Orb", ai, ZoneType.Hand);
+        put("Meekstone", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertNull(OswaldPilot.dumpUnderBridge(ai, plays())); // power 2 under Reverence, nothing passes
+        put("Hill Giant", opp, ZoneType.Battlefield);
+        put("Tangle Wire", ai, ZoneType.Hand);
+        game.getAction().checkStaticAbilities();
+        AssertJUnit.assertNotNull(OswaldPilot.dumpUnderBridge(ai, plays())); // three cards let the Giant through
+    }
+
+    @Test
     public void theGrindstoneWaitsWhileJaceWinsOnAnEmptyLibrary() {
         put("Painter's Servant", ai, ZoneType.Battlefield);
         final Card grindstone = put("Grindstone", ai, ZoneType.Battlefield);
