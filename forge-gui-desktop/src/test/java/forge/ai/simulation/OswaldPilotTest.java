@@ -676,6 +676,8 @@ public class OswaldPilotTest extends FlatMcTestBase {
         bird.setSickness(false);
         AssertJUnit.assertFalse(OswaldPilot.sanctuarySkip(ai));
         put("Grizzly Bears", opp, ZoneType.Battlefield);
+        AssertJUnit.assertFalse(OswaldPilot.sanctuarySkip(ai)); // two power at twenty life: the card is worth more
+        put("Hill Giant", opp, ZoneType.Battlefield);
         AssertJUnit.assertTrue(OswaldPilot.sanctuarySkip(ai));
         AssertJUnit.assertTrue(OswaldPilot.moatLike(ai));
     }

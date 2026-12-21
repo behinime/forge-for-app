@@ -2242,14 +2242,30 @@ public final class OswaldPilot {
      * (haste); otherwise the card is worth more than the wall.
      */
     public static boolean sanctuarySkip(final Player ai) {
+        // the draw is a card for the combo: it is given up only when the ground attack really hurts
+        final Card bridge = mine(ai, "Ensnaring Bridge");
+        final int hand = ai.getCardsIn(ZoneType.Hand).size();
+        int ground = 0;
+        Card biggest = null;
         for (final Card c : opponent(ai).getCreaturesInPlay()) {
-            if (c.getNetPower() > 0 && !c.hasKeyword(Keyword.FLYING) && !c.hasKeyword("Landwalk:Island")) {
-                log(ai, "Island Sanctuary: skips the draw, " + c.getName() + " stays on the ground");
-                return true;
+            if (c.getNetPower() <= 0 || c.hasKeyword(Keyword.FLYING) || c.hasKeyword("Landwalk:Island")) {
+                continue;
+            }
+            if (bridge != null && c.getNetPower() > hand) {
+                continue; // the Bridge holds it already
+            }
+            ground += c.getNetPower();
+            if (biggest == null || c.getNetPower() > biggest.getNetPower()) {
+                biggest = c;
             }
         }
-        if (opp(ai).swarmOrAggro()) {
-            log(ai, "Island Sanctuary: skips the draw against the hasty creatures");
+        final int life = ai.getLife();
+        if (ground >= 3 || ground > 0 && life <= 3 * ground) {
+            log(ai, "Island Sanctuary: skips the draw, " + ground + " power on the ground (" + biggest.getName() + ")");
+            return true;
+        }
+        if (ground == 0 && opp(ai).swarmOrAggro() && life <= 8) {
+            log(ai, "Island Sanctuary: skips the draw against the hasty creatures, life " + life);
             return true;
         }
         return false;
