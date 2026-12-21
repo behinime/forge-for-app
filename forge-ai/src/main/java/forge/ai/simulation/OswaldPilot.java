@@ -183,6 +183,18 @@ public final class OswaldPilot {
         String mainColor;
 
         int fatties;
+        /** Creature profile of the deck: power 2 or less (Reverence), 3 or more (Meekstone), flying, haste (Authority). */
+        int small, big, flyers, haste;
+
+        /** Most of their creatures have power 2 or less: Reverence alone holds most of the deck. */
+        boolean smallDeck() {
+            return creatures >= 8 && small * 3 >= creatures * 2;
+        }
+
+        /** Most of their creatures have power 3 or more: Meekstone and the Bridge, Reverence only with the Bridge. */
+        boolean bigDeck() {
+            return creatures >= 6 && big * 2 >= creatures;
+        }
 
         /** Few creatures, but huge ones put in early with rituals or cheats (Raph & Mikey, Azusa): Moat and Bridge first. */
         boolean fattyDeck() {
@@ -272,6 +284,13 @@ public final class OswaldPilot {
                 p.fatties++; // Galactus, Worldspine Wurm, the Eldrazi: few creatures, each one kills in three hits
             }
             if (c.isCreature()) {
+                if (c.getBasePower() <= 2) {
+                    p.small++;
+                } else {
+                    p.big++;
+                }
+                p.flyers += c.hasKeyword(Keyword.FLYING) ? 1 : 0;
+                p.haste += c.hasKeyword(Keyword.HASTE) ? 1 : 0;
                 p.creatures++;
                 if (c.getCMC() <= 2) {
                     p.cheapCreatures++;
@@ -2448,6 +2467,9 @@ public final class OswaldPilot {
                 for (final Card oc : opponent(ai).getCreaturesInPlay()) {
                     big += oc.getNetPower() >= 3 ? 1 : 0;
                 }
+                if (opp.bigDeck() && big == 0 && oppCreatures == 0) {
+                    return 35; // their creatures are big: it waits on the table for them
+                }
                 if (opp.creatures >= 15 && (have(ai, "Authority of the Consuls") || mine(ai, "Tangle Wire") != null
                         || mine(ai, REVERENCE) != null)) {
                     return Math.max(big >= 2 ? 70 : 50, 60); // what enters or is tapped big never untaps again
@@ -2456,8 +2478,8 @@ public final class OswaldPilot {
             }
             case "Authority of the Consuls":
                 // their creatures enter tapped: no haste, and with Meekstone the big ones never untap
-                return have(ai, n) ? 0 : opp.creatures >= 15 && have(ai, "Meekstone") ? 70
-                        : opp.swarmOrAggro() ? 45 : opp.creatures >= 15 ? 30 : 10;
+                return have(ai, n) ? 0 : opp.creatures >= 15 && have(ai, "Meekstone") && opp.big >= 5 ? 70
+                        : opp.haste >= 3 || opp.swarmOrAggro() ? 45 : opp.creatures >= 15 ? 30 : 10;
             case SCEPTER:
                 if (mine(ai, SCEPTER) != null) {
                     return 0;
@@ -2518,8 +2540,16 @@ public final class OswaldPilot {
                 return opp.graveyardDeck() ? 55 : 5;
             case REVERENCE:
                 // power 2 or less: the swarms on its own, everything together with the Bridge and a hand of two
-                return mine(ai, n) != null ? 0 : have(ai, "Ensnaring Bridge") || mine(ai, "Meekstone") != null || opp.swarmOrAggro() ? 85
-                        : oppCreatures >= 2 ? 50 : 15;
+                if (mine(ai, n) != null) {
+                    return 0;
+                }
+                if (have(ai, "Ensnaring Bridge") || mine(ai, "Meekstone") != null) {
+                    return 85; // the other half of the creature lock
+                }
+                if (opp.bigDeck()) {
+                    return oppCreatures >= 2 ? 25 : 10; // their creatures walk past it: only as a half of the lock
+                }
+                return opp.smallDeck() || opp.swarmOrAggro() ? 85 : oppCreatures >= 2 ? 50 : 15;
             case "Moat":
             case SANCTUARY:
                 return opp.swarmOrAggro() || opp.fattyDeck() || hitterInPlay(ai) ? 85 : oppCreatures >= 2 ? 50 : 15;
