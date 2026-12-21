@@ -71,6 +71,8 @@ public final class OswaldPilot {
             "Assembly Specialist"));
     /** Auras that leave the creature on the table without its abilities: on a commander it never goes back to the command zone */
     static final List<String> COMMANDER_AURAS = Arrays.asList("Darksteel Mutation", "Swift Reconfiguration");
+    /** Commanders that hurt us without attacking (triggers, tap abilities): Swift Reconfiguration does not stop them. */
+    static final Set<String> NOT_BY_ATTACK = new HashSet<>(Arrays.asList("The Great Goblin", "Krenko, Mob Boss"));
 
     /** Per opponent (by commander): our cards that helped most in rounds m63, m66, m70, and their cards that weighed most in our losses. */
     static final Map<String, List<List<String>>> PRIORITY = new java.util.HashMap<>();
@@ -88,9 +90,9 @@ public final class OswaldPilot {
         PRIORITY.put("Ellie, Brick Master", Arrays.asList(Arrays.asList("Tangle Wire", "Phyrexian Walker", "Gleaming Barrier", "Novice Inspector"), Arrays.asList("Claim", "Stadium Headliner", "Snarling Gorehound", "Sephiroth, Fabled SOLDIER", "Emperor of Bones")));
         PRIORITY.put("Ellie, Vengeful Hunter", Arrays.asList(Arrays.asList("Tangle Wire", "Phyrexian Walker", "Gleaming Barrier", "Novice Inspector"), Arrays.asList("Claim", "Stadium Headliner", "Snarling Gorehound", "Sephiroth, Fabled SOLDIER", "Emperor of Bones")));
         PRIORITY.put("Emry, Lurker of the Loch", Arrays.asList(Arrays.asList("Nesting Bot", "Silence", "Swift Reconfiguration", "Hope of Ghirapur"), Arrays.asList("Grindstone", "Aether Spellbomb", "Chromatic Star", "Welding Jar", "Kappa Cannoneer", "Construct Token")));
-        PRIORITY.put("Geist of Saint Traft", Arrays.asList(Arrays.asList("Esper Sentinel", "Assembly Specialist", "Ornithopter", "Pithing Needle"), Arrays.asList("Mental Misstep", "Static Prison", "Wash Away", "Angel Token", "Wan Shi Tong, Librarian")));
+        PRIORITY.put("Geist of Saint Traft", Arrays.asList(Arrays.asList("Reverence", "Ensnaring Bridge", "Esper Sentinel", "Assembly Specialist", "Ornithopter", "Pithing Needle"), Arrays.asList("Mental Misstep", "Static Prison", "Wash Away", "Angel Token", "Wan Shi Tong, Librarian")));
         PRIORITY.put("Glarb, Calamity's Augur", Arrays.asList(Arrays.asList("Mother of Runes", "Hardlight Containment", "Ranger-Captain of Eos", "Giver of Runes"), Arrays.asList("Brainsurge", "Jace, Wielder of Mysteries", "Fire Nation Occupation", "Doctor Doom, Unrivaled", "Soldier Token")));
-        PRIORITY.put("The Great Goblin", Arrays.asList(Arrays.asList("Swords to Plowshares", "Shield Sphere", "Esper Sentinel", "Tezzeret, Cruel Captain"), Arrays.asList("Molten Collapse", "Broadside Bombardiers", "Boggart Cursecrafter", "Goblin Token", "Goblin Guide")));
+        PRIORITY.put("The Great Goblin", Arrays.asList(Arrays.asList("Crystal Barricade", "Darksteel Mutation", "Swords to Plowshares", "Shield Sphere", "Esper Sentinel", "Tezzeret, Cruel Captain"), Arrays.asList("Molten Collapse", "Broadside Bombardiers", "Boggart Cursecrafter", "Goblin Token", "Goblin Guide")));
         PRIORITY.put("Grist, the Hunger Tide", Arrays.asList(Arrays.asList("Silence", "On Thin Ice", "Hardlight Containment", "Ghost Vacuum"), Arrays.asList("Barrowgoyf", "Animate Dead", "Hogaak, Arisen Necropolis", "Enroot", "Insect Token", "Carnivorous Cultivator")));
         PRIORITY.put("Kraum, Ludevic's Opus", Arrays.asList(Arrays.asList("Prized Statue", "Moat", SANCTUARY, REVERENCE, "Mithril Coat", "Thraben Inspector"), Arrays.asList("Thopter Token", "Detective's Phoenix")));
         PRIORITY.put("Yoshimaru, Ever Faithful", Arrays.asList(Arrays.asList("Prized Statue", "Moat", SANCTUARY, REVERENCE, "Mithril Coat", "Thraben Inspector"), Arrays.asList("Thopter Token", "Detective's Phoenix")));
@@ -103,7 +105,7 @@ public final class OswaldPilot {
         PRIORITY.put("Nissa, Resurgent Animist", Arrays.asList(Arrays.asList("Mother of Runes", "Swift Reconfiguration", "Pithing Needle", "Expedition Map"), Arrays.asList("Nature's Rhythm", "Spatial Contortion", "Lumra, Bellow of the Woods", "Springheart Nantuko", "Primeval Titan", "Insect Token")));
         PRIORITY.put("Phelia, Exuberant Shepherd", Arrays.asList(Arrays.asList("Phyrexian Walker", "Swift Reconfiguration", "Mother of Runes", "Novice Inspector"), Arrays.asList("On Thin Ice", "Glimmer Lens", "Benevolent Bodyguard", "Solitude", "Rebel Token", "Summon: Yojimbo")));
         PRIORITY.put("Phlage, Titan of Fire's Fury", Arrays.asList(Arrays.asList("Thraben Inspector", "Tangle Wire", "Tezzeret, Cruel Captain", "Novice Inspector"), Arrays.asList("Hexing Squelcher", "Cat Warrior Token", "Cat Token", "Dragon's Rage Channeler")));
-        PRIORITY.put("Quintorius, History Chaser", Arrays.asList(Arrays.asList("Pithing Needle", "Walking Ballista", "Market Gnome", "Silence"), Arrays.asList("Swords to Plowshares", "On Thin Ice", "On Wings of Gold", "Hexing Squelcher", "Spirit Token", "Human Knight Token", "Timeless Dragon")));
+        PRIORITY.put("Quintorius, History Chaser", Arrays.asList(Arrays.asList("Rest in Peace", "Ghost Vacuum", "Pithing Needle", "Walking Ballista", "Market Gnome", "Silence"), Arrays.asList("Swords to Plowshares", "On Thin Ice", "On Wings of Gold", "Hexing Squelcher", "Spirit Token", "Human Knight Token", "Timeless Dragon")));
         PRIORITY.put("Raph & Mikey, Troublemakers", Arrays.asList(Arrays.asList("Swift Reconfiguration", "Darksteel Mutation", "Swords to Plowshares", "Erode", "Ensnaring Bridge", "Dusk Rose Reliquary", "Bubble Matrix", "Pithing Needle"), Arrays.asList("Worldspine Wurm", "Galactus, Devourer of Worlds")));
         PRIORITY.put("Satya, Aetherflux Genius", Arrays.asList(Arrays.asList("Voice of Victory", "Swift Reconfiguration", "Assembly Specialist", "Arcum's Astrolabe"), Arrays.asList("Forth Eorlingas!", "Lightning Runner", "Ajani, Nacatl Pariah", "Cat Warrior Token", "Hexing Squelcher")));
         PRIORITY.put("Slimefoot and Squee", Arrays.asList(Arrays.asList("Meekstone", "Tangle Wire", "Phyrexian Walker", "Market Gnome"), Arrays.asList("Utopia Sprawl", "Saproling Token", "Barrowgoyf")));
@@ -1167,6 +1169,9 @@ public final class OswaldPilot {
                 continue; // already a 0/1 insect or a vehicle: nothing more to spend on it
             }
             for (final String n : COMMANDER_AURAS) {
+                if ("Swift Reconfiguration".equals(n) && NOT_BY_ATTACK.contains(c.getName())) {
+                    continue; // as a Vehicle it keeps its triggers and its tap ability: only Mutation spends it
+                }
                 final SpellAbility sa = inHand(ai, n) == null ? null : spellOf(all, n);
                 if (sa == null || !sa.usesTargeting()) {
                     continue;
@@ -2260,6 +2265,15 @@ public final class OswaldPilot {
 
     /** The opponent's commander is on the table and hits for four or more. */
     /** Moat, or Island Sanctuary (it holds the ground on the turns its draw is skipped). */
+    static boolean commanderIs(final Player ai, final String name) {
+        for (final Card c : opponent(ai).getCommanders()) {
+            if (name.equals(c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static boolean moatLike(final Player ai) {
         return mine(ai, "Moat") != null || mine(ai, SANCTUARY) != null;
     }
@@ -2546,6 +2560,11 @@ public final class OswaldPilot {
                 if (have(ai, "Ensnaring Bridge") || mine(ai, "Meekstone") != null) {
                     return 85; // the other half of the creature lock
                 }
+                for (final Card cmd : opponent(ai).getCommanders()) {
+                    if (cmd.isCreature() && cmd.getBasePower() <= 2 && !opp.bigDeck()) {
+                        return 85; // their commander itself cannot attack (Geist: no attack, no Angel)
+                    }
+                }
                 if (opp.bigDeck()) {
                     return oppCreatures >= 2 ? 25 : 10; // their creatures walk past it: only as a half of the lock
                 }
@@ -2605,6 +2624,11 @@ public final class OswaldPilot {
                 // no damage to creatures: burn and fights no longer take Oswald, the Servant or the blockers
                 return have(ai, n) ? 0 : opp.burn >= 8 ? 92 : opp.burnDeck() ? 80 : opp.swarmOrAggro() ? 45 : 15;
             case BARRICADE:
+                if (!have(ai, n) && commanderIs(ai, "The Great Goblin")) {
+                    // we get hexproof: his trigger (2 damage at a target opponent) and the Bombardiers find nobody,
+                    // and Fury, Bowmasters, Pyrokinesis no longer kill our creatures
+                    return 90;
+                }
                 return have(ai, n) ? 0 : vsDeadpool(ai) ? 20 : plan(opp) == Plan.WALL && opp.burn >= 10 ? 85 : opp.burnDeck() ? 30 : 20;
             case FLAIL:
                 return have(ai, n) ? 0 : opp.counterDeck() ? 75 : answersDeck(opp) ? 45 : 10;
