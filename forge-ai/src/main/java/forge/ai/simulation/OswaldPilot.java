@@ -2804,7 +2804,8 @@ public final class OswaldPilot {
     static boolean holdsOpponentCard(final Player ai, final Card c) {
         final Player o = opponent(ai);
         for (final Card e : c.getExiledCards()) {
-            if (o.equals(e.getOwner())) {
+            // only a card still in exile: a commander sent back to the command zone leaves the exiler empty
+            if (o.equals(e.getOwner()) && e.getGame().getCardState(e).isInZone(ZoneType.Exile)) {
                 return true;
             }
         }
@@ -4243,13 +4244,14 @@ public final class OswaldPilot {
         if (plan != null) {
             log(ai, "plan " + plan);
         }
-        if (size >= 7 && !holds && !(white && act && (lands == 3 || lands == 4))) {
+        if (size >= 7 && !holds && !(white && act && lands >= 3 && lands <= 5)) {
             keep = false; // seven cards with neither a card of the plan nor a sound start: six cards find it more often
         } else if (size >= 7) {
             // three or four lands with white are a keep on their own; two lands need a play for Oswald, and are
             // not enough against counterspells and against Deadpool, where the fourth land decides
             final boolean needLands = plan == Plan.PROTECT || vsDeadpool(ai);
-            keep = white && (lands == 3 || lands == 4 || lands == 2 && act && !needLands);
+            // five lands with white and a play for Oswald still start the plan: a six-card hand wins less (61% against 68%)
+            keep = white && (lands == 3 || lands == 4 || lands == 5 && act || lands == 2 && act && !needLands);
         } else if (size == 6) {
             keep = lands >= 2 && white;
         } else {
