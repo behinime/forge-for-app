@@ -83,7 +83,7 @@ public final class OswaldPilot {
         PRIORITY.put("Aminatou, the Fateshifter", Arrays.asList(Arrays.asList("Grand Abolisher", "Giver of Runes", "Tezzeret, Cruel Captain"), Arrays.asList("Witch Enchanter", "Abhorrent Oculus", "Wan Shi Tong, Librarian", "Enlightened Tutor", "True-Name Nemesis")));
         PRIORITY.put("Aragorn, King of Gondor", Arrays.asList(Arrays.asList("Swift Reconfiguration", "Darksteel Mutation", "Erode", "Swords to Plowshares", "Mithril Coat", "Defense Grid", "Pithing Needle", "Grand Abolisher"), Arrays.asList("Hexing Squelcher", "Counterspell", "Teferi, Time Raveler", "Detective's Phoenix", "Cat Warrior Token")));
         PRIORITY.put("Asmoranomardicadaistinaculdacar", Arrays.asList(Arrays.asList("On Thin Ice", "Shield Sphere", "Prized Statue", "Ensnaring Bridge"), Arrays.asList("Kroxa, Titan of Death's Hunger", "Spider-Punk", "Detective's Phoenix", "Carnage Interpreter", "Moonshadow", "Screaming Nemesis")));
-        PRIORITY.put("Atraxa, Grand Unifier", Arrays.asList(Arrays.asList("Null Elemental Blast", "Disruptor Flute", "Swift Reconfiguration", "Darksteel Mutation", "Voice of Victory", "Silence"), Arrays.asList("Jace, Wielder of Mysteries", "Tainted Pact", "Demonic Tutor", "Soldier Token", "Pilot Token")));
+        PRIORITY.put("Atraxa, Grand Unifier", Arrays.asList(Arrays.asList("Winter Moon", "Null Elemental Blast", "Disruptor Flute", "Swift Reconfiguration", "Darksteel Mutation", "Voice of Victory", "Silence"), Arrays.asList("Jace, Wielder of Mysteries", "Tainted Pact", "Demonic Tutor", "Soldier Token", "Pilot Token")));
         PRIORITY.put("Azusa, Lost but Seeking", Arrays.asList(Arrays.asList("Thraben Inspector", "Shield Sphere", "Ethersworn Canonist", "Novice Inspector"), Arrays.asList("World Breaker", "Burgeoning", "Anticausal Vestige", "Emeritus of Abundance", "Moloid")));
         PRIORITY.put("Brigid, Clachan's Heart", Arrays.asList(Arrays.asList("Walking Ballista", "Nesting Bot", "Phyrexian Walker", "Shield Sphere"), Arrays.asList("Llanowar Elves", "Avacyn's Pilgrim", "Swords to Plowshares", "Elvish Mystic", "Brigid, Doun's Mind", "Kithkin Token", "Keen-Eyed Curator")));
         PRIORITY.put("Cloud, Midgar Mercenary", Arrays.asList(Arrays.asList("Ranger-Captain of Eos", "Assembly Specialist", "Thraben Inspector", "Tezzeret, Cruel Captain"), Arrays.asList("Sword of Fire and Ice", "Voice of Victory", "Benevolent Bodyguard", "Puresteel Paladin", "Cat Token")));
@@ -737,6 +737,9 @@ public final class OswaldPilot {
             case "Static Orb":
                 return (barrier || scepterLock) && boardHeld(ai);
             case "Winter Moon": {
+                if (commanderIs(ai, "Atraxa, Grand Unifier")) {
+                    return true; // Simone: against Atraxa the Moon goes down at once, her four colours stand on nonbasics
+                }
                 // one nonbasic land a turn: for decks of three or more colours, when the pilot stands on basics
                 final int theirs = count(theirsBf, c -> c.isLand() && !c.isBasicLand());
                 final int theirBasics = count(theirsBf, Card::isBasicLand);
