@@ -14,6 +14,7 @@ import forge.ai.ComputerUtilCost;
 import forge.game.Game;
 import forge.game.ability.ApiType;
 import forge.game.card.Card;
+import forge.game.card.CounterEnumType;
 import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
 import forge.game.cost.CostSacrifice;
@@ -2717,6 +2718,14 @@ public final class OswaldPilot {
         if (SERVANT.equals(n) || GRINDSTONE.equals(n) || SCEPTER.equals(n)) {
             return Integer.MAX_VALUE; // the halves of the kill and the Scepter are never food for Oswald
         }
+        if (c.isInZone(ZoneType.Battlefield) && holdsOpponentCard(ai, c) && !killStep(ai)) {
+            // Portable Hole, Glass Casket, Perilous Snare and the like: sacrificing one gives the exiled threat back,
+            // so it is food for Oswald only when the step it buys is the last half of the kill
+            return Integer.MAX_VALUE;
+        }
+        if ("Tangle Wire".equals(n) && c.isInZone(ZoneType.Battlefield) && c.getCounters(CounterEnumType.FADE) <= 1) {
+            return 4; // a Wire about to die is the best 3 for Oswald (it becomes the Helm or another 4)
+        }
         if ("Torpor Orb".equals(n)) {
             for (final Card cmd : opponent(ai).getCommanders()) {
                 if ("Atraxa, Grand Unifier".equals(cmd.getName()) || "Aragorn, King of Gondor".equals(cmd.getName())) {
@@ -2789,6 +2798,29 @@ public final class OswaldPilot {
             return 4;
         }
         return want(ai, c, opp) / 2 + 5;
+    }
+
+    /** It holds in exile a card of the opponent that comes back when it leaves the battlefield. */
+    static boolean holdsOpponentCard(final Player ai, final Card c) {
+        final Player o = opponent(ai);
+        for (final Card e : c.getExiledCards()) {
+            if (o.equals(e.getOwner())) {
+                return true;
+            }
+        }
+        for (final Card e : ai.getGame().getCardsIn(ZoneType.Exile)) {
+            if (c.equals(e.getExiledWith()) && o.equals(e.getOwner())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The next step of Oswald closes a kill: Grindstone down and the Servant missing, or Rest in Peace down and no Helm. */
+    static boolean killStep(final Player ai) {
+        return mine(ai, GRINDSTONE) != null && mine(ai, SERVANT) == null && !have(ai, SERVANT)
+                || mine(ai, SERVANT) != null && mine(ai, GRINDSTONE) == null && !have(ai, GRINDSTONE)
+                || mine(ai, "Rest in Peace") != null && mine(ai, "Helm of Obedience") == null;
     }
 
     static boolean holdsExiled(final Player ai, final Card c) {

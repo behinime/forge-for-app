@@ -1218,4 +1218,19 @@ public class OswaldPilotTest extends FlatMcTestBase {
         at(PhaseType.MAIN1, ai);
         AssertJUnit.assertEquals("Abstergo Entertainment", hostOf(OswaldPilot.recover(ai, plays())));
     }
+    @Test
+    public void anExilerHoldingTheirCardIsNoFoodAndAnOldWireIs() {
+        final Card hole = put("Portable Hole", ai, ZoneType.Battlefield);
+        final Card guide = put("Goblin Guide", opp, ZoneType.Battlefield);
+        final OswaldPilot.Opp o = OswaldPilot.opp(ai);
+        final int free = OswaldPilot.keep(ai, hole, o);
+        game.getAction().exile(guide, null, null).setExiledWith(hole);
+        AssertJUnit.assertEquals(Integer.MAX_VALUE, OswaldPilot.keep(ai, hole, o));
+        AssertJUnit.assertTrue(free < Integer.MAX_VALUE);
+        put("Grindstone", ai, ZoneType.Battlefield);
+        AssertJUnit.assertTrue(OswaldPilot.keep(ai, hole, o) < Integer.MAX_VALUE); // the step is the Servant: the kill
+        final Card wire = put("Tangle Wire", ai, ZoneType.Battlefield);
+        AssertJUnit.assertEquals(4, OswaldPilot.keep(ai, wire, o));
+    }
+
 }
