@@ -2441,7 +2441,61 @@ public final class OswaldPilot {
     static int want(final Player ai, final Card c, final Opp opp) {
         final int base = wantBase(ai, c, opp);
         // the priorities by deck: what helped most against this opponent comes first
-        return base > 0 && priority(ai, 0).contains(c.getName()) ? Math.min(99, base + 25) : base;
+        final int w = base > 0 && priority(ai, 0).contains(c.getName()) ? Math.min(99, base + 25) : base;
+        return w > 0 ? Math.max(1, Math.min(99, w + learned(ai, c.getName()))) : w;
+    }
+
+    /**
+     * Self-learning (tools/impara.py over the saved rounds): per opponent commander, how much more often we won when
+     * this card was cast (smoothed, halved: the rounds are a correlation, not a proof), plus the pairs of our cards that
+     * won together more than either alone, when the partner is already on our table. File: -Doswald.learned=path.
+     */
+    static final Map<String, Map<String, Integer>> LEARNED = loadLearned();
+    static final double LEARN_SCALE = Double.parseDouble(System.getProperty("oswald.learnScale", "0.5"));
+
+    static Map<String, Map<String, Integer>> loadLearned() {
+        final Map<String, Map<String, Integer>> m = new java.util.HashMap<>();
+        final String path = System.getProperty("oswald.learned");
+        if (path == null) {
+            return m;
+        }
+        try {
+            for (final String line : java.nio.file.Files.readAllLines(java.nio.file.Paths.get(path))) {
+                final String[] f = line.split("\t");
+                if (f.length == 3) {
+                    m.computeIfAbsent(f[0], k -> new java.util.HashMap<>()).put(f[1], Integer.parseInt(f[2].trim()));
+                }
+            }
+        } catch (final Exception e) {
+            System.out.println("[Oswald] learned file not read: " + e);
+        }
+        return m;
+    }
+
+    static int learned(final Player ai, final String card) {
+        if (LEARNED.isEmpty()) {
+            return 0;
+        }
+        int bonus = 0;
+        for (final Card cmd : opponent(ai).getCommanders()) {
+            final Map<String, Integer> m = LEARNED.get(cmd.getName());
+            if (m == null) {
+                continue;
+            }
+            bonus += m.getOrDefault(card, 0);
+            for (final Map.Entry<String, Integer> e : m.entrySet()) {
+                final int plus = e.getKey().indexOf('+');
+                if (plus < 0) {
+                    continue;
+                }
+                final String a = e.getKey().substring(0, plus), b = e.getKey().substring(plus + 1);
+                if (card.equals(a) && mine(ai, b) != null || card.equals(b) && mine(ai, a) != null) {
+                    bonus += e.getValue(); // the synergy: its partner is already on our table
+                }
+            }
+            break;
+        }
+        return (int) Math.round(bonus * LEARN_SCALE);
     }
 
     /** Rest in Peace already on the table and no Helm yet: the second combo is one card away and comes first. */
