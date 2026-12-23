@@ -60,6 +60,36 @@ public final class OswaldBranch {
         return best;
     }
     static final int PLAYS_PER_PHASE = 25;
+    /** Phase 2 faster: stop the copies once the answer can no longer change (-Doswald.thinkPrune=false to turn off). */
+    static final boolean PRUNE = !"false".equals(System.getProperty("oswald.thinkPrune"));
+
+    /** True when, with {@code left} copies still to play per choice, no other choice can beat the pilot's by the margin. */
+    static boolean settled(final Map<String, Tally> out, final String pilot, final int left) {
+        final Tally mine = out.get(pilot);
+        if (mine == null) {
+            return true;
+        }
+        final int pn = mine.wins + mine.losses + mine.open;
+        if (pn >= 3 && out.values().stream().allMatch(t -> t == mine || t.value() <= mine.value())) {
+            return true; // half the copies played and nothing does better than the pilot so far: no need to go on
+        }
+        final double worst = pn + left == 0 ? 0 : (mine.wins + 0.5 * mine.open) / (pn + left);
+        for (final Map.Entry<String, Tally> e : out.entrySet()) {
+            if (e.getKey().equals(pilot)) {
+                continue;
+            }
+            final Tally t = e.getValue();
+            final int n = t.wins + t.losses + t.open;
+            if (n + left < 3) {
+                continue;
+            }
+            final double best = (t.wins + 0.5 * t.open + left) / (n + left);
+            if (best > worst + MARGIN) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     private static final Map<Game, String> FORCED = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Set<Game> USED = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
@@ -130,11 +160,17 @@ public final class OswaldBranch {
         try {
             final long base = new Random().nextLong();
             for (final String choice : choices) {
-                final Tally t = new Tally();
-                for (int i = 0; i < ROLLOUTS; i++) {
-                    rollout(ai, choice, base + 7919L * i, t, play);
+                out.put(choice, new Tally());
+            }
+            // round by round, the same seed for every choice; while thinking in a real game it stops as soon as no
+            // other choice can still beat the pilot's by the margin, whatever the copies left would say
+            for (int i = 0; i < ROLLOUTS; i++) {
+                for (final String choice : choices) {
+                    rollout(ai, choice, base + 7919L * i, out.get(choice), play);
                 }
-                out.put(choice, t);
+                if (THINK && PRUNE && i >= 1 && settled(out, pilot, ROLLOUTS - i - 1)) {
+                    break;
+                }
             }
         } finally {
             AITimeoutTracker.disarm(token);

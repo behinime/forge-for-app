@@ -557,8 +557,14 @@ public final class OswaldPilot {
                 return s;
             }
         }
-        final SpellAbility pick = plannedCastPilot(ai, all);
+        SpellAbility pick = plannedCastPilot(ai, all);
         final PhaseHandler ph0 = g0.getPhaseHandler();
+        final SpellAbility instead = waitVsCreatures(ai, all, pick);
+        if (instead != null) {
+            log(ai, "WAIT " + pick.getHostCard().getName() + " against a creature deck: first " + instead.getHostCard().getName());
+            pick.setActivatingPlayer(ai);
+            pick = instead;
+        }
         if (pick != null && pick.isSpell() && pick.getHostCard() != null && pick.getHostCard().isInZone(ZoneType.Hand)
                 && !pick.getHostCard().isLand() && g0.getStack().isEmpty() && ph0.isPlayerTurn(ai) && ph0.is(PhaseType.MAIN1)
                 && OswaldBranch.activePlay(g0)) {
@@ -593,6 +599,40 @@ public final class OswaldPilot {
             }
         }
         return pick;
+    }
+
+    /** Simone (2026-12-23, both studies agree): against creature decks these wait while another useful play exists. */
+    static final Set<String> WAIT_VS_CREATURES = new HashSet<>(Arrays.asList("Enlightened Tutor", "Ranger-Captain of Eos",
+            "Tezzeret, Cruel Captain"));
+
+    static SpellAbility waitVsCreatures(final Player ai, final List<SpellAbility> all, final SpellAbility pick) {
+        final Card ph = pick == null ? null : pick.getHostCard();
+        if (ph == null || !pick.isSpell() || !WAIT_VS_CREATURES.contains(ph.getName()) || !ph.isInZone(ZoneType.Hand)) {
+            return null;
+        }
+        final Game g = ai.getGame();
+        if (!g.getStack().isEmpty() || !g.getPhaseHandler().isPlayerTurn(ai)) {
+            return null;
+        }
+        final Opp opp = opp(ai);
+        if (!(opp.swarmOrAggro() || opp.creatures >= 15) || killStep(ai) || creaturePressure(ai, opp)) {
+            return null;
+        }
+        SpellAbility best = null;
+        int bw = 19;
+        for (final SpellAbility s : all) {
+            final Card h = s == null ? null : s.getHostCard();
+            if (h == null || !s.isSpell() || !h.isInZone(ZoneType.Hand) || h.isLand() || WAIT_VS_CREATURES.contains(h.getName())
+                    || !playable(ai, s) || reason(ai, h, s, opp) == null) {
+                continue;
+            }
+            final int w = want(ai, h, opp);
+            if (w > bw) {
+                bw = w;
+                best = s;
+            }
+        }
+        return best;
     }
 
     static SpellAbility plannedCastPilot(final Player ai, final List<SpellAbility> all) {
@@ -2669,7 +2709,8 @@ public final class OswaldPilot {
                 if (!have(ai, n) && creaturePressure(ai, opp)) {
                     return 97; // survive first: the kill comes afterwards, behind the Bridge
                 }
-                return opp.swarmOrAggro() || oppCreatures >= 2 || opp.fattyDeck() ? 75 : bigCommander(ai) ? 65 : 25;
+                // Simone (2026-12-23, both studies: +3/+4): fetched earlier
+                return mine(ai, n) != null ? 0 : opp.swarmOrAggro() || oppCreatures >= 2 || opp.fattyDeck() ? 80 : bigCommander(ai) ? 70 : 45;
             case "Tangle Wire":
                 return mine(ai, n) == null && lockTime(ai, n, opp) ? 60 : 0;
             case "Winter Orb":
@@ -2748,7 +2789,9 @@ public final class OswaldPilot {
             }
             case "Disruptor Flute":
                 return !have(ai, n) && mine(ai, "Pithing Needle") == null && walkerCommander(ai) != null ? 86
-                        : mine(ai, n) == null && bigCastCommander(ai) != null ? 84 : 20;
+                        : mine(ai, n) == null && bigCastCommander(ai) != null ? 84
+                        // Simone (2026-12-23, both studies, +8/+3 against non-creature decks): fetched earlier there
+                        : !have(ai, n) && !(opp.swarmOrAggro() || opp.creatures >= 15) ? 45 : 20;
             case "Walking Ballista":
                 return !have(ai, n) && millHandsTheWin(ai) ? 90 : opp.swarmOrAggro() ? 35 : 20; // it shoots Jace down
             case "Pacification Array":
@@ -2773,7 +2816,8 @@ public final class OswaldPilot {
                 return have(ai, n) || have(ai, BARRICADE) ? 0 : opp.burnDeck() ? 75 : 5;
             case "Mana Web":
                 // one sided: whoever holds mana up for counterspells or instant removal has to spend it all at once
-                return have(ai, n) ? 0 : opp.counterDeck() ? 75 : 5;
+                // Simone (2026-12-23, both studies: -9/-7 as a fetch): only when it is needed, the turn before the kill
+                return have(ai, n) ? 0 : opp.counterDeck() && (have(ai, SERVANT) || have(ai, GRINDSTONE) || have(ai, HELM)) ? 75 : 5;
             case "Skullclamp":
                 return have(ai, n) ? 0 : 35;
             case "Ghost Vacuum":
