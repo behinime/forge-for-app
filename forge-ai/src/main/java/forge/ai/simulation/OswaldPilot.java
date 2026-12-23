@@ -548,6 +548,45 @@ public final class OswaldPilot {
         if (!active(ai) || all == null || all.isEmpty()) {
             return null;
         }
+        final Game g0 = ai.getGame();
+        final String forced = OswaldBranch.takeForcedPlay(g0);
+        if (forced != null) {
+            final SpellAbility s = spellOf(all, forced); // a copy of the study: the cast under test
+            if (s != null && playable(ai, s)) {
+                OswaldBranch.used(g0);
+                return s;
+            }
+        }
+        final SpellAbility pick = plannedCastPilot(ai, all);
+        final PhaseHandler ph0 = g0.getPhaseHandler();
+        if (pick != null && pick.isSpell() && pick.getHostCard() != null && pick.getHostCard().isInZone(ZoneType.Hand)
+                && !pick.getHostCard().isLand() && g0.getStack().isEmpty() && ph0.isPlayerTurn(ai) && ph0.is(PhaseType.MAIN1)
+                && OswaldBranch.activePlay(g0)) {
+            final Opp opp = opp(ai);
+            final List<Card> others = new ArrayList<>();
+            final Set<String> seen = new HashSet<>();
+            seen.add(pick.getHostCard().getName());
+            for (final SpellAbility s : all) {
+                final Card h = s == null ? null : s.getHostCard();
+                if (h != null && s.isSpell() && h.isInZone(ZoneType.Hand) && !h.isLand() && seen.add(h.getName()) && playable(ai, s)) {
+                    others.add(h);
+                }
+            }
+            if (!others.isEmpty()) {
+                others.sort((a, b) -> Integer.compare(want(ai, b, opp), want(ai, a, opp)));
+                final List<String> choices = new ArrayList<>();
+                choices.add(pick.getHostCard().getName());
+                for (int i = 0; i < others.size() && choices.size() < OswaldBranch.MAX_CHOICES; i++) {
+                    choices.add(others.get(i).getName());
+                }
+                OswaldBranch.study(ai, choices, pick.getHostCard().getName(), "pilot", true);
+                pick.setActivatingPlayer(ai);
+            }
+        }
+        return pick;
+    }
+
+    static SpellAbility plannedCastPilot(final Player ai, final List<SpellAbility> all) {
         final Game game = ai.getGame();
         if (!game.getStack().isEmpty()) {
             return respond(ai, all);
@@ -2567,13 +2606,19 @@ public final class OswaldPilot {
                 if (mine(ai, SCEPTER) != null) {
                     return 0;
                 }
+                final boolean creatureDeck = opp.swarmOrAggro() || opp.creatures >= 15;
                 if (inHand(ai, CHANT) != null || inHand(ai, SILENCE) != null) {
                     if (tableLocked(ai)) {
                         return 95; // no attacks and, with the Chant every upkeep, no spells to break the walls
                     }
+                    if (creatureDeck && !opp.controlDeck() && !opp.counterDeck()) {
+                        // Simone: against aggro the Chant on the Scepter (never kicked) stops no attack: removal first
+                        return SCEPTER_REMOVAL.stream().anyMatch(r -> inHand(ai, r) != null) ? 60 : 35;
+                    }
                     return opp.controlDeck() ? 90 : 70; // the lock is what beats hard control
                 }
-                return secondImprint(ai, opp) != null ? 45 : 0; // a shield or a removal every turn: good, not urgent
+                // a shield or a removal every turn: good, not urgent; a two that draws or makes tokens often does more
+                return secondImprint(ai, opp) != null ? 35 : 0;
             case "Lavaspur Boots":
                 return shod(ai) ? 10
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
@@ -3087,8 +3132,11 @@ public final class OswaldPilot {
      * in the turn the Grindstone is already in play and three mana are left to activate it at once.
      */
     static boolean holdServant(final Player ai, final Opp opp, final int cost) {
-        if (!(opp.removalDeck() || opp.burnDeck()) || mine(ai, SERVANT) != null || protectedNow(ai)) {
+        if (!(opp.removalDeck() || opp.burnDeck() || opp.counterDeck()) || mine(ai, SERVANT) != null || protectedNow(ai)) {
             return false;
+        }
+        if (count(opponent(ai).getCardsIn(ZoneType.Battlefield), c -> c.isLand() && !c.isTapped()) <= 1) {
+            return false; // Simone: the opponent is tapped out, the Servant comes down now
         }
         if (guardReady(ai)) {
             return false; // the kill takes two turns: the half that comes down first has its guard ready

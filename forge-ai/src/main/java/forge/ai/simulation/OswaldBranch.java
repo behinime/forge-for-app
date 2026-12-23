@@ -29,12 +29,25 @@ public final class OswaldBranch {
     static final int ROLLOUTS = Integer.getInteger("oswald.branch", 0);
     static final int TURNS = Integer.getInteger("oswald.branchTurns", 10);
     static final int POINTS = Integer.getInteger("oswald.branchPoints", 2);
+    /** Positions of a game where the cast from the hand is studied (-Doswald.branchPlays). */
+    static final int PLAY_POINTS = Integer.getInteger("oswald.branchPlays", 3);
     static final int MAX_CHOICES = 3;
     static final int PLAYS_PER_PHASE = 25;
 
     private static final Map<Game, String> FORCED = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Set<Game> USED = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
     private static final Map<Game, Integer> DONE = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Game, String> FORCED_PLAY = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Game, Integer> DONE_PLAY = Collections.synchronizedMap(new WeakHashMap<>());
+
+    static boolean activePlay(final Game g) {
+        return ROLLOUTS > 0 && !g.isSimulationCopy() && DONE_PLAY.getOrDefault(g, 0) < PLAY_POINTS;
+    }
+
+    /** The card this copy must cast with its first decision (taken once). */
+    static String takeForcedPlay(final Game g) {
+        return g.isSimulationCopy() ? FORCED_PLAY.remove(g) : null;
+    }
 
     private OswaldBranch() {
     }
@@ -76,8 +89,14 @@ public final class OswaldBranch {
      * @param pilot   the one the pilot picks
      */
     static Map<String, Tally> study(final Player ai, final List<String> choices, final String pilot, final String why) {
+        return study(ai, choices, pilot, why, false);
+    }
+
+    /** @param play true: the choices are cards to cast from the hand; false: artifacts for Oswald to fetch */
+    static Map<String, Tally> study(final Player ai, final List<String> choices, final String pilot, final String why,
+                                    final boolean play) {
         final Game game = ai.getGame();
-        DONE.merge(game, 1, Integer::sum);
+        (play ? DONE_PLAY : DONE).merge(game, 1, Integer::sum);
         final Map<String, Tally> out = new LinkedHashMap<>();
         final long start = System.nanoTime();
         final Object token = AITimeoutTracker.suspend(); // the study is not the AI thinking: no deadline of the decision
@@ -86,19 +105,23 @@ public final class OswaldBranch {
             for (final String choice : choices) {
                 final Tally t = new Tally();
                 for (int i = 0; i < ROLLOUTS; i++) {
-                    rollout(ai, choice, base + 7919L * i, t);
+                    rollout(ai, choice, base + 7919L * i, t, play);
                 }
                 out.put(choice, t);
             }
         } finally {
             AITimeoutTracker.disarm(token);
         }
-        final StringBuilder line = new StringBuilder("[Branch] T").append(game.getPhaseHandler().getTurn());
+        final StringBuilder line = new StringBuilder(play ? "[BranchPlay] T" : "[Branch] T").append(game.getPhaseHandler().getTurn());
         for (final Card c : OswaldPilot.opponent(ai).getCommanders()) {
             line.append(" vs=").append(c.getName());
         }
         line.append(" life=").append(ai.getLife()).append("/").append(OswaldPilot.opponent(ai).getLife());
         line.append(" lands=").append(ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count());
+        line.append(" mana=").append(forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false));
+        line.append(" theirOpen=").append(OswaldPilot.opponent(ai).getCardsIn(ZoneType.Battlefield).stream()
+                .filter(c -> c.isLand() && !c.isTapped()).count());
+        line.append(" theirHand=").append(OswaldPilot.opponent(ai).getCardsIn(ZoneType.Hand).size());
         line.append(" board=").append(names(ai.getCardsIn(ZoneType.Battlefield), false));
         line.append(" hand=").append(names(ai.getCardsIn(ZoneType.Hand), true));
         line.append(" theirs=").append(names(OswaldPilot.opponent(ai).getCardsIn(ZoneType.Battlefield), false));
@@ -121,7 +144,7 @@ public final class OswaldBranch {
         return "[" + String.join("; ", n) + "]";
     }
 
-    private static void rollout(final Player ai, final String choice, final long seed, final Tally t) {
+    private static void rollout(final Player ai, final String choice, final long seed, final Tally t, final boolean play) {
         final Random saved = MyRandom.getRandom();
         try {
             MyRandom.setRandom(new Random(seed));
@@ -131,7 +154,7 @@ public final class OswaldBranch {
             g.AI_TIMEOUT = Math.min(g.AI_TIMEOUT, 2);
             g.AI_FLAT_MONTE_CARLO = false;
             HiddenInfoShuffler.shuffle(g, sim.getGameCopier(), ai, new Random(seed ^ 0x5DEECE66DL));
-            FORCED.put(g, choice);
+            (play ? FORCED_PLAY : FORCED).put(g, choice);
             playTurns(g, TURNS);
             if (!USED.remove(g)) {
                 t.missed++; // the copy never fetched it (the line went elsewhere): it says nothing about the choice
@@ -146,6 +169,7 @@ public final class OswaldBranch {
                 t.evalSum += new GameStateEvaluator().getScoreForGameState(g, me).value;
             }
             FORCED.remove(g);
+            FORCED_PLAY.remove(g);
             sim.releaseCopier();
         } catch (final RuntimeException | StackOverflowError e) {
             // a copy that cannot be played on says nothing: it is left out
