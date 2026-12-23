@@ -2578,8 +2578,9 @@ public final class OswaldPilot {
                 return shod(ai) ? 10
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
             case "Winter Moon":
-                if (mine(ai, n) == null && opp.moonDeck()) {
-                    return 90; // first search for Oswald and the tutors, before their mana is up
+                if (mine(ai, n) == null && opp.moonDeck() && !killStep(ai)
+                        && count(opponent(ai).getCardsIn(ZoneType.Battlefield), Card::isLand) <= 4) {
+                    return 90; // first search for Oswald and the tutors, before their mana is up (not over a kill piece)
                 }
                 return mine(ai, n) == null && lockTime(ai, n, opp) ? 60 : 0;
             case SHIELD:
