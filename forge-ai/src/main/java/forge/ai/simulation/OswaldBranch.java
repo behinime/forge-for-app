@@ -32,6 +32,11 @@ public final class OswaldBranch {
     /** Positions of a game where the cast from the hand is studied (-Doswald.branchPlays). */
     static final int PLAY_POINTS = Integer.getInteger("oswald.branchPlays", 3);
     static final int MAX_CHOICES = 3;
+    /**
+     * Simone: the copy is exact, hidden cards included (the opponent's hand, the order of both libraries), so the study
+     * says what would really have happened in this game. Study only: in a real game the pilot must not look at them.
+     */
+    static final boolean EXACT = Boolean.getBoolean("oswald.branchExact");
     /** Phase 2: the real game takes the choice that won most in the copies (-Doswald.think=true). */
     static final boolean THINK = Boolean.getBoolean("oswald.think");
     /** How much better (share of the copies won) another choice must be to replace the pilot's own. */
@@ -135,6 +140,9 @@ public final class OswaldBranch {
             AITimeoutTracker.disarm(token);
         }
         final StringBuilder line = new StringBuilder(play ? "[BranchPlay] T" : "[Branch] T").append(game.getPhaseHandler().getTurn());
+        if (EXACT && !THINK) {
+            line.append(" exact");
+        }
         for (final Card c : OswaldPilot.opponent(ai).getCommanders()) {
             line.append(" vs=").append(c.getName());
         }
@@ -178,7 +186,9 @@ public final class OswaldBranch {
             final Player me = sim.getSimulatedAiPlayer();
             g.AI_TIMEOUT = Math.min(g.AI_TIMEOUT, 2);
             g.AI_FLAT_MONTE_CARLO = false;
-            HiddenInfoShuffler.shuffle(g, sim.getGameCopier(), ai, new Random(seed ^ 0x5DEECE66DL));
+            if (!EXACT || THINK) {
+                HiddenInfoShuffler.shuffle(g, sim.getGameCopier(), ai, new Random(seed ^ 0x5DEECE66DL));
+            }
             (play ? FORCED_PLAY : FORCED).put(g, choice);
             playTurns(g, TURNS);
             if (!USED.remove(g)) {
