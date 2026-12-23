@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -2876,6 +2877,7 @@ public final class OswaldPilot {
         Card bestFodder = null;
         Card bestGoal = null;
         int bestScore = 14; // a step must be worth at least 15
+        final Map<String, Object[]> perGoal = new LinkedHashMap<>(); // the best fodder for each artifact that can be fetched
         for (final Card f : board) {
             if (!f.isArtifact()) {
                 continue;
@@ -2891,12 +2893,32 @@ public final class OswaldPilot {
                 int score = want(ai, g, opp) - k;
                 // a step toward the missing half of the kill
                 score += stepBonus(ai, g, library, opp);
+                final Object[] prev = perGoal.get(g.getName());
+                if (score > 14 && (prev == null || score > (Integer) prev[0])) {
+                    perGoal.put(g.getName(), new Object[] {score, f, g});
+                }
                 if (score > bestScore) {
                     bestScore = score;
                     bestFodder = f;
                     bestGoal = g;
                 }
             }
+        }
+        final String forced = OswaldBranch.takeForced(ai.getGame());
+        if (forced != null && perGoal.containsKey(forced)) {
+            final Object[] x = perGoal.get(forced); // a copy of the study: the choice under test
+            OswaldBranch.used(ai.getGame());
+            bestScore = (Integer) x[0];
+            bestFodder = (Card) x[1];
+            bestGoal = (Card) x[2];
+        } else if (bestGoal != null && perGoal.size() >= 2 && OswaldBranch.active(ai.getGame())) {
+            final List<Map.Entry<String, Object[]>> ranked = new ArrayList<>(perGoal.entrySet());
+            ranked.sort((a, b) -> Integer.compare((Integer) b.getValue()[0], (Integer) a.getValue()[0]));
+            final List<String> choices = new ArrayList<>();
+            for (int i = 0; i < ranked.size() && i < OswaldBranch.MAX_CHOICES; i++) {
+                choices.add(ranked.get(i).getKey());
+            }
+            OswaldBranch.study(ai, choices, bestGoal.getName(), "score " + bestScore + " for " + bestFodder.getName());
         }
         if (bestGoal == null) {
             if (ai.getGame().getPhaseHandler().is(PhaseType.MAIN2)) {

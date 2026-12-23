@@ -1,0 +1,196 @@
+package forge.ai.simulation;
+
+import forge.ai.PlayerControllerAi;
+import forge.game.Game;
+import forge.game.card.Card;
+import forge.game.phase.PhaseHandler;
+import forge.game.phase.PhaseType;
+import forge.game.player.Player;
+import forge.game.spellability.SpellAbility;
+import forge.game.zone.ZoneType;
+import forge.util.AITimeoutTracker;
+import forge.util.MyRandom;
+
+import java.util.*;
+
+/**
+ * Phase 1 of teaching the pilot by playing: the same position played again with a different choice.
+ * <p>
+ * When Oswald can fetch two or more different artifacts, the real game stops for a moment: for each choice the game is
+ * copied, the cards the pilot cannot see are dealt again ({@link HiddenInfoShuffler}, the same seeds for every choice so
+ * that only the choice differs), Oswald is made to fetch that artifact and the copy is played on by the normal AI and
+ * pilots for some turns. The wins of each choice are written in one line ({@code [Branch] ...}) for the study; the real
+ * game then goes on with the pilot's own choice, so the rounds stay comparable.
+ * <p>
+ * Off unless {@code -Doswald.branch=N} (N copies per choice). {@code -Doswald.branchTurns} (default 10) is how many
+ * turns a copy is played, {@code -Doswald.branchPoints} (default 2) how many positions of a game are studied.
+ */
+public final class OswaldBranch {
+    static final int ROLLOUTS = Integer.getInteger("oswald.branch", 0);
+    static final int TURNS = Integer.getInteger("oswald.branchTurns", 10);
+    static final int POINTS = Integer.getInteger("oswald.branchPoints", 2);
+    static final int MAX_CHOICES = 3;
+    static final int PLAYS_PER_PHASE = 25;
+
+    private static final Map<Game, String> FORCED = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Set<Game> USED = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    private static final Map<Game, Integer> DONE = Collections.synchronizedMap(new WeakHashMap<>());
+
+    private OswaldBranch() {
+    }
+
+    static boolean active(final Game g) {
+        return ROLLOUTS > 0 && !g.isSimulationCopy() && DONE.getOrDefault(g, 0) < POINTS;
+    }
+
+    /** The artifact this copy must fetch with its next activation of Oswald (taken once). */
+    static String takeForced(final Game g) {
+        return g.isSimulationCopy() ? FORCED.remove(g) : null;
+    }
+
+    /** The copy really fetched the artifact under test. */
+    static void used(final Game g) {
+        USED.add(g);
+    }
+
+    /** The outcome of one choice over the copies. */
+    static final class Tally {
+        int wins, losses, open, missed;
+        long evalSum;
+
+        double value() {
+            final int n = wins + losses + open;
+            return n == 0 ? 0 : (wins + 0.5 * open) / n;
+        }
+
+        @Override
+        public String toString() {
+            return wins + "W " + losses + "L " + open + "open" + (missed > 0 ? " " + missed + "missed" : "");
+        }
+    }
+
+    /**
+     * Plays the position again for each of the choices and prints the result.
+     *
+     * @param choices the artifacts Oswald could fetch, best by the pilot's score first
+     * @param pilot   the one the pilot picks
+     */
+    static Map<String, Tally> study(final Player ai, final List<String> choices, final String pilot, final String why) {
+        final Game game = ai.getGame();
+        DONE.merge(game, 1, Integer::sum);
+        final Map<String, Tally> out = new LinkedHashMap<>();
+        final long start = System.nanoTime();
+        final Object token = AITimeoutTracker.suspend(); // the study is not the AI thinking: no deadline of the decision
+        try {
+            final long base = new Random().nextLong();
+            for (final String choice : choices) {
+                final Tally t = new Tally();
+                for (int i = 0; i < ROLLOUTS; i++) {
+                    rollout(ai, choice, base + 7919L * i, t);
+                }
+                out.put(choice, t);
+            }
+        } finally {
+            AITimeoutTracker.disarm(token);
+        }
+        final StringBuilder line = new StringBuilder("[Branch] T").append(game.getPhaseHandler().getTurn());
+        for (final Card c : OswaldPilot.opponent(ai).getCommanders()) {
+            line.append(" vs=").append(c.getName());
+        }
+        line.append(" life=").append(ai.getLife()).append("/").append(OswaldPilot.opponent(ai).getLife());
+        line.append(" lands=").append(ai.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isLand).count());
+        line.append(" board=").append(names(ai.getCardsIn(ZoneType.Battlefield), false));
+        line.append(" hand=").append(names(ai.getCardsIn(ZoneType.Hand), true));
+        line.append(" theirs=").append(names(OswaldPilot.opponent(ai).getCardsIn(ZoneType.Battlefield), false));
+        line.append(" | pilot=").append(pilot).append(" (").append(why).append(")");
+        for (final Map.Entry<String, Tally> e : out.entrySet()) {
+            line.append(" | ").append(e.getKey()).append(": ").append(e.getValue());
+        }
+        line.append(" | ").append((System.nanoTime() - start) / 1_000_000_000L).append("s");
+        System.out.println(line);
+        return out;
+    }
+
+    private static String names(final Iterable<Card> cards, final boolean all) {
+        final List<String> n = new ArrayList<>();
+        for (final Card c : cards) {
+            if (all || !c.isLand() || c.isArtifact()) {
+                n.add(c.getName());
+            }
+        }
+        return "[" + String.join("; ", n) + "]";
+    }
+
+    private static void rollout(final Player ai, final String choice, final long seed, final Tally t) {
+        final Random saved = MyRandom.getRandom();
+        try {
+            MyRandom.setRandom(new Random(seed));
+            final GameSimulator sim = GameSimulator.forRollout(ai.getGame(), ai, false);
+            final Game g = sim.getSimulatedGameState();
+            final Player me = sim.getSimulatedAiPlayer();
+            g.AI_TIMEOUT = Math.min(g.AI_TIMEOUT, 2);
+            g.AI_FLAT_MONTE_CARLO = false;
+            HiddenInfoShuffler.shuffle(g, sim.getGameCopier(), ai, new Random(seed ^ 0x5DEECE66DL));
+            FORCED.put(g, choice);
+            playTurns(g, TURNS);
+            if (!USED.remove(g)) {
+                t.missed++; // the copy never fetched it (the line went elsewhere): it says nothing about the choice
+            } else if (g.isGameOver() || !me.isInGame()) {
+                if (me.hasWon()) {
+                    t.wins++;
+                } else {
+                    t.losses++;
+                }
+            } else {
+                t.open++;
+                t.evalSum += new GameStateEvaluator().getScoreForGameState(g, me).value;
+            }
+            FORCED.remove(g);
+            sim.releaseCopier();
+        } catch (final RuntimeException | StackOverflowError e) {
+            // a copy that cannot be played on says nothing: it is left out
+        } finally {
+            MyRandom.setRandom(saved);
+        }
+    }
+
+    /** Both players play by their AI and pilots, turn after turn. */
+    static void playTurns(final Game g, final int turns) {
+        final PhaseHandler ph = g.getPhaseHandler();
+        final int last = ph.getTurn() + turns;
+        int guard = 0;
+        while (!g.isGameOver() && ph.getTurn() < last && ++guard < turns + 4) {
+            final Player active = ph.getPlayerTurn();
+            final Player other = active.getWeakestOpponent();
+            if (other == null) {
+                return;
+            }
+            final Runnable resolve = () -> GameSimulator.resolveStack(g, other);
+            if (ph.getPhase().isBefore(PhaseType.MAIN1)) {
+                ph.devAdvanceToPhase(PhaseType.MAIN1, resolve);
+            }
+            playOut(g, active, other);
+            if (!g.isGameOver() && ph.getPhase().isBefore(PhaseType.MAIN2)) {
+                ph.devAdvanceToPhase(PhaseType.MAIN2, resolve);
+                playOut(g, active, other);
+            }
+            if (g.isGameOver() || !ph.devAdvanceThroughTurnEnd(PhaseType.UPKEEP, resolve)) {
+                return;
+            }
+        }
+    }
+
+    private static void playOut(final Game g, final Player p, final Player other) {
+        if (!(p.getController() instanceof PlayerControllerAi pc)) {
+            return;
+        }
+        for (int i = 0; i < PLAYS_PER_PHASE && !g.isGameOver(); i++) {
+            final List<SpellAbility> next = pc.chooseSpellAbilityToPlay();
+            if (next == null || next.isEmpty()) {
+                return;
+            }
+            pc.playChosenSpellAbility(next.get(0));
+            GameSimulator.resolveStack(g, other);
+        }
+    }
+}

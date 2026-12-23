@@ -199,6 +199,15 @@ public final class AITimeoutTracker {
         return prev;
     }
 
+    /** Lifts this thread's deadline for work that is not a decision (a study of the position); pair with disarm(). */
+    public static Object suspend() {
+        final Limit l = LIMIT.get();
+        final long[] prev = {l.armed ? 1 : 0, l.deadlineNanos, l.honourInterrupt ? 1 : 0};
+        l.armed = false;
+        l.honourInterrupt = false;
+        return prev;
+    }
+
     public static void disarm(final Object token) {
         final long[] prev = (long[]) token;
         final Limit l = LIMIT.get();
