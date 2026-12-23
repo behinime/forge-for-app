@@ -714,8 +714,8 @@ public final class OswaldPilot {
     }
 
     /** The cheap cards that leave a token or a body behind: each is a step for Oswald, and two when the token stays. */
-    static final List<String> SETUP = Arrays.asList("Ichor Wellspring", "Prized Statue", "Gleaming Barrier", "Assembly Specialist", "Thraben Inspector",
-            "Novice Inspector", "Nesting Bot", "Market Gnome");
+    static final List<String> SETUP = Arrays.asList("Esper Sentinel", "Arcum's Astrolabe", "Ichor Wellspring", "Prized Statue",
+            "Gleaming Barrier", "Assembly Specialist", "Thraben Inspector", "Novice Inspector", "Nesting Bot", "Market Gnome");
 
     /**
      * Nothing of the plan to cast this turn and mana left: the token makers come down at once, so that the steps are
@@ -2596,6 +2596,9 @@ public final class OswaldPilot {
                         || mine(ai, REVERENCE) != null)) {
                     return Math.max(big >= 2 ? 70 : 50, 60); // what enters or is tapped big never untaps again
                 }
+                if (opp.creatures >= 15 || opp.swarmOrAggro()) {
+                    return big >= 2 ? 75 : 60; // phase 1: +10 against creature decks, Simone: it comes first there
+                }
                 return big >= 2 ? 70 : big == 1 ? 50 : 15;
             }
             case "Authority of the Consuls":
@@ -2634,7 +2637,7 @@ public final class OswaldPilot {
                 return have(ai, n) ? 0 : mine(ai, OSWALD) != null && (opp.removalDeck() || opp.burnDeck()) ? 84 : 30;
             case "Pithing Needle":
                 return mine(ai, n) == null && walkerCommander(ai) != null ? 88
-                        : mine(ai, n) == null && needleCommander(ai) != null ? 55 : 30;
+                        : mine(ai, n) == null && needleCommander(ai) != null ? 55 : 12; // without a target it waits (phase 1: -6)
             case "Torpor Orb": {
                 // the opponent's creatures do their work when they enter (Atraxa, Solitude, Fury, Snapcaster Mage, the monarch of Aragorn)
                 if (mine(ai, n) != null) {
@@ -2699,7 +2702,9 @@ public final class OswaldPilot {
                 return oppCreatures > 0 ? 45 : 10;
             case "Lightning Greaves":
             case "Swiftfoot Boots":
-                return shod(ai) ? 10 : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null ? 50 : 15;
+                // Simone: when there is something to protect from removal; against a deck without removal it is not needed
+                return shod(ai) ? 10 : (opp.removalDeck() || opp.burnDeck()) && (mine(ai, OSWALD) != null || mine(ai, SERVANT) != null) ? 65
+                        : opp.removalDeck() || opp.burnDeck() ? 35 : 10;
             case "Tormod's Crypt":
                 return opp.graveyardDeck() ? 35 : 5;
             case "Defense Grid":
@@ -2725,8 +2730,13 @@ public final class OswaldPilot {
             case "Dusk Rose Reliquary":
                 // put in by Oswald it skips its sacrifice: the answer to a commander of any cost (Aragorn)
                 return hitterInPlay(ai) && mine(ai, n) == null ? 90 : oppCreatures > 0 ? 40 : 5;
-            case "Expedition Map":
-                return mine(ai, "Urza's Saga") == null ? 20 : 5;
+            case "Expedition Map": {
+                // Simone: when a piece for Oswald to sacrifice is missing, or a land is needed
+                final boolean fodder = ai.getCardsIn(ZoneType.Battlefield).stream().anyMatch(x -> x.isArtifact() && !x.equals(c) && keep(ai, x, opp) < 20);
+                final boolean landShort = ai.getCardsIn(ZoneType.Hand).stream().noneMatch(Card::isLand)
+                        && count(ai.getCardsIn(ZoneType.Battlefield), Card::isLand) < 4;
+                return mine(ai, OSWALD) != null && !fodder || landShort ? 40 : 5;
+            }
             case "Disruptor Flute":
                 return !have(ai, n) && mine(ai, "Pithing Needle") == null && walkerCommander(ai) != null ? 86
                         : mine(ai, n) == null && bigCastCommander(ai) != null ? 84 : 20;
@@ -2760,7 +2770,9 @@ public final class OswaldPilot {
             case "Ghost Vacuum":
                 return have(ai, n) ? 0 : opp.graveyardDeck() ? 40 : 10;
             case "Hope of Ghirapur":
-                return have(ai, n) ? 0 : plan(opp) == Plan.PROTECT ? 70 : answersDeck(opp) ? 45 : 10;
+                // phase 1 (-5 as a fetch): it is for the turn of the kill, not a step for its own sake
+                return have(ai, n) ? 0 : (have(ai, SERVANT) || have(ai, GRINDSTONE)) && answersDeck(opp) ? (plan(opp) == Plan.PROTECT ? 70 : 45)
+                        : answersDeck(opp) ? 25 : 10;
             default:
                 return c.isCreature() ? 15 : 10;
         }
