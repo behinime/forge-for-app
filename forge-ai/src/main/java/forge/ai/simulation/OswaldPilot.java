@@ -188,6 +188,8 @@ public final class OswaldPilot {
         int fatties;
         /** Creature profile of the deck: power 2 or less (Reverence), 3 or more (Meekstone), flying, haste (Authority). */
         int small, big, flyers, haste;
+        /** Nonbasic lands in their deck: with three colours or more on them Winter Moon is the first search. */
+        int nonbasics;
 
         /** Most of their creatures have power 2 or less: Reverence alone holds most of the deck. */
         boolean smallDeck() {
@@ -247,6 +249,11 @@ public final class OswaldPilot {
             return colors >= 3 && dorks < 8 || colors == 2 && dorks < 4;
         }
 
+        /** Simone: against a deck of many colours on many nonbasic lands Oswald looks for Winter Moon at once. */
+        boolean moonDeck() {
+            return colors >= 3 && nonbasics >= 15 && dorks < 8;
+        }
+
         @Override
         public String toString() {
             return "counters=" + counters + " burn=" + burn + " creatures=" + creatures + " cheap=" + cheapCreatures
@@ -273,6 +280,9 @@ public final class OswaldPilot {
         final int[] perColor = new int[5];
         final CardCollection nonland = new CardCollection();
         for (final Card c : o.getAllCards()) {
+            if (c.isLand() && !c.isToken() && !c.isBasicLand()) {
+                p.nonbasics++;
+            }
             if (c.isToken() || c.isLand()) {
                 continue;
             }
@@ -737,7 +747,7 @@ public final class OswaldPilot {
             case "Static Orb":
                 return (barrier || scepterLock) && boardHeld(ai);
             case "Winter Moon": {
-                if (commanderIs(ai, "Atraxa, Grand Unifier")) {
+                if (commanderIs(ai, "Atraxa, Grand Unifier") || opp.moonDeck()) {
                     return true; // Simone: against Atraxa the Moon goes down at once, her four colours stand on nonbasics
                 }
                 // one nonbasic land a turn: for decks of three or more colours, when the pilot stands on basics
@@ -2567,6 +2577,9 @@ public final class OswaldPilot {
                 return shod(ai) ? 10
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
             case "Winter Moon":
+                if (mine(ai, n) == null && opp.moonDeck()) {
+                    return 90; // first search for Oswald and the tutors, before their mana is up
+                }
                 return mine(ai, n) == null && lockTime(ai, n, opp) ? 60 : 0;
             case SHIELD:
                 return mine(ai, n) == null && mine(ai, OSWALD) != null && opp.burnDeck() ? 60 : 20;
