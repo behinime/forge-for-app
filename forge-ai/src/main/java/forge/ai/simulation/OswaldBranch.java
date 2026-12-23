@@ -32,6 +32,28 @@ public final class OswaldBranch {
     /** Positions of a game where the cast from the hand is studied (-Doswald.branchPlays). */
     static final int PLAY_POINTS = Integer.getInteger("oswald.branchPlays", 3);
     static final int MAX_CHOICES = 3;
+    /** Phase 2: the real game takes the choice that won most in the copies (-Doswald.think=true). */
+    static final boolean THINK = Boolean.getBoolean("oswald.think");
+    /** How much better (share of the copies won) another choice must be to replace the pilot's own. */
+    static final double MARGIN = Double.parseDouble(System.getProperty("oswald.thinkMargin", "0.2"));
+
+    /** The choice to play: the pilot's own unless another won clearly more in the copies. */
+    static String decide(final Map<String, Tally> out, final String pilot) {
+        final Tally mine = out.get(pilot);
+        if (!THINK || mine == null || mine.wins + mine.losses + mine.open < 3) {
+            return pilot;
+        }
+        String best = pilot;
+        double bestValue = mine.value() + MARGIN;
+        for (final Map.Entry<String, Tally> e : out.entrySet()) {
+            final Tally t = e.getValue();
+            if (t.wins + t.losses + t.open >= 3 && t.value() > bestValue) {
+                best = e.getKey();
+                bestValue = t.value();
+            }
+        }
+        return best;
+    }
     static final int PLAYS_PER_PHASE = 25;
 
     private static final Map<Game, String> FORCED = Collections.synchronizedMap(new WeakHashMap<>());
@@ -130,6 +152,9 @@ public final class OswaldBranch {
             line.append(" | ").append(e.getKey()).append(": ").append(e.getValue());
         }
         line.append(" | ").append((System.nanoTime() - start) / 1_000_000_000L).append("s");
+        if (THINK) {
+            line.append(" | plays=").append(decide(out, pilot));
+        }
         System.out.println(line);
         return out;
     }

@@ -579,8 +579,17 @@ public final class OswaldPilot {
                 for (int i = 0; i < others.size() && choices.size() < OswaldBranch.MAX_CHOICES; i++) {
                     choices.add(others.get(i).getName());
                 }
-                OswaldBranch.study(ai, choices, pick.getHostCard().getName(), "pilot", true);
+                final String better = OswaldBranch.decide(OswaldBranch.study(ai, choices, pick.getHostCard().getName(), "pilot", true),
+                        pick.getHostCard().getName());
                 pick.setActivatingPlayer(ai);
+                if (!better.equals(pick.getHostCard().getName())) {
+                    final SpellAbility alt = spellOf(all, better);
+                    if (alt != null && playable(ai, alt)) {
+                        log(ai, "THINK the copies prefer casting " + better + " to " + pick.getHostCard().getName());
+                        return alt;
+                    }
+                    pick.setActivatingPlayer(ai);
+                }
             }
         }
         return pick;
@@ -2976,7 +2985,16 @@ public final class OswaldPilot {
             for (int i = 0; i < ranked.size() && i < OswaldBranch.MAX_CHOICES; i++) {
                 choices.add(ranked.get(i).getKey());
             }
-            OswaldBranch.study(ai, choices, bestGoal.getName(), "score " + bestScore + " for " + bestFodder.getName());
+            final String pick = OswaldBranch.decide(
+                    OswaldBranch.study(ai, choices, bestGoal.getName(), "score " + bestScore + " for " + bestFodder.getName()),
+                    bestGoal.getName());
+            if (!pick.equals(bestGoal.getName()) && perGoal.containsKey(pick)) {
+                final Object[] x = perGoal.get(pick); // phase 2: the copies found a better artifact to fetch
+                log(ai, "THINK the copies prefer " + pick + " to " + bestGoal.getName());
+                bestScore = (Integer) x[0];
+                bestFodder = (Card) x[1];
+                bestGoal = (Card) x[2];
+            }
         }
         if (bestGoal == null) {
             if (ai.getGame().getPhaseHandler().is(PhaseType.MAIN2)) {
