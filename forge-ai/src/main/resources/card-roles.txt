@@ -1,0 +1,1208 @@
+# card|role labels|other halves of known combos (tools/catalogo.py + Commander Spellbook)
+Aang, Swift Savior|creatura-utilita|
+Abdel Adrian, Gorion's Ward|pedine,creatura-minaccia|Animate Dead;Dance of the Dead;Necromancy
+Abhorrent Oculus|pescata,creatura-minaccia,creatura-utilita|
+Abrade|rimozione|
+Abrupt Decay|rimozione,protezione|
+Absolute Law|altro|
+Abstergo Entertainment|terra,terra-utilita|
+Abundant Countryside|terra,terra-utilita|
+Accursed Marauder|rimozione-di-massa,creatura-utilita|
+Acererak the Archlich|pedine,creatura-minaccia|Aluren
+Act of Treason|rimozione|
+Adeline, Resplendent Cathar|pedine,creatura-utilita|
+Adventuring Gear|potenziamento|
+Aerid Konstrari|mana,pedine,creatura-minaccia,creatura-utilita|
+Aether Spellbomb|rimozione,pescata|
+Aftermath Analyst|ricorsione,pezzo-vittoria,creatura-utilita|Lotus Cobra;Shifting Woodland;Spelunking;Sylvan Safekeeper;Zuran Orb
+Agatha's Soul Cauldron|odio-cimitero|
+Agent of Treachery|rimozione,pescata,creatura-utilita|
+Agna Qel'a|terra,terra-utilita|
+Ajani Unrelenting|rimozione-di-massa,pescata,pedine,planeswalker|
+Ajani's Anguish|rimozione,danno-diretto|
+Ajani, Nacatl Pariah|pedine,creatura-utilita|
+Akki Coalflinger|creatura-utilita|
+All That Glitters|potenziamento|
+Allosaurus Shepherd|creatura-utilita|
+Aluren|altro|Acererak the Archlich
+Aminatou, the Fateshifter|rimozione,pescata,planeswalker|
+Amulet of Vigor|altro|
+Ancient Cornucopia|mana|
+Angel of Indemnity|ricorsione,pedine,motore,creatura-minaccia,creatura-utilita|
+Anger|creatura-utilita|
+Anim Pakal, Thousandth Moon|pedine,creatura-utilita|
+Animate Dead|potenziamento|Abdel Adrian, Gorion's Ward
+Anointed Peacekeeper|blocco,creatura-minaccia,creatura-utilita|
+Anthropological Mission|pescata|
+Anticausal Vestige|pescata,creatura-minaccia,creatura-utilita|
+Aqueous Form|pescata|
+Aragorn, King of Gondor|creatura-minaccia|
+Arbaaz Mir|danno-diretto,creatura-utilita|
+Arbor Elf|creatura-utilita|
+Arboreal Grazer|creatura-utilita|
+Arc Trail|rimozione,danno-diretto|
+Arcane Signet|mana|
+Arcbound Ravager|creatura-utilita|Emry, Lurker of the Loch;Sewer-veillance Cam;Urza, Lord High Artificer
+Archdruid's Charm|rimozione,tutore|
+Archivist of Oghma|pescata,creatura-utilita|
+Archmage's Charm|rimozione,counter,pescata|
+Archon of Cruelty|rimozione,pescata,creatura-minaccia,creatura-utilita|
+Archon of Emeria|blocco,creatura-utilita|
+Arcum's Astrolabe|mana,pescata|
+Ardoz, Cobbler of War|pedine,creatura-utilita|
+Arid Mesa|terra,terra-utilita|
+Armageddon|rimozione-di-massa|
+Ash Barrens|terra,terra-utilita|
+Ashen Rider|rimozione,creatura-minaccia,creatura-utilita|
+Asmoranomardicadaistinaculdacar|tutore,creatura-minaccia,creatura-utilita|
+Assembly Specialist|pedine,creatura-utilita|
+Astral Dragon|pedine,creatura-minaccia|
+Atraxa, Grand Unifier|pescata,creatura-minaccia,creatura-utilita|
+Auriok Transfixer|blocco,creatura-utilita|
+Authority of the Consuls|blocco|
+Avacyn's Pilgrim|mana,creatura-utilita|
+Aven Interrupter|blocco,motore,creatura-utilita|
+Aven Mindcensor|creatura-utilita|
+Avengers Disassembled|rimozione-di-massa,tutore|
+Awaken the Woods|pedine|
+Azusa, Lost but Seeking|creatura-utilita|Conduit of Worlds;Crucible of Worlds;Glacial Chasm;Life from the Loam;Ramunap Excavator
+Ba Sing Se|terra,terra-utilita|
+Bad River|terra,terra-utilita|
+Badgermole Cub|creatura-minaccia|
+Bag of Holding|pescata|
+Baleful Strix|pescata,creatura-utilita|
+Bant Panorama|terra,terra-utilita|
+Bard Class|pescata|
+Barkform Harvester|creatura-utilita|Clock of Omens;Magda, Brazen Outlaw
+Barren Moor|terra,terra-utilita|
+Barrowgoyf|pezzo-vittoria,creatura-minaccia,creatura-utilita|
+Basalt Monolith|mana,blocco|Forensic Gadgeteer
+Battle Cry Goblin|pedine,creatura-minaccia|
+Battle Hymn|mana|
+Battle Squadron|creatura-utilita|
+Battle-Rattle Shaman|creatura-utilita|
+Battle-Scarred Goblin|rimozione-di-massa,creatura-utilita|
+Beast Within|rimozione|
+Beetleback Chief|pedine,creatura-utilita|
+Ben-Ben, Akki Hermit|creatura-utilita|
+Benevolent Blessing|protezione,potenziamento|
+Benevolent Bodyguard|protezione,creatura-utilita|
+Berserk|trucco-combattimento|
+Berserkers' Onslaught|altro|
+Beseech the Mirror|tutore,motore|
+Birds of Paradise|mana,creatura-utilita|
+Birthing Pod|tutore|
+Bitter Triumph|rimozione|
+Blacksmith's Skill|protezione|
+Blade Splicer|pedine,creatura-utilita|
+Blasphemous Act|rimozione-di-massa,mana|
+Blast Zone|terra,terra-utilita|
+Blind Obedience|blocco|
+Blinkmoth Nexus|terra,terra-utilita|
+Blisterstick Shaman|rimozione,danno-diretto,creatura-utilita|
+Bloodfire Dwarf|rimozione-di-massa,creatura-utilita|
+Bloodghast|ricorsione,creatura-minaccia,creatura-utilita|
+Bloodmark Mentor|creatura-utilita|
+Bloodsoaked Champion|ricorsione,creatura-minaccia,creatura-utilita|
+Bloodstained Mire|terra,terra-utilita|
+Bloodtithe Harvester|rimozione,pescata,pedine,creatura-minaccia,creatura-utilita|
+Blossoming Defense|protezione|
+Blossoming Tortoise|ricorsione,pezzo-vittoria,creatura-minaccia,creatura-utilita|
+Blue Elemental Blast|counter|
+Boggart Cursecrafter|danno-diretto,creatura-utilita|
+Boggart Shenanigans|danno-diretto|
+Boggart Trawler|mana,blocco,odio-cimitero,creatura-minaccia,creatura-utilita|
+Bojuka Bog|terra,terra-utilita|
+Bolg's Company|mana,creatura-minaccia,creatura-utilita|
+Boltwave|danno-diretto|
+Bomat Courier|creatura-utilita|
+Bone Shards|rimozione|
+Bonecrusher Giant|rimozione,danno-diretto,creatura-minaccia,creatura-utilita|
+Boreal Druid|mana,creatura-utilita|
+Boros Charm|danno-diretto,protezione,trucco-combattimento|
+Boros Signet|mana|
+Boseiju, Who Endures|terra,terra-utilita|
+Bottle-Cap Blast|rimozione,danno-diretto,mana|
+Brain Freeze|pezzo-vittoria,motore|
+Brainstorm|pescata|
+Brainsurge|pescata|
+Brash Taunter|rimozione,danno-diretto,creatura-utilita|
+Brave the Elements|protezione|
+Brazen Borrower|rimozione,creatura-minaccia,creatura-utilita|
+Breeches, Eager Pillager|mana,pescata,creatura-minaccia,creatura-utilita|
+Bridgeworks Battle|rimozione,mana|
+Brightglass Gearhulk|tutore,creatura-minaccia,creatura-utilita|
+Brightstone Ritual|mana|
+Brigid, Clachan's Heart|pedine,creatura-minaccia|
+Brilliant Wings|protezione|
+Bristly Bill, Spine Sower|creatura-utilita|
+Broadside Bombardiers|creatura-utilita|
+Brokers Hideout|terra,terra-utilita|Scale Up;Tifa Lockhart
+Brotherhood's End|rimozione-di-massa|
+Bubble Matrix|altro|
+Bucknard's Everfull Purse|mana|
+Burgeoning|altro|
+Buried Alive|tutore|
+Burrenton Forge-Tender|creatura-utilita|
+Burst Lightning|rimozione,danno-diretto|
+Cabaretti Courtyard|terra,terra-utilita|Scale Up;Tifa Lockhart
+Cactus Preserve|terra,terra-utilita|
+Candelabra of Tawnos|altro|
+Candy Trail|pescata|
+Cankerbloom|rimozione,creatura-minaccia,creatura-utilita|
+Carnage Interpreter|pescata,pedine,creatura-minaccia,creatura-utilita|
+Carnage, Crimson Chaos|ricorsione,creatura-minaccia,creatura-utilita|
+Carnivorous Cultivator|mana,ricorsione,creatura-minaccia,creatura-utilita|
+Carpet of Flowers|mana|
+Carrion Feeder|creatura-utilita|
+Cartouche of Solidarity|pedine,potenziamento|
+Casey Jones, Vigilante|pescata,creatura-minaccia,creatura-utilita|
+Castle Ardenvale|terra,terra-utilita|
+Castle Locthwain|terra,terra-utilita|
+Cataclysm|altro|
+Caterwauling Boggart|creatura-utilita|
+Cathar Commando|rimozione,creatura-minaccia,creatura-utilita|
+Cathar's Shield|potenziamento|
+Cathedral Membrane|rimozione-di-massa,creatura-utilita|
+Caustic Bronco|pescata,creatura-minaccia,creatura-utilita|
+Cemetery Gatekeeper|danno-diretto,creatura-utilita|
+Chain Lightning|rimozione,danno-diretto|
+Chain of Vapor|rimozione|
+Chained to the Rocks|rimozione|
+Champion of the Weird|creatura-minaccia|
+Chandra, Chill of Compliance|mana,pescata,blocco,motore,planeswalker|
+Chandra, Torch of Defiance|rimozione,danno-diretto,mana,pescata,planeswalker|
+Change the Equation|counter|
+Changeling Berserker|creatura-minaccia|
+Chaos Defiler|creatura-minaccia|
+Chaos Warp|rimozione|
+Chasm Guide|creatura-minaccia|
+Chord of Calling|tutore|
+Chromatic Sphere|mana,pescata|
+Chromatic Star|mana,pescata|
+Chthonian Nightmare|ricorsione|
+Circling Vultures|creatura-minaccia|
+City of Solitude|altro|
+Claim // Fame|ricorsione,trucco-combattimento|
+Claim the Kingdom|protezione|
+Claws of Gix|altro|
+Cling to Dust|pescata,odio-cimitero,ricorsione|
+Clock of Omens|blocco,motore|Barkform Harvester;Magda, Brazen Outlaw;Roaming Throne;Universal Automaton
+Cloud, Midgar Mercenary|tutore,creatura-utilita|
+Clown Car|pedine|
+Coalition Relic|mana|
+Codex Shredder|ricorsione,pezzo-vittoria|
+Colossal Skyturtle|rimozione,ricorsione,creatura-minaccia,creatura-utilita|
+Conduit of Worlds|blocco|Azusa, Lost but Seeking;Glacial Chasm
+Consider|pescata|
+Consign to Memory|counter,motore|
+Conspicuous Snoop|creatura-utilita|Goblin Recruiter;Kiki-Jiki, Mirror Breaker;Mogg Fanatic;Torch Courier
+Constant Mists|altro|
+Consult the Star Charts|pescata|
+Contagion|altro|
+Containment Priest|creatura-utilita|
+Contamination|altro|
+Cool but Rude|danno-diretto,tutore,pescata|
+Cori Mountain Monastery|terra,terra-utilita|
+Cori-Steel Cutter|pedine,motore,potenziamento|
+Cosmogoyf|creatura-utilita|
+Council's Judgment|rimozione|
+Counterspell|counter|
+Courser of Kruphix|creatura-utilita|
+Court of Garenbrig|altro|
+Creeping Tar Pit|terra,terra-utilita|
+Crimson Acolyte|protezione,creatura-utilita|
+Crop Rotation|mana|
+Crucible of Worlds|altro|Azusa, Lost but Seeking;Exploration;Glacial Chasm
+Cryptic Caves|terra,terra-utilita|
+Cryptic Command|rimozione,counter,pescata|
+Crystal Barricade|blocco,creatura-utilita|
+Cult Conscript|blocco,ricorsione,creatura-minaccia,creatura-utilita|
+Cultivate|mana|
+Curate|pescata|
+Currency Converter|mana,pescata|
+Curse of Silence|pescata,blocco|
+Cut Down|rimozione|
+Cyclonic Rift|rimozione|
+Damn|rimozione,protezione|
+Dance of the Dead|blocco,potenziamento|Abdel Adrian, Gorion's Ward
+Dark Depths|terra,terra-utilita|
+Darksteel Mutation|rimozione,protezione|
+Dauthi Voidwalker|odio-cimitero,motore,creatura-minaccia,creatura-utilita|
+Day of Judgment|rimozione-di-massa|
+Daybreak Coronet|potenziamento|
+Daze|counter|
+Deadpool, Trading Card|pescata,creatura-minaccia,creatura-utilita|
+Deathrite Shaman|rimozione,mana,creatura-utilita|
+Deep-Cavern Bat|scarto,creatura-utilita|
+Defend the Rider|protezione,pedine|
+Defense Grid|blocco|
+Delighted Halfling|mana,creatura-utilita|
+Delney, Streetwise Lookout|creatura-utilita|
+Demonic Consultation|rimozione-di-massa|Jace, Wielder of Mysteries
+Demonic Counsel|tutore|
+Demonic Tutor|tutore|
+Den of the Bugbear|terra,terra-utilita|
+Desperate Ritual|mana|
+Detective's Phoenix|creatura-utilita|
+Devoted Druid|mana,creatura-utilita|Swift Reconfiguration
+Diabolic Intent|tutore|
+Disciple of Freyalise|mana,pescata,blocco,creatura-utilita|
+Dismember|rimozione|
+Dispatch|altro|
+Disruptor Flute|blocco|
+Dizzy Spell|rimozione,tutore|
+Doctor Doom, Unrivaled|pescata,pezzo-vittoria,creatura-minaccia,creatura-utilita|
+Dog Umbra|blocco|
+Domri, Anarch of Bolas|rimozione,mana,protezione,planeswalker|
+Doorkeeper Thrull|creatura-utilita|
+Dori, Bearer of Friends|mana,creatura-minaccia,creatura-utilita|
+Dovin's Veto|counter,protezione|
+Dragon Fodder|pedine|
+Dragon's Rage Channeler|pescata,creatura-utilita|
+Dragon-Cursed Halls|terra,terra-utilita|
+Drannith Magistrate|blocco,creatura-utilita|
+Dream Halls|altro|
+Dream's Grip|altro|
+Dress Down|pescata|
+Dropkick Bomber|creatura-utilita|
+Drown in the Loch|rimozione,counter|
+Dryad Arbor|mana,creatura-utilita|
+Dryad of the Ilysian Grove|mana,creatura-utilita|
+Dualcaster Mage|motore,creatura-utilita|Ephemerate
+Duress|scarto|
+Dusk Rose Reliquary|rimozione|
+Dust Bowl|terra,terra-utilita|
+Dwarven Grunt|creatura-utilita|
+Dwarven Mauler|creatura-minaccia|
+Dwarven Mine|terra,terra-utilita|
+Dwarven Scorcher|rimozione,creatura-utilita|
+Dwarven Trader|creatura-utilita|
+Eagles of the North|mana,creatura-minaccia,creatura-utilita|
+Earthbender Ascension|mana|
+Earthcraft|blocco|The Unbeatable Squirrel Girl
+Eidolon of the Great Revel|danno-diretto,creatura-utilita|
+Eladamri's Call|tutore|
+Eldritch Evolution|tutore|
+Eldritch Immunity|protezione|
+Elite Spellbinder|scarto,blocco,creatura-minaccia,creatura-utilita|
+Ellie, Brick Master|creatura-minaccia|
+Ellie, Vengeful Hunter|danno-diretto,protezione,creatura-minaccia,creatura-utilita|
+Elven Passage|terra,terra-utilita|
+Elves of Deep Shadow|mana,creatura-utilita|
+Elvish Mystic|mana,creatura-utilita|
+Elvish Reclaimer|mana,creatura-utilita|
+Elvish Spirit Guide|mana,creatura-utilita|
+Embercleave|mana,potenziamento|
+Emberheart Challenger|pescata,creatura-minaccia,creatura-utilita|
+Embiggen|altro|
+Emeritus of Abundance|creatura-minaccia|
+Emperor of Bones|odio-cimitero,creatura-minaccia,creatura-utilita|
+Empty the Warrens|pedine,pezzo-vittoria,motore|
+Emrakul, the Exigent Doom|mana,blocco,creatura-minaccia,creatura-utilita|
+Emrakul, the Promised End|rimozione,mana,creatura-minaccia,creatura-utilita|
+Emrakul, the World Anew|creatura-minaccia|
+Emry, Lurker of the Loch|mana,pezzo-vittoria,creatura-utilita|Arcbound Ravager;Sewer-veillance Cam;Urza, Lord High Artificer
+Endurance|creatura-minaccia|
+Enduring Curiosity|pescata,creatura-minaccia,creatura-utilita|
+Engineered Explosives|rimozione-di-massa|
+Engulf the Shore|altro|
+Enlightened Tutor|tutore|
+Enslaved Dwarf|creatura-utilita|
+Ensnaring Bridge|blocco|
+Enterprising Scallywag|mana,creatura-utilita|
+Entish Restoration|mana|
+Environmental Scientist|mana,creatura-utilita|
+Ephemerate|rimozione,motore|Dualcaster Mage
+Erode|rimozione,tutore|
+Escape Tunnel|terra,terra-utilita|Scale Up;Tifa Lockhart
+Escape to the Wilds|mana,pescata|
+Esper Sentinel|pescata,creatura-utilita|
+Essence Reliquary|altro|
+Etali, Primal Conqueror|pezzo-vittoria,creatura-minaccia,creatura-utilita|
+Ethereal Armor|potenziamento|
+Ethersworn Canonist|blocco,creatura-utilita|
+Evacuation|rimozione-di-massa|
+Evasive Action|counter|
+Everflowing Chalice|mana|
+Evolving Wilds|terra,terra-utilita|
+Exhaustion|altro|
+Expedition Map|mana|
+Exploration|mana|Crucible of Worlds;Glacial Chasm;Ramunap Excavator
+Exploration Broodship|mana|
+Explore|mana,pescata|
+Exquisite Firecraft|rimozione,danno-diretto,protezione|
+Extraction Specialist|blocco,ricorsione,creatura-minaccia,creatura-utilita|
+Extraplanar Lens|rimozione,motore|
+Exuberant Fuseling|creatura-utilita|
+Eye of Ugin|terra,terra-utilita|
+Fable of the Mirror-Breaker|mana|
+Fabled Passage|terra,terra-utilita|Scale Up;Tifa Lockhart
+Fact or Fiction|pescata|
+Fading Hope|rimozione,pescata|
+Faerie Macabre|odio-cimitero,creatura-utilita|
+Faerie Mastermind|pescata,creatura-minaccia,creatura-utilita|
+Faithless Looting|pescata,ricorsione|
+Faithless Salvaging|pescata,motore|
+Fanatic of Rhonas|mana,pedine,creatura-utilita|
+Fanatical Firebrand|rimozione,danno-diretto,creatura-utilita|
+Farseek|mana|
+Fatal Push|rimozione|
+Fateful Absence|rimozione,pescata,pedine|
+Fauna Shaman|tutore,creatura-utilita|
+Fear of Missing Out|pescata,blocco,motore,creatura-minaccia,creatura-utilita|
+Feather of Flight|pescata,potenziamento|
+Feldon, Ronom Excavator|creatura-minaccia|
+Fell the Profane|rimozione,mana|
+Field of Ruin|terra,terra-utilita|
+Fiery Confluence|rimozione-di-massa,danno-diretto|
+Fiery Islet|terra,terra-utilita|
+Fiery Temper|rimozione,danno-diretto|
+Final Fortune|altro|
+Finale of Devastation|trucco-combattimento|
+Finale of Promise|altro|
+Fire // Ice|rimozione,pescata|
+Fire Nation Occupation|mana,pedine,motore|
+Fireblast|rimozione,danno-diretto|
+Flagstones of Trokair|terra,terra-utilita|
+Flame Slash|rimozione|
+Flare of Denial|counter|
+Flare of Duplication|motore|
+Flare of Fortitude|protezione|
+Flare of Malice|rimozione|
+Flash|motore|
+Flayer of Loyalties|rimozione,creatura-minaccia,creatura-utilita|
+Flickering Ward|protezione,potenziamento|
+Flickerwisp|rimozione,creatura-minaccia,creatura-utilita|
+Flood Plain|terra,terra-utilita|
+Flooded Strand|terra,terra-utilita|
+Floodpits Drowner|blocco,creatura-utilita|
+Flowering of the White Tree|altro|
+Force Spike|counter|
+Force of Negation|counter|
+Forensic Gadgeteer|pescata,pedine,creatura-utilita|Basalt Monolith
+Forgotten Cave|terra,terra-utilita|
+Forked Bolt|rimozione|
+Formidable Speaker|tutore,creatura-utilita|
+Forsaken Miner|ricorsione,creatura-minaccia,creatura-utilita|
+Forth Eorlingas!|pedine|
+Fountainport|terra,terra-utilita|
+Frantic Search|mana,pescata|
+Frenzied Baloth|creatura-minaccia|
+Frostwalk Bastion|terra,terra-utilita|
+Fury|rimozione,creatura-minaccia,creatura-utilita|
+Fyndhorn Elves|mana,creatura-utilita|
+Galactus, Devourer of Worlds|rimozione,creatura-minaccia,creatura-utilita|
+Galadriel's Dismissal|protezione|
+Galvanic Blast|rimozione,danno-diretto|
+Galvanic Discharge|altro|
+Gamble|tutore|
+Garland, Knight of Cornelia|pescata,ricorsione,creatura-minaccia,creatura-utilita|
+Gather Courage|trucco-combattimento|
+Gau, Feral Youth|creatura-minaccia|
+Geist of Saint Traft|pedine,creatura-minaccia|
+Gemstone Caverns|terra,terra-utilita|
+General Kreat, the Boltbringer|danno-diretto,pedine,creatura-utilita|
+Generous Ent|mana,pedine,creatura-minaccia,creatura-utilita|
+Genesis Device|mana|
+Geosurge|mana|
+Get Lost|rimozione|
+Get Out|counter|
+Ghor-Clan Rampager|creatura-minaccia|
+Ghost Lantern|ricorsione,potenziamento|
+Ghost Quarter|terra,terra-utilita|
+Ghost Vacuum|odio-cimitero|
+Ghostfire Slice|rimozione,danno-diretto,mana|
+Gideon's Memorial|rimozione,mana|
+Gift of Granite|potenziamento|
+Gigadrowse|motore|
+Gilded Drake|creatura-minaccia|
+Gingerbread Cabin|terra,terra-utilita|
+Gitaxian Probe|scarto,pescata|
+Giver of Runes|protezione,creatura-utilita|
+Glacial Chasm|terra|Azusa, Lost but Seeking;Conduit of Worlds;Crucible of Worlds;Exploration;Icetill Explorer;Life from the Loam;Oracle of Mul Daya;Ramunap Excavator
+Glarb, Calamity's Augur|pescata,creatura-utilita|
+Glass Casket|rimozione|
+Gleaming Barrier|mana,creatura-utilita|
+Glimmer Lens|pescata,pedine,potenziamento|
+Glimpse the Impossible|mana,pescata,pedine|
+Glorious Decay|rimozione,pescata,odio-cimitero|
+Goblin Anarchomancer|mana,creatura-utilita|
+Goblin Blast-Runner|creatura-utilita|
+Goblin Bombardment|rimozione,danno-diretto|Metallic Mimic
+Goblin Bushwhacker|creatura-utilita|
+Goblin Chieftain|creatura-utilita|Krenko, Mob Boss;Skirk Prospector
+Goblin Chirurgeon|creatura-utilita|Metallic Mimic;Putrid Goblin
+Goblin Cratermaker|rimozione,creatura-utilita|
+Goblin Engineer|tutore,ricorsione,creatura-utilita|
+Goblin Guide|creatura-minaccia|
+Goblin Instigator|pedine,creatura-utilita|
+Goblin King|creatura-utilita|
+Goblin Lackey|creatura-utilita|
+Goblin Matron|tutore,creatura-utilita|
+Goblin Piledriver|creatura-utilita|
+Goblin Rabblemaster|pedine,creatura-minaccia|
+Goblin Recruiter|tutore,creatura-utilita|Conspicuous Snoop;Kiki-Jiki, Mirror Breaker;Mogg Fanatic;Torch Courier
+Goblin Ringleader|pescata,creatura-utilita|
+Goblin Sharpshooter|rimozione,danno-diretto,blocco,creatura-utilita|
+Goblin Sledder|creatura-utilita|Metallic Mimic;Putrid Goblin
+Goblin Trashmaster|rimozione,creatura-utilita|
+Goblin War Drums|altro|
+Goblin War Strike|altro|
+Goblin Warchief|mana,creatura-utilita|Krenko, Mob Boss;Skirk Prospector
+Goblin Welder|creatura-utilita|
+Gogo, Mysterious Mime|creatura-utilita|
+Gornog, the Red Reaper|creatura-utilita|
+Goro-Goro, Disciple of Ryusei|pedine,creatura-minaccia|
+Grafdigger's Cage|blocco|
+Grand Abolisher|blocco,creatura-utilita|
+Gravecrawler|creatura-minaccia|
+Greasewrench Goblin|creatura-minaccia|
+Green Sun's Zenith|tutore|
+Grenzo, Havoc Raiser|pescata,creatura-minaccia,creatura-utilita|
+Grief|scarto,creatura-minaccia,creatura-utilita|
+Grim Initiate|pedine,creatura-utilita|
+Grindstone|pezzo-vittoria|Painter's Servant
+Griselbrand|pescata,creatura-minaccia,creatura-utilita|
+Grist, the Hunger Tide|rimozione,pedine,pezzo-vittoria,planeswalker|
+Ground Assault|altro|
+Groundswell|trucco-combattimento|
+Growth Spiral|pescata|
+Gryff's Boon|ricorsione,potenziamento|
+Guide of Souls|creatura-utilita|
+Gut, True Soul Zealot|pedine,creatura-utilita|
+Hall of Echoes|terra,terra-utilita|
+Hall of Gemstone|altro|
+Hall of Storm Giants|terra,terra-utilita|
+Hapatra's Mark|protezione|
+Harbinger of the Seas|blocco,creatura-utilita|
+Hardlight Containment|rimozione|
+Harried Spearguard|pedine,creatura-utilita|
+Hawkeye, Master Marksman|danno-diretto,pescata,creatura-utilita|
+Haywire Mite|rimozione,creatura-utilita|
+Headliner Scarlett|creatura-minaccia|
+Heart of Ramos|mana|
+Heartwood Crafter|mana,pedine,creatura-utilita|
+Hellkite Courser|creatura-minaccia|
+Hellraiser Goblin|creatura-utilita|
+Helm of Obedience|pezzo-vittoria|Rest in Peace
+Helping Hand|ricorsione|
+Herd Heirloom|mana,pescata|
+Hero of Iroas|mana,creatura-utilita|
+Hexing Squelcher|creatura-utilita|
+High Tide|altro|
+Hired Claw|danno-diretto,creatura-utilita|
+Hive of the Eye Tyrant|terra,terra-utilita|
+Hobbit Hole|terra,terra-utilita|
+Hobgoblin Bandit Lord|creatura-utilita|
+Hogaak, Arisen Necropolis|creatura-minaccia|
+Hope of Ghirapur|blocco,creatura-utilita|
+Hordeling Outburst|pedine|
+Horizon of Progress|terra,terra-utilita|
+Howlsquad Heavy|mana,pedine,creatura-utilita|
+Hullbreacher|mana,pescata,creatura-minaccia,creatura-utilita|
+Hushbringer|creatura-utilita|
+Hydroblast|rimozione,counter|
+Hyena Umbra|potenziamento|
+Icetill Explorer|mana,pezzo-vittoria,creatura-utilita|Glacial Chasm
+Ichor Wellspring|pescata|
+Idolized|potenziamento|
+Ignoble Hierarch|mana,creatura-utilita|
+Illuminator Virtuoso|pescata,creatura-utilita|
+Impact Resonance|rimozione|
+Impact Tremors|danno-diretto|
+Imperial Recruiter|tutore,creatura-utilita|
+Impulse|pescata|
+Impulsive Pilferer|mana,motore,creatura-utilita|
+Incinerate|rimozione,danno-diretto,protezione|
+Infernal Plunge|mana|
+Infestation Sage|pedine,creatura-utilita|
+Ingenious Smith|pescata,creatura-utilita|
+Inkmoth Nexus|terra,terra-utilita|
+Inquisition of Kozilek|scarto|
+Insidious Fungus|rimozione,pescata,creatura-utilita|
+Insist|pescata|
+Inti, Seneschal of the Sun|pescata,creatura-minaccia,creatura-utilita|
+Into the Flood Maw|rimozione,pedine|
+Intuition|tutore|
+Invasion of Ikoria|altro|
+Inventors' Fair|terra,terra-utilita|
+Invigorate|trucco-combattimento|
+Iona, Shield of Emeria|blocco,creatura-minaccia,creatura-utilita|
+Irencrag Feat|altro|
+Island Sanctuary|pescata|
+Isochron Scepter|motore|
+Jace, Wielder of Mysteries|pescata,pezzo-vittoria,planeswalker|Demonic Consultation;Tainted Pact;Thought Lash
+Jace, the Mind Sculptor|rimozione,pescata,planeswalker|
+Jadar, Ghoulcaller of Nephalia|pedine,creatura-utilita|
+Jaddi Offshoot|creatura-utilita|
+Jennifer Walters|rimozione,danno-diretto,blocco,creatura-minaccia,creatura-utilita|
+Jeska's Will|mana,pescata|
+Jeweled Amulet|mana|
+Jocasta, Automaton Avenger|creatura-minaccia|
+Jolted Awake|pescata,ricorsione|
+Joshua, Phoenix's Dominant|danno-diretto,ricorsione,creatura-minaccia,creatura-utilita|
+Jund Panorama|terra,terra-utilita|
+Juri, Master of the Revue|creatura-utilita|
+Kaito, Bane of Nightmares|pescata,protezione,blocco,planeswalker|
+Kappa Cannoneer|creatura-minaccia|
+Kari Zev, Skyship Raider|blocco,creatura-utilita|
+Katara, Waterbending Master|pescata,creatura-utilita|
+Kavaron, Memorial World|terra,terra-utilita|
+Kaya's Guile|rimozione,odio-cimitero,pedine|
+Keen-Eyed Curator|odio-cimitero,creatura-minaccia,creatura-utilita|
+Kellan, Planar Trailblazer|pescata,creatura-minaccia,creatura-utilita|
+Kellogg, Dangerous Mind|rimozione,mana,creatura-minaccia,creatura-utilita|
+Khalni Garden|terra,terra-utilita|
+Kiki-Jiki, Mirror Breaker|pedine,creatura-utilita|Conspicuous Snoop;Goblin Recruiter;Lightning Crafter;Mogg Fanatic;Skirk Prospector;Torch Courier
+King T'Challa|pescata,creatura-minaccia,creatura-utilita|
+Kinscaer Sentry|creatura-minaccia|
+Kiora, Behemoth Beckoner|pescata,blocco,planeswalker|
+Klothys, God of Destiny|danno-diretto,mana,odio-cimitero,creatura-minaccia,creatura-utilita|
+Knucklebone Witch|creatura-utilita|
+Knuckles the Echidna|mana,pezzo-vittoria,creatura-utilita|
+Kogla and Yidaro|rimozione,pescata,creatura-minaccia,creatura-utilita|
+Kor Spiritdancer|pescata,motore,creatura-utilita|
+Kozilek's Command|rimozione,mana,pescata,odio-cimitero|
+Kraum, Ludevic's Opus|pescata,creatura-minaccia,creatura-utilita|
+Krenko's Command|pedine|
+Krenko, Mob Boss|pedine,creatura-utilita|Goblin Chieftain;Goblin Warchief;Skirk Prospector
+Krenko, Tin Street Kingpin|pedine,creatura-utilita|
+Kroxa, Titan of Death's Hunger|scarto,ricorsione,creatura-minaccia,creatura-utilita|
+Kumano Faces Kakkazan|danno-diretto|
+Kutzil's Flanker|pescata,odio-cimitero,creatura-minaccia,creatura-utilita|
+Kíli the Resourceful|pescata,creatura-utilita|
+Laelia, the Blade Reforged|pescata,creatura-minaccia,creatura-utilita|
+Lair of the Hydra|terra,terra-utilita|
+Languish|rimozione-di-massa|
+Lashknife|blocco,potenziamento|
+Lava Spike|danno-diretto|
+Lavaspur Boots|potenziamento|
+Lazotep Quarry|terra,terra-utilita|
+Legion Loyalist|creatura-utilita|
+Legion Warboss|pedine,creatura-minaccia|
+Legolas's Quick Reflexes|protezione,motore|
+Lethal Scheme|rimozione,pescata|
+Leyline Binding|rimozione,mana|
+Liberated Dwarf|creatura-utilita|
+Lier, Disciple of the Drowned|ricorsione,creatura-utilita|
+Life from the Loam|pescata,ricorsione,pezzo-vittoria|Azusa, Lost but Seeking;Glacial Chasm
+Light Up the Stage|pescata|
+Light-Paws, Emperor's Voice|tutore,creatura-utilita|
+Lightning Bolt|rimozione,danno-diretto|
+Lightning Crafter|rimozione,danno-diretto,creatura-utilita|Kiki-Jiki, Mirror Breaker;Skirk Prospector
+Lightning Greaves|protezione,potenziamento|
+Lightning Helix|rimozione,danno-diretto|
+Lightning Runner|motore,creatura-minaccia,creatura-utilita|Satya, Aetherflux Genius
+Lightning Strike|rimozione,danno-diretto|
+Lightning Volley|rimozione,danno-diretto|
+Lion Sash|odio-cimitero,potenziamento,creatura-utilita|
+Liquimetal Torque|mana|
+Lively Dirge|tutore,ricorsione|
+Living Death|altro|
+Llanowar Elves|mana,creatura-utilita|
+Locust Spray|rimozione,pescata|
+Lodestone Bauble|pescata|
+Logic Knot|counter|
+Long Goodbye|rimozione,protezione|
+Loot, Exuberant Explorer|mana,pescata,creatura-utilita|
+Loran's Escape|pescata,protezione|
+Lose Focus|counter,motore|
+Lotus Bloom|mana,motore|
+Lotus Cobra|mana,creatura-utilita|Aftermath Analyst;Lumra, Bellow of the Woods;Shifting Woodland;Springheart Nantuko;Sylvan Safekeeper;Zuran Orb
+Loyal Apprentice|pedine,creatura-minaccia|
+Loyal Retainers|ricorsione,creatura-utilita|
+Lumra, Bellow of the Woods|ricorsione,pezzo-vittoria,creatura-utilita|Lotus Cobra;Springheart Nantuko;Zuran Orb
+Lórien Revealed|tutore,pescata|
+Magda, Brazen Outlaw|mana,creatura-utilita|Barkform Harvester;Clock of Omens;Roaming Throne;Universal Automaton
+Magda, the Hoardmaster|mana,creatura-minaccia,creatura-utilita|
+Magmatic Sinkhole|rimozione|
+Magus of the Moon|blocco,creatura-utilita|
+Mai, Scornful Striker|creatura-utilita|
+Malcolm, Alluring Scoundrel|pescata,motore,creatura-minaccia,creatura-utilita|
+Malevolent Rumble|mana,pescata,pedine|
+Malfunctioning Holodeck|rimozione,counter|
+Mana Leak|counter|
+Mana Short|altro|
+Mana Tithe|counter|
+Mana Web|blocco|
+Manamorphose|mana,pescata|
+Marauding Mako|pescata,creatura-utilita|
+March of Otherworldly Light|rimozione,mana|
+Marionette Apprentice|pedine,creatura-utilita|
+Mark of Asylum|altro|
+Market Gnome|pescata,creatura-utilita|
+Marsh Flats|terra,terra-utilita|
+Marwyn, the Preserver|ricorsione,creatura-minaccia,creatura-utilita|
+Mask of Law and Grace|protezione,potenziamento|
+Massacre|rimozione-di-massa,motore|
+Massacre Girl|creatura-minaccia|
+Masterwork of Ingenuity|potenziamento|
+Matt Murdock, Justice Seeker|counter,creatura-utilita|
+Mawloc|rimozione,pescata,creatura-utilita|
+Meddling Mage|blocco,creatura-utilita|
+Meekstone|blocco|
+Memory Lapse|counter|
+Mental Misstep|counter|
+Mental Note|pescata,pezzo-vittoria|
+Merchant Scroll|tutore|
+Merry, Esquire of Rohan|pescata,creatura-minaccia,creatura-utilita|
+Metallic Mimic|creatura-utilita|Goblin Bombardment;Goblin Chirurgeon;Goblin Sledder;Mogg Raider;Murderous Redcap;Putrid Goblin;Skirk Prospector;Sling-Gang Lieutenant
+Metallic Rebuke|counter|
+Metamorphosis Fanatic|ricorsione,creatura-minaccia,creatura-utilita|
+Might of Old Krosa|trucco-combattimento|
+Mightform Harmonizer|creatura-minaccia|
+Military Discipline|potenziamento|
+Minas Tirith|terra,terra-utilita|
+Mind Stone|mana,pescata|
+Mine Collapse|rimozione|
+Mines of Moria|terra,terra-utilita|
+Minsc & Boo, Timeless Heroes|rimozione,danno-diretto,pescata,planeswalker|
+Mirrorpool|terra,terra-utilita|
+Miscalculation|counter,pescata|
+Misdirection|altro|
+Mishra's Bauble|pescata|
+Mishra's Factory|terra,terra-utilita|
+Misty Rainforest|terra,terra-utilita|
+Mithril Coat|protezione,potenziamento|
+Mizzium Mortars|rimozione|
+Moat|blocco|
+Mockingbird|creatura-utilita|
+Mogg Fanatic|rimozione,danno-diretto,creatura-utilita|Conspicuous Snoop;Goblin Recruiter;Kiki-Jiki, Mirror Breaker;Torch Courier
+Mogg Raider|creatura-utilita|Metallic Mimic;Putrid Goblin
+Mogg War Marshal|pedine,creatura-utilita|
+Mole Man, Moloid Master|pedine,pezzo-vittoria,creatura-utilita|
+Molten Collapse|rimozione|
+Momo, Playful Pet|pescata,pedine,creatura-utilita|
+Monstrous Rage|pedine,trucco-combattimento|
+Monument to Endurance|mana,pescata|
+Moonshadow|creatura-minaccia|
+Moonsnare Prototype|rimozione,mana,blocco|
+Moria Marauder|pescata,creatura-utilita|
+Mossborn Hydra|creatura-utilita|
+Mother of Runes|protezione,creatura-utilita|
+Mount Doom|terra,terra-utilita|
+Mudbutton Cursetosser|rimozione,creatura-minaccia,creatura-utilita|
+Muddle the Mixture|counter,tutore|
+Mulch|pescata|
+Munitions Expert|creatura-utilita|
+Murderous Redcap|creatura-utilita|Metallic Mimic
+Murktide Regent|creatura-minaccia|
+Mutagenic Growth|trucco-combattimento|
+Mutavault|terra,terra-utilita|
+Muxus, Goblin Grandee|creatura-minaccia|
+Myrel, Shield of Argive|blocco,pedine,creatura-minaccia,creatura-utilita|
+Mystic Confluence|rimozione,counter,pescata|
+Mystic Forge|altro|
+Mystical Dispute|counter,mana|
+Namor the Sub-Mariner|pedine,motore,creatura-utilita|
+Nature's Lore|mana|
+Nature's Rhythm|tutore|
+Naya Panorama|terra,terra-utilita|
+Necromancy|altro|Abdel Adrian, Gorion's Ward
+Negate|counter|
+Neoform|tutore|
+Nested Shambler|pedine,creatura-utilita|
+Nesting Bot|pedine,creatura-utilita|
+Nethergoyf|ricorsione,creatura-minaccia,creatura-utilita|
+Nettlecyst|pedine,potenziamento|
+Nezumi Linkbreaker|pedine,creatura-utilita|
+Night Nurse, Healer of Heroes|creatura-utilita|
+Nihil Spellbomb|pescata,odio-cimitero|
+Nissa, Resurgent Animist|mana,creatura-minaccia,creatura-utilita|Springheart Nantuko
+No Admittance|rimozione,danno-diretto,pescata,pedine|
+No More Lies|counter|
+Noble Hierarch|mana,creatura-utilita|
+Noble's Purse|mana,blocco|
+Not of This World|counter,mana|
+Novice Inspector|pescata,pedine,creatura-utilita|
+Noxious Revival|altro|
+Null Elemental Blast|counter|
+Nurturing Peatland|terra,terra-utilita|
+Nylea's Intervention|mana|
+Oath of Kaya|rimozione,danno-diretto|
+Ocelot Pride|pedine,creatura-utilita|
+Oko, Thief of Crowns|rimozione,pedine,planeswalker|
+Oliphaunt|mana,creatura-minaccia,creatura-utilita|
+On Thin Ice|rimozione|
+On Wings of Gold|pedine|
+Once Upon a Time|pescata,motore|
+Open the Omenpaths|trucco-combattimento|
+Opposition Agent|creatura-minaccia|
+Opt|pescata|
+Oracle of Mul Daya|mana,creatura-utilita|Glacial Chasm;Ramunap Excavator
+Orcish Bowmasters|rimozione,danno-diretto,pescata,creatura-utilita|
+Orcish Lumberjack|mana,creatura-utilita|
+Orim's Chant|blocco-turno|
+Ornithopter|creatura-utilita|
+Ossification|rimozione|
+Oswald Fiddlebender|tutore,creatura-utilita|
+Ouroboroid|creatura-utilita|
+Oust|rimozione|
+Ovalchase Daredevil|ricorsione,creatura-minaccia,creatura-utilita|
+Overgrowth|altro|
+Overlord of the Balemurk|ricorsione,pezzo-vittoria,creatura-minaccia,creatura-utilita|
+Overlord of the Mistmoors|pedine,creatura-minaccia|
+Overprotect|protezione|
+Pacification Array|blocco|
+Painter's Servant|creatura-utilita|Grindstone
+Palace Jailer|rimozione,creatura-utilita|
+Palantír of Orthanc|pescata,pezzo-vittoria|
+Paradox Engine|motore|
+Parallax Tide|rimozione|
+Parallax Wave|rimozione|
+Party Thrasher|pescata,creatura-utilita|
+Pashalik Mons|rimozione,danno-diretto,pedine,creatura-utilita|
+Patchwork Automaton|counter,creatura-utilita|
+Path to Exile|rimozione,tutore|
+Peek|scarto,pescata|
+Pentad Prism|mana|
+Perilous Snare|rimozione|
+Personal Tutor|tutore|
+Phelia, Exuberant Shepherd|rimozione,creatura-minaccia,creatura-utilita|
+Phlage, Titan of Fire's Fury|rimozione,danno-diretto,ricorsione,creatura-minaccia,creatura-utilita|
+Phyrexian Altar|mana|Slimefoot and Squee;Sprouting Thrinax
+Phyrexian Dreadnought|creatura-minaccia|
+Phyrexian Furnace|pescata,odio-cimitero|
+Phyrexian Walker|creatura-utilita|
+Pia, Aether Ascetic|tutore,creatura-utilita|
+Pinnacle Monk|mana,blocco,ricorsione,creatura-utilita|
+Pit of Offerings|terra,terra-utilita|
+Pithing Needle|blocco|
+Planar Genesis|pescata|
+Play with Fire|rimozione,danno-diretto,pescata|
+Plaza of Heroes|terra,terra-utilita|
+Plundering Barbarian|rimozione,mana,creatura-utilita|
+Polluted Delta|terra,terra-utilita|
+Pompous Battlemage|pescata,creatura-utilita|
+Ponder|pescata|
+Portable Hole|rimozione|
+Portal to Phyrexia|altro|
+Pre-War Formalwear|ricorsione,potenziamento|
+Preordain|pescata|
+Primeval Titan|mana,creatura-minaccia,creatura-utilita|
+Prismari Command|rimozione,danno-diretto,mana,pescata|
+Prismatic Ending|rimozione|
+Prismatic Vista|terra,terra-utilita|
+Prized Statue|mana|
+Profane Tutor|tutore,motore|
+Professor Dellian Fel|rimozione,pescata,planeswalker|
+Promising Vein|terra,terra-utilita|
+Psionic Blast|rimozione,danno-diretto|
+Psychic Frog|pescata,creatura-utilita|
+Puresteel Paladin|pescata,creatura-utilita|
+Putrid Goblin|creatura-utilita|Goblin Chirurgeon;Goblin Sledder;Metallic Mimic;Mogg Raider;Skirk Prospector;Sling-Gang Lieutenant
+Pyre of Heroes|tutore|
+Pyretic Ritual|mana|
+Pyroblast|rimozione,counter|
+Pyrogoyf|creatura-utilita|
+Pyrokinesis|rimozione|
+Quantum Riddler|pescata,creatura-minaccia,creatura-utilita|
+Quintorius, History Chaser|pescata,pedine,pezzo-vittoria,planeswalker|
+Quirion Ranger|blocco,motore,creatura-utilita|
+Rain-Slicked Copse|terra,terra-utilita|
+Rakshasa's Bargain|pescata|
+Rampant Growth|mana|
+Ramunap Excavator|creatura-utilita|Azusa, Lost but Seeking;Exploration;Glacial Chasm;Oracle of Mul Daya
+Ranger of Eos|tutore,creatura-utilita|
+Ranger's Guile|protezione|
+Ranger-Captain of Eos|tutore,blocco,creatura-minaccia,creatura-utilita|
+Raph & Mikey, Troublemakers|creatura-minaccia|
+Ratchet, Field Medic|ricorsione,creatura-utilita|
+Raugrin Triome|terra,terra-utilita|
+Ravages of War|rimozione-di-massa|
+Razorgrass Ambush|rimozione,mana|
+Razorkin Needlehead|pescata,creatura-utilita|
+Rebuff the Wicked|counter,protezione|
+Reckless Bushwhacker|creatura-utilita|
+Reckless Lackey|mana,pescata,creatura-utilita|
+Reckless One|creatura-utilita|
+Reckoner Bankbuster|mana,pescata|
+Recruiter of the Guard|tutore,creatura-utilita|
+Recurring Nightmare|ricorsione|
+Red Elemental Blast|counter|
+Redirect Lightning|altro|
+Reflector Mage|rimozione,blocco,creatura-utilita|
+Relic Barrier|blocco|
+Relic of Progenitus|pescata,odio-cimitero|
+Remand|counter,pescata|
+Repeal|rimozione,pescata|
+Reprieve|pescata|
+Requiting Hex|rimozione|
+Rest in Peace|odio-cimitero|Helm of Obedience
+Restless Ridgeline|terra,terra-utilita|
+Retrofitter Foundry|pedine|
+Reverence|blocco|
+Reverent Mantra|altro|
+Rewind|counter,mana|
+Riddles in the Dark|pescata|
+Rite of Flame|mana|
+Riveteers Overlook|terra,terra-utilita|Scale Up;Tifa Lockhart
+Roaming Throne|creatura-minaccia|Clock of Omens;Magda, Brazen Outlaw
+Robber of the Rich|pescata,creatura-minaccia,creatura-utilita|
+Roiling Vortex|danno-diretto,blocco|
+Rotten Reunion|odio-cimitero,ricorsione,pedine|
+Royal Treatment|protezione,pedine|
+Ruby Medallion|mana|
+Ruination|rimozione-di-massa|
+Rundvelt Hordemaster|pescata,creatura-utilita|
+Sabin, Master Monk|pescata,creatura-minaccia,creatura-utilita|
+Sabotender|danno-diretto,creatura-utilita|
+Sai, Master Thopterist|pescata,pedine,motore,creatura-utilita|
+Sakura-Tribe Elder|mana,creatura-utilita|
+Sakura-Tribe Scout|creatura-utilita|
+Salt Vampire|scarto,pescata,creatura-utilita|
+Samut, Hazoret's Champion|creatura-minaccia|
+Samwise the Stouthearted|creatura-utilita|
+Sanctifier en-Vec|rimozione-di-massa,creatura-utilita|
+Sapphire Medallion|mana|
+Sarevok's Tome|mana,motore|
+Sarkhan's Triumph|tutore|
+Satya, Aetherflux Genius|pedine,creatura-minaccia|Lightning Runner
+Sauron's Ransom|pescata|
+Saw in Half|rimozione|
+Sazh's Chocobo|creatura-utilita|
+Scalding Tarn|terra,terra-utilita|
+Scale Up|altro|Brokers Hideout;Cabaretti Courtyard;Escape Tunnel;Fabled Passage;Riveteers Overlook;Tifa Lockhart;Verdant Catacombs;Windswept Heath;Wooded Foothills
+Scarab Feast|pescata,odio-cimitero|
+Scavenger Grounds|terra,terra-utilita|
+Scrabbling Claws|pescata,odio-cimitero|
+Scrapheap Scrounger|ricorsione,creatura-minaccia,creatura-utilita|
+Screaming Nemesis|creatura-minaccia|
+Scroll Rack|altro|
+Scute Swarm|pedine,creatura-utilita|
+Scuzzback Scrounger|mana,creatura-minaccia,creatura-utilita|
+Scythecat Cub|creatura-minaccia|
+Seal of Fire|rimozione,danno-diretto|
+Seal of Strength|altro|
+Seam Rip|rimozione|
+Sear|rimozione|
+Search for Tomorrow|mana,motore|
+Searing Blaze|danno-diretto|
+Searing Blood|rimozione|
+Searing Spear|rimozione,danno-diretto|
+Searslicer Goblin|pedine,creatura-utilita|
+Seasoned Cryomancer|pescata,creatura-utilita|
+Seasoned Dungeoneer|pescata,creatura-utilita|
+Seasoned Pyromancer|pescata,pedine,creatura-utilita|
+Seedcradle Witch|creatura-utilita|
+Seething Song|mana|
+Selfless Savior|protezione,creatura-utilita|
+Selfless Spirit|protezione,creatura-minaccia,creatura-utilita|
+Sentinel's Eyes|ricorsione,potenziamento|
+Sentinel's Mark|potenziamento|
+Senu, Keen-Eyed Protector|pescata,creatura-minaccia,creatura-utilita|
+Sephiroth, Fabled SOLDIER|pescata,creatura-minaccia,creatura-utilita|
+Serrated Scorpion|danno-diretto,creatura-utilita|
+Serum Visions|pescata|
+Servo Schematic|pedine|
+Sewer-veillance Cam|pescata,blocco,motore|Arcbound Ravager;Emry, Lurker of the Loch;Urza, Lord High Artificer
+Shadow in the Warp|danno-diretto,mana|
+Shadowspear|protezione,potenziamento|
+Shard Volley|rimozione,danno-diretto|
+Shardmage's Rescue|protezione,potenziamento|
+Shatterskull Smashing|rimozione,mana|
+Sheltered Thicket|terra,terra-utilita|
+Sheltered by Ghosts|rimozione,potenziamento|
+Shenanigans|rimozione,pescata,ricorsione,pezzo-vittoria|
+Sheoldred's Edict|rimozione|
+Shield Sphere|creatura-utilita|
+Shifting Woodland|terra,terra-utilita|Aftermath Analyst;Lotus Cobra;Spelunking;Sylvan Safekeeper;Zuran Orb
+Shining Shoal|altro|
+Shire Terrace|terra,terra-utilita|
+Shock|rimozione,danno-diretto|
+Shorikai, Genesis Engine|pescata,pedine|
+Show and Tell|altro|
+Siege-Gang Commander|rimozione,danno-diretto,pedine,creatura-utilita|
+Siege-Gang Lieutenant|rimozione,danno-diretto,pedine,creatura-utilita|
+Sigarda's Aid|altro|
+Silence|blocco-turno|
+Silver Shroud Costume|protezione,potenziamento|
+Simian Spirit Guide|mana,creatura-utilita|
+Sinister Concierge|rimozione,motore,creatura-minaccia,creatura-utilita|
+Sink into Stupor|mana|
+Six|pezzo-vittoria,creatura-minaccia,creatura-utilita|
+Skateboard|blocco,potenziamento|
+Skewer the Critics|rimozione,danno-diretto|
+Skirk Fire Marshal|rimozione-di-massa,creatura-utilita|
+Skirk Prospector|mana,creatura-utilita|Goblin Chieftain;Goblin Warchief;Kiki-Jiki, Mirror Breaker;Krenko, Mob Boss;Lightning Crafter;Metallic Mimic;Putrid Goblin
+Skrelv, Defector Mite|creatura-utilita|
+Skullclamp|pescata,potenziamento|
+Skullcrack|danno-diretto|
+Skyclave Apparition|rimozione,creatura-utilita|
+Skyclave Pick-Axe|potenziamento|
+Skycoach Conductor|creatura-utilita|
+Skycrash|rimozione,pescata|
+Skyfire Phoenix|ricorsione,creatura-minaccia,creatura-utilita|
+Sleight of Hand|pescata|
+Slickshot Show-Off|motore,creatura-utilita|
+Slimefoot and Squee|ricorsione,pedine,creatura-minaccia,creatura-utilita|Phyrexian Altar;Sprouting Thrinax
+Sling-Gang Lieutenant|pedine,creatura-utilita|Metallic Mimic;Putrid Goblin
+Slip Out the Back|protezione|
+Smaug the Magnificent|mana,creatura-minaccia,creatura-utilita|
+Snakeskin Veil|protezione|
+Snap|rimozione,mana|
+Snapcaster Mage|ricorsione,creatura-utilita|
+Snarling Gorehound|pescata,creatura-utilita|
+Sneak Attack|motore|
+Snuff Out|protezione|
+Sokenzan, Crucible of Defiance|terra,terra-utilita|
+Sol Talisman|mana,motore|
+Solid Footing|potenziamento|
+Solitary Cell|rimozione,pescata|
+Solitude|rimozione,creatura-utilita|
+Solve the Equation|tutore|
+Soul-Guide Lantern|pescata,odio-cimitero|
+Soulless Jailer|blocco,odio-cimitero,creatura-utilita|
+Sowing Mycospawn|rimozione,mana,creatura-utilita|
+Spark Mage|rimozione,creatura-utilita|
+Spark Spray|rimozione,danno-diretto,pescata|
+Spatial Contortion|trucco-combattimento|
+Spectacular Spider-Man|protezione,creatura-minaccia,creatura-utilita|
+Spell Pierce|counter|
+Spell Queller|motore,creatura-utilita|
+Spell Snare|counter|
+Spellseeker|tutore,creatura-utilita|
+Spellskite|creatura-utilita|
+Spelunking|pescata|Aftermath Analyst;Shifting Woodland;Sylvan Safekeeper;Zuran Orb
+Spider Manifestation|mana,motore,creatura-utilita|
+Spider-Punk|creatura-minaccia|
+Spider-Sense|counter|
+Spider-Woman, Stunning Savior|blocco,creatura-minaccia,creatura-utilita|
+Spiked Corridor // Torture Pit|rimozione,danno-diretto,pedine|
+Spikefield Hazard|rimozione,danno-diretto,mana|
+Spirit Link|altro|
+Spirit Mantle|protezione,potenziamento|
+Spitfire Lagac|danno-diretto,creatura-utilita|
+Spore Frog|creatura-utilita|
+Spring-Loaded Sawblades|altro|
+Springheart Nantuko|pedine,creatura-utilita|Lotus Cobra;Lumra, Bellow of the Woods;Nissa, Resurgent Animist;Zuran Orb
+Springleaf Drum|mana,blocco|
+Sprouting Thrinax|pedine,creatura-minaccia|Phyrexian Altar;Slimefoot and Squee
+Squee, Dubious Monarch|pedine,creatura-minaccia|
+Squee, Goblin Nabob|ricorsione,creatura-utilita|
+Sram, Senior Edificer|pescata,motore,creatura-utilita|
+Stadium Headliner|pedine,creatura-utilita|
+Staff of the Storyteller|pescata,pedine|
+Stalactite Stalker|rimozione,creatura-utilita|
+Starfield Shepherd|tutore,creatura-minaccia,creatura-utilita|
+Static Orb|blocco|
+Static Prison|rimozione|
+Steel Seraph|creatura-minaccia|
+Steel Wall|creatura-utilita|
+Steel of the Godhead|altro|
+Steely Resolve|protezione|
+Step Through|tutore|
+Stern Scolding|counter|
+Stifle|counter|
+Stingcaster Mage|ricorsione,creatura-minaccia,creatura-utilita|
+Stock Up|pescata|
+Stoneforge Mystic|tutore,creatura-utilita|
+Storied Veteran|creatura-minaccia|
+Stormscale Scion|pezzo-vittoria,motore,creatura-minaccia,creatura-utilita|
+Street Wraith|pescata,creatura-minaccia,creatura-utilita|
+Strike It Rich|mana,ricorsione|
+Stubborn Denial|counter|
+Subcommander T'Pol|counter,creatura-minaccia,creatura-utilita|
+Subtlety|rimozione,creatura-minaccia,creatura-utilita|
+Sulfuric Vortex|danno-diretto|
+Summer Bloom|altro|
+Summon: Yojimbo|rimozione,mana,blocco,creatura-minaccia,creatura-utilita|
+Summoner's Pact|tutore|
+Sunbaked Canyon|terra,terra-utilita|
+Sundering Eruption|rimozione,mana|
+Sunspine Lynx|blocco,creatura-minaccia,creatura-utilita|
+Suplex|rimozione|
+Supreme Verdict|rimozione-di-massa|
+Surge of Salvation|protezione|
+Surrak, Elusive Hunter|pescata,creatura-minaccia,creatura-utilita|
+Survival of the Fittest|tutore|
+Swan Song|counter|
+Sweltering Suns|rimozione-di-massa,pescata|
+Swift Reconfiguration|altro|Devoted Druid
+Swiftfoot Boots|protezione,potenziamento|
+Sword of Feast and Famine|mana,protezione,blocco,potenziamento|
+Sword of Fire and Ice|rimozione,danno-diretto,pescata,protezione,potenziamento|
+Swords to Plowshares|rimozione|
+Sylvan Library|pescata|
+Sylvan Safekeeper|creatura-utilita|Aftermath Analyst;Lotus Cobra;Shifting Woodland;Spelunking
+Sylvan Scrying|mana|
+Sylvan Tutor|tutore|
+Synth Eradicator|rimozione,danno-diretto,pescata,creatura-minaccia,creatura-utilita|
+Tainted Pact|tutore|Jace, Wielder of Mysteries
+Tale's End|counter|
+Talisman of Conviction|mana|
+Talisman of Impulse|mana|
+Tamiyo's Safekeeping|protezione|
+Tamiyo, Inquisitive Student|mana,pescata,ricorsione,pedine,creatura-utilita|
+Tangle Wire|blocco|
+Tannuk, Memorial Ensign|danno-diretto,pescata,creatura-utilita|
+Tarfire|rimozione,danno-diretto|
+Tasigur, the Golden Fang|ricorsione,pezzo-vittoria,creatura-minaccia,creatura-utilita|
+Tectonic Edge|terra,terra-utilita|
+Teferi's Protection|protezione|
+Teferi, Time Raveler|rimozione,pescata,planeswalker|
+Terminate|rimozione,protezione|
+Terra, Magical Adept|mana,pedine,pezzo-vittoria,creatura-minaccia,creatura-utilita|
+Terramorphic Expanse|terra,terra-utilita|
+Tersa Lightshatter|creatura-minaccia|
+Test of Priorities|rimozione,pescata|
+Tezzeret the Seeker|tutore,planeswalker|
+Tezzeret, Cruel Captain|tutore,blocco,motore,planeswalker|
+Thalia, Guardian of Thraben|blocco,creatura-utilita|
+Thalia, Heretic Cathar|blocco,creatura-minaccia,creatura-utilita|
+The Duke, Rebel Sentry|creatura-utilita|
+The Duras Sisters|pedine,creatura-minaccia|
+The Endstone|pescata|
+The Fire Crystal|mana,pedine|
+The Great Goblin|danno-diretto,pescata,creatura-minaccia,creatura-utilita|
+The Lonely Mountain|terra,terra-utilita|
+The Mind Stone|rimozione,mana,protezione|
+The Mycosynth Gardens|terra,terra-utilita|
+The Naked Time|tutore|
+The Ooze|odio-cimitero,pedine|
+The Queen of Dale|pescata,pedine,creatura-utilita|
+The Ten Rings|pescata|
+The Unbeatable Squirrel Girl|pedine,creatura-minaccia|Earthcraft
+The Underworld Cookbook|ricorsione,pedine|
+The Wondrous Wasp|creatura-minaccia|
+Thespian's Stage|terra,terra-utilita|
+Thought Lash|altro|Jace, Wielder of Mysteries
+Thought Scour|pescata,pezzo-vittoria|
+Thought-Knot Seer|scarto,pescata,creatura-minaccia,creatura-utilita|
+Thoughtseize|scarto|
+Thraben Inspector|pescata,pedine,creatura-utilita|
+Thran Dynamo|mana|
+Three Visits|mana|
+Through the Breach|motore|
+Ticket Booth // Tunnel of Hate|altro|
+Tifa Lockhart|creatura-utilita|Brokers Hideout;Cabaretti Courtyard;Escape Tunnel;Fabled Passage;Riveteers Overlook;Scale Up;Verdant Catacombs;Windswept Heath;Wooded Foothills
+Tiller Engine|blocco,creatura-utilita|
+Timeless Dragon|mana,pedine,creatura-minaccia,creatura-utilita|
+Tinder Wall|rimozione,mana,creatura-utilita|
+Tireless Provisioner|mana,creatura-minaccia,creatura-utilita|
+Tireless Tracker|pescata,pedine,creatura-minaccia,creatura-utilita|
+Tishana's Tidebinder|counter,creatura-minaccia,creatura-utilita|
+Titania, Protector of Argoth|ricorsione,pedine,creatura-minaccia,creatura-utilita|
+Titanic Growth|trucco-combattimento|
+Tithe|mana|
+Tithe Taker|blocco,pedine,creatura-minaccia,creatura-utilita|
+Toby, Beastie Befriender|blocco,pedine,creatura-utilita|
+Tokka & Rahzar, Terrible Twos|danno-diretto,creatura-minaccia,creatura-utilita|
+Toph, Greatest Earthbender|creatura-minaccia|
+Torch Courier|creatura-utilita|Conspicuous Snoop;Goblin Recruiter;Kiki-Jiki, Mirror Breaker;Mogg Fanatic
+Tormod's Crypt|odio-cimitero|
+Torpor Orb|altro|
+Torsten, Founder of Benalia|pescata,pedine,creatura-minaccia,creatura-utilita|
+Toxic Deluge|rimozione-di-massa|
+Tranquil Thicket|terra,terra-utilita|
+Transmute Artifact|tutore|
+Traveling Chocobo|creatura-minaccia|
+Treachery|mana|
+Treasure Vault|terra,terra-utilita|
+Treetop Village|terra,terra-utilita|
+Triclopean Sight|potenziamento|
+Trinisphere|altro|
+Troll of Khazad-dûm|mana,creatura-minaccia,creatura-utilita|
+True-Name Nemesis|creatura-minaccia|
+Tunneling Geopede|danno-diretto,creatura-minaccia,creatura-utilita|
+Turnabout|altro|
+Twiddle|motore|
+Twinshot Sniper|rimozione,danno-diretto,creatura-utilita|
+Tyvar's Stand|protezione|
+U.S.S. Defiant, Mirror Migrant|protezione|
+Ugin's Labyrinth|terra,terra-utilita|
+Ugin, the Spirit Dragon|rimozione,danno-diretto,pescata,motore,planeswalker|
+Ulamog, the Defiler|creatura-minaccia|
+Umezawa's Jitte|rimozione,potenziamento|
+Unable to Scream|rimozione|
+Undead Sprinter|creatura-minaccia|
+Unearth|pescata,ricorsione|
+Unholy Heat|rimozione|
+Universal Automaton|creatura-utilita|Clock of Omens;Magda, Brazen Outlaw
+Unlicensed Hearse|odio-cimitero|
+Unmarked Grave|tutore|
+Unsubstantiate|altro|
+Untimely Malfunction|rimozione|
+Unwind|counter,mana|
+Urdnan, Dromoka Warrior|creatura-utilita|
+Ureni, the Song Unending|rimozione,creatura-minaccia,creatura-utilita|
+Uro, Titan of Nature's Wrath|pescata,ricorsione,creatura-minaccia,creatura-utilita|
+Urza's Bauble|pescata|
+Urza's Cave|terra,terra-utilita|
+Urza's Incubator|mana|
+Urza's Saga|terra,terra-utilita|
+Urza, Lord High Artificer|mana,pescata,blocco,pedine,motore,creatura-utilita|Arcbound Ravager;Emry, Lurker of the Loch;Sewer-veillance Cam
+Utopia Sprawl|altro|
+Valakut Awakening|mana|
+Valakut Exploration|danno-diretto,pescata|
+Vampire Hexmage|creatura-utilita|
+Vanquisher's Banner|pescata,motore|
+Vaultborn Tyrant|pescata,pedine,creatura-minaccia,creatura-utilita|
+Vedalken Shackles|rimozione|
+Veil of Summer|pescata,protezione|
+Vendilion Clique|scarto,pescata,creatura-minaccia,creatura-utilita|
+Verdant Catacombs|terra,terra-utilita|Scale Up;Tifa Lockhart
+Vessel of Volatility|mana|
+Vexing Bauble|counter,pescata|
+Vibrance|rimozione,danno-diretto,mana,creatura-minaccia,creatura-utilita|
+Vibrant Cityscape|terra,terra-utilita|
+Vicious Rivalry|rimozione-di-massa|
+Vines of Vastwood|altro|
+Voice of Victory|blocco,pedine,creatura-utilita|
+Volatile Fault|terra,terra-utilita|
+Volatile Stormdrake|creatura-minaccia|
+Voltaic Servant|blocco,motore,creatura-utilita|
+Voq, Torchbearer|creatura-minaccia|
+Vraan, Executioner Thane|creatura-utilita|
+Walk-In Closet // Forgotten Cellar|altro|
+Walking Ballista|rimozione,danno-diretto,creatura-utilita|
+Wall of Omens|pescata,creatura-utilita|
+Wan Shi Tong, Librarian|pescata,creatura-utilita|
+War Room|terra,terra-utilita|
+Warren Instigator|creatura-utilita|
+Warren Soultrader|mana,creatura-minaccia,creatura-utilita|
+Wash Away|counter|
+Waterlogged Teachings|mana|
+Weathered Wayfarer|mana,creatura-utilita|
+Welding Jar|protezione|
+Whir of Invention|tutore|
+White Auracite|rimozione,mana|
+White Orchid Phantom|rimozione,tutore,creatura-minaccia,creatura-utilita|
+Wight of the Reliquary|mana,creatura-utilita|
+Wild Growth|altro|
+Wild Shape|protezione|
+Wild Slash|rimozione,danno-diretto|
+Wilderness Reclamation|mana,blocco|
+Wily Goblin|mana,creatura-utilita|
+Winding Way|pescata|
+Winds of Abandon|rimozione|
+Windswept Heath|terra,terra-utilita|Scale Up;Tifa Lockhart
+Winter Moon|blocco|
+Winter Orb|blocco|
+Witch Enchanter|rimozione,mana,blocco,creatura-utilita|
+Withdraw|rimozione|
+Witherbloom Charm|rimozione,pescata|
+Witness Protection|rimozione|
+Wooded Foothills|terra,terra-utilita|Scale Up;Tifa Lockhart
+Woodfall Primus|rimozione,creatura-minaccia,creatura-utilita|
+World Breaker|rimozione,ricorsione,creatura-minaccia,creatura-utilita|
+World Map|mana|
+World War Hulk|motore|
+Worldly Tutor|tutore|
+Worldspine Wurm|pedine,creatura-minaccia|
+Worn Powerstone|mana,blocco|
+Wrath of God|rimozione-di-massa|
+Wrath of the Skies|rimozione-di-massa|
+Wrenn and Six|rimozione,danno-diretto,ricorsione,planeswalker|
+Wriggling Grub|pedine,creatura-utilita|
+Wurmcoil Engine|pedine,creatura-minaccia|
+Xorn|mana,creatura-minaccia,creatura-utilita|
+Yawgmoth, Thran Physician|pescata,creatura-utilita|
+Yoshimaru, Ever Faithful|creatura-utilita|
+Zealot's Conviction|potenziamento|
+Zell Dincht|mana,creatura-utilita|
+Zhao, the Moon Slayer|mana,blocco,creatura-minaccia,creatura-utilita|
+Zirda, the Dawnwaker|creatura-minaccia|
+Zuran Orb|altro|Aftermath Analyst;Lotus Cobra;Lumra, Bellow of the Woods;Shifting Woodland;Spelunking;Springheart Nantuko
+Zurgo Bellstriker|creatura-minaccia|

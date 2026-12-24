@@ -1170,6 +1170,7 @@ public final class OswaldPilot {
         for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
             fodder += c.isArtifact() ? 1 : 0;
         }
+        OppRead.watch(ai);
         final Card sc = mine(ai, SCEPTER);
         log(ai, "STATUS oswald=" + o + " artifacts=" + fodder + " servant=" + where(ai, SERVANT) + " grindstone="
                 + where(ai, GRINDSTONE) + " scepter=" + (sc == null ? where(ai, SCEPTER)
