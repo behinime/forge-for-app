@@ -59,6 +59,11 @@ public final class OppRead {
     static boolean TAGS = Boolean.getBoolean("oswald.tags");
     /** Every deck that thinks imagines the opponent's deck in its copies, not only Oswald's pilot (-Dmeta.read=true). */
     static boolean ALL = Boolean.getBoolean("meta.read");
+    /**
+     * Measure of the base alone: no commander is known (no typical list, no group, no usual cards, no priorities
+     * written for it); every deck is read from its colours and from the cards it shows (-Doswald.blind=true).
+     */
+    static boolean BLIND = Boolean.getBoolean("oswald.blind");
     private static final Map<String, Lists> ODDS = new HashMap<>();
     private static final Map<String, double[]> TRAITS = new ConcurrentHashMap<>();
     /** Per game and per player (by name: the same in the copies): the cards of that player seen so far. */
@@ -158,7 +163,7 @@ public final class OppRead {
 
     /** The usual type of the deck of this commander (group and subtype, e.g. "aggro tribale (goblin)"); null when unknown. */
     public static String deckType(final Player p) {
-        return TYPE.get(commanderKey(p));
+        return BLIND ? null : TYPE.get(commanderKey(p));
     }
 
     /**
@@ -213,7 +218,7 @@ public final class OppRead {
 
     /** The cards most tournament lists of this commander play. */
     public static Set<String> core(final Player p) {
-        return CORE.getOrDefault(commanderKey(p), Collections.emptySet());
+        return BLIND ? Collections.emptySet() : CORE.getOrDefault(commanderKey(p), Collections.emptySet());
     }
 
     /** The opponent's cards already seen this game. */
@@ -259,7 +264,7 @@ public final class OppRead {
     }
 
     static Map<String, Double> expected(final String commander, final Set<String> seen) {
-        return expected(commander, seen, ODDS.get(commander));
+        return expected(commander, seen, BLIND ? null : ODDS.get(commander));
     }
 
     /** The commanders with lists that an unknown one may be playing like: how likely each is, adding up to 1. */
@@ -269,6 +274,9 @@ public final class OppRead {
         double best = Double.NEGATIVE_INFINITY;
         for (final String known : new TreeSet<>(ODDS.keySet())) { // a fixed order: the same seed draws the same deck
             final Lists l = ODDS.get(known);
+            if (BLIND && known.equals(String.join(" + ", commanders))) {
+                continue; // its own lists would give it away
+            }
             final ColorSet other = identity(list(known, " \\+ "));
             final int common = Integer.bitCount(colors.getColor() & other.getColor());
             final int all = Integer.bitCount(colors.getColor() | other.getColor());
@@ -328,7 +336,7 @@ public final class OppRead {
      * and the slots no card takes are basic lands of the commander's colours.
      */
     static List<String> imagine(final String commander, final Set<String> seen, final int slots, final Random rnd) {
-        Lists source = ODDS.get(commander);
+        Lists source = BLIND ? null : ODDS.get(commander);
         if (source == null) {
             // for an unknown commander one of the decks alike, not a mix of all: a mix has no plan and plays too weakly
             double at = rnd.nextDouble();

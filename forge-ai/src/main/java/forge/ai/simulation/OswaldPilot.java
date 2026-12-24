@@ -123,6 +123,9 @@ public final class OswaldPilot {
 
     /** Our cards that this opponent fears most (index 0) and its cards that beat us most (index 1). */
     static List<String> priority(final Player ai, final int which) {
+        if (OppRead.BLIND) {
+            return Collections.emptyList();
+        }
         for (final Card c : opponent(ai).getCommanders()) {
             final List<List<String>> p = PRIORITY.get(c.getName());
             if (p != null) {
