@@ -72,6 +72,24 @@ public class OppReadTest extends FlatMcTestBase {
     }
 
     @Test
+    public void withTheRolesOnANewCardNeedsNoTeaching() {
+        // never named in the pilot: a wall, a stax piece, a fetch land, a tutor
+        AssertJUnit.assertFalse(OswaldPilot.inPlanHand(OswaldPilot.Plan.WALL, "Wall of Omens"));
+        AssertJUnit.assertFalse(OswaldPilot.fetch("Scalding Tarn"));
+        OppRead.TAGS = true;
+        try {
+            AssertJUnit.assertTrue(OswaldPilot.inPlanHand(OswaldPilot.Plan.WALL, "Fury"));
+            AssertJUnit.assertTrue(OswaldPilot.inPlanHand(OswaldPilot.Plan.STAX, "Thalia, Heretic Cathar"));
+            AssertJUnit.assertTrue(OswaldPilot.inPlanHand(OswaldPilot.Plan.PROTECT, "Defense Grid"));
+            AssertJUnit.assertTrue(OswaldPilot.fetch("Scalding Tarn"));
+            AssertJUnit.assertTrue(OswaldPilot.finder("Demonic Tutor"));
+            AssertJUnit.assertFalse(OswaldPilot.finder("Snow-Covered Plains"));
+        } finally {
+            OppRead.TAGS = false;
+        }
+    }
+
+    @Test
     public void aSeenCardIsCertainAndTheReadingFollows() {
         commander("Muxus, Goblin Grandee");
         final OswaldPilot.Opp before = OswaldPilot.opp(ai);

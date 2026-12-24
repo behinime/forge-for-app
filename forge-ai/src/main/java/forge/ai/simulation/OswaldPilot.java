@@ -2311,6 +2311,39 @@ public final class OswaldPilot {
         }
     }
 
+    /**
+     * True when the card is one a hand is kept for under this plan: the names taught for the Oswald list, and with
+     * -Doswald.tags=true also any card whose roles in the catalogue fit the plan (so a new card needs no teaching).
+     */
+    static boolean inPlanHand(final Plan plan, final String card) {
+        if (planHand(plan).contains(card)) {
+            return true;
+        }
+        if (!OppRead.TAGS) {
+            return false;
+        }
+        final List<String> r = OppRead.roles(card);
+        final boolean finds = r.contains("tutore") && !r.contains("terra");
+        switch (plan) {
+            case WALL: return finds || r.contains("blocco") || r.contains("rimozione") || r.contains("rimozione-di-massa");
+            case COMBO: return finds || r.contains("minaccia") && !OppRead.partners(card).isEmpty();
+            case PROTECT: return finds || r.contains("protezione") || r.contains("stax");
+            default: return finds || r.contains("stax") || r.contains("protezione")
+                    || r.contains("minaccia") && !OppRead.partners(card).isEmpty();
+        }
+    }
+
+    /** A land that searches for a land (names of the Oswald list; by roles with -Doswald.tags=true). */
+    static boolean fetch(final String card) {
+        return FETCHES.contains(card) || OppRead.TAGS && OppRead.is(card, "terra") && OppRead.is(card, "tutore");
+    }
+
+    /** A card that finds or draws cards. */
+    static boolean finder(final String card) {
+        return FINDERS.contains(card) || OppRead.TAGS && !OppRead.is(card, "terra")
+                && (OppRead.is(card, "tutore") || OppRead.is(card, "pesca"));
+    }
+
     static boolean servantNamesRed(final Player ai) {
         final Card servant = mine(ai, SERVANT);
         return servant != null && servant.hasChosenColor("red");
@@ -3696,7 +3729,7 @@ public final class OswaldPilot {
             return true;
         }
         for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
-            if (FETCHES.contains(c.getName()) && !c.isTapped()
+            if (fetch(c.getName()) && !c.isTapped()
                     || "Expedition Map".equals(c.getName()) && !c.isTapped() && manaLeft >= 2) {
                 return true;
             }
@@ -4197,14 +4230,14 @@ public final class OswaldPilot {
         if (priority(ai, 0).contains(n)) {
             return "a priority against this deck";
         }
-        if (FINDERS.contains(n)) {
+        if (finder(n)) {
             return "finds or draws cards";
         }
         if (h.isInstant() || h.isSorcery() || sa.usesTargeting()) {
             return "an answer";
         }
         final Plan plan = plan(opp);
-        if (planHand(plan).contains(n)) {
+        if (inPlanHand(plan, n)) {
             return "part of the plan " + plan;
         }
         final int threat = opponent(ai).getCreaturesInPlay().size();
@@ -4509,8 +4542,8 @@ public final class OswaldPilot {
         } catch (final RuntimeException e) {
             plan = null;
         }
-        final Set<String> needed = plan == null ? null : planHand(plan);
-        final boolean holds = needed == null || kept.stream().anyMatch(c -> needed.contains(c.getName()));
+        final Plan needed = plan;
+        final boolean holds = needed == null || kept.stream().anyMatch(c -> inPlanHand(needed, c.getName()));
         if (plan != null) {
             log(ai, "plan " + plan);
         }
