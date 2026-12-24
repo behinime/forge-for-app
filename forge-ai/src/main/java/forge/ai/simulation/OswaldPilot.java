@@ -2692,6 +2692,10 @@ public final class OswaldPilot {
                 return shod(ai) ? 10
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
             case "Winter Moon":
+                if (mine(ai, n) == null && commanderIs(ai, "Atraxa, Grand Unifier") && !killStep(ai)) {
+                    // Simone (2026-12-24): pushed against Atraxa at any land count; in 175 games Moon before her won 10 of 11
+                    return 96;
+                }
                 if (mine(ai, n) == null && opp.moonDeck() && !killStep(ai)
                         && count(opponent(ai).getCardsIn(ZoneType.Battlefield), Card::isLand) <= 4) {
                     return 90; // first search for Oswald and the tutors, before their mana is up (not over a kill piece)
