@@ -2337,6 +2337,17 @@ public class AiController {
     }
 
     private SpellAbility getSpellAbilityToPlay() {
+        // a meta deck that thinks: in a copy the cast under test, in the real game the copies may change the pick
+        final SpellAbility forced = forge.ai.simulation.MetaThink.forced(player);
+        if (forced != null) {
+            return forced;
+        }
+        final SpellAbility pick = getSpellAbilityToPlayBase();
+        final SpellAbility thought = forge.ai.simulation.MetaThink.think(player, pick);
+        return thought != null ? thought : pick;
+    }
+
+    private SpellAbility getSpellAbilityToPlayBase() {
         if (skipped != null) {
             //FIXME: this is for failed SA to skip temporarily, don't know why AI computation for mana fails, maybe due to auto mana compute?
             for (SpellAbility sa : skipped) {

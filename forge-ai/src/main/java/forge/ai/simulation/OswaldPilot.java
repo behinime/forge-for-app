@@ -549,7 +549,7 @@ public final class OswaldPilot {
             return null;
         }
         final Game g0 = ai.getGame();
-        final String forced = OswaldBranch.takeForcedPlay(g0);
+        final String forced = OswaldBranch.takeForcedPlay(g0, ai);
         if (forced != null) {
             final SpellAbility s = spellOf(all, forced); // a copy of the study: the cast under test
             if (s != null && playable(ai, s)) {
@@ -2510,6 +2510,23 @@ public final class OswaldPilot {
     }
 
     /** The opponent's commander hits hard (Atraxa, Aragorn): Ensnaring Bridge and the removal are kept for it. */
+    /** Our cards that can take a resolved Atraxa off the table (Casket, Hole and Skyclave cannot reach mana value 7). */
+    static final Set<String> ATRAXA_ANSWERS = new HashSet<>(Arrays.asList("Swords to Plowshares", "Path to Exile", "Erode",
+            "Hardlight Containment", "Perilous Snare", "On Thin Ice", "Swift Reconfiguration", "Darksteel Mutation", "Dispatch"));
+
+    static boolean atraxaToCome(final Player ai) {
+        for (final Card c : opponent(ai).getCommanders()) {
+            if ("Atraxa, Grand Unifier".equals(c.getName()) && !c.isInZone(ZoneType.Battlefield)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static int atraxaAnswersInHand(final Player ai) {
+        return count(ai.getCardsIn(ZoneType.Hand), c -> ATRAXA_ANSWERS.contains(c.getName()));
+    }
+
     static boolean bigCommander(final Player ai) {
         for (final Card c : opponent(ai).getCommanders()) {
             if (c.getNetPower() >= 4 || c.getBasePower() >= 4) {
@@ -4247,6 +4264,18 @@ public final class OswaldPilot {
             }
             if (!onCommander && !sa.getTargets().getTargetCards().isEmpty()) {
                 return hold(ai, h, "kept for their commander, who hits harder than this");
+            }
+        }
+        if (sa.isSpell() && ATRAXA_ANSWERS.contains(n) && h.isInZone(ZoneType.Hand) && commanderIs(ai, "Atraxa, Grand Unifier")
+                && !creaturePressure(ai, opp) && atraxaToCome(ai) && atraxaAnswersInHand(ai) <= 1
+                && opponent(ai).getCardsIn(ZoneType.Battlefield).stream().noneMatch(c -> c.getName().startsWith("Jace, Wielder"))) {
+            boolean worth = false;
+            for (final Card t : sa.getTargets().getTargetCards()) {
+                worth |= t.isCommander() || t.getName().startsWith("Jace, Wielder");
+            }
+            if (!worth) {
+                // analysis of 175 games: an answer in hand when she is cast 69% won, none 20%
+                return hold(ai, h, "the last answer that can take Atraxa waits for her");
             }
         }
         if (sa.isSpell() && COMMANDER_AURAS.contains(n) && h.isInZone(ZoneType.Hand) && !creaturePressure(ai, opp)) {

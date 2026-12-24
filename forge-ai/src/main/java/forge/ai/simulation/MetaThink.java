@@ -1,0 +1,96 @@
+package forge.ai.simulation;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import forge.ai.ComputerUtilAbility;
+import forge.game.Game;
+import forge.game.card.Card;
+import forge.game.card.CardCollection;
+import forge.game.phase.PhaseHandler;
+import forge.game.phase.PhaseType;
+import forge.game.player.Player;
+import forge.game.spellability.SpellAbility;
+import forge.game.zone.ZoneType;
+
+/**
+ * The thought of Oswald's pilot given to every other deck: before a cast from the hand in its first main phase, the
+ * AI plays the game on in copies with its own pick and with the two other spells of the hand it could cast, and casts
+ * the one that won clearly more (-Dmeta.think=true).
+ */
+public final class MetaThink {
+    private MetaThink() {
+    }
+
+    private static List<SpellAbility> available(final Player p) {
+        final CardCollection cards = ComputerUtilAbility.getAvailableCards(p.getGame(), p);
+        return ComputerUtilAbility.getSpellAbilities(cards, p);
+    }
+
+    /** In a copy of a study: the cast under test, the first time the player who is thinking decides. */
+    public static SpellAbility forced(final Player p) {
+        final Game g = p.getGame();
+        if (!g.isSimulationCopy() || !OswaldBranch.META_THINK) {
+            return null;
+        }
+        final String name = OswaldBranch.takeForcedPlay(g, p);
+        if (name == null) {
+            return null;
+        }
+        final SpellAbility s = OswaldPilot.spellOf(available(p), name);
+        if (s != null && OswaldPilot.playable(p, s)) {
+            OswaldBranch.used(g);
+            return s;
+        }
+        return null;
+    }
+
+    /** In a real game: the pick of the AI, or a cast that the copies found clearly better. */
+    public static SpellAbility think(final Player p, final SpellAbility pick) {
+        final Game g = p.getGame();
+        if (pick == null || !OswaldBranch.META_THINK || g.isSimulationCopy() || OswaldPilot.active(p)) {
+            return null;
+        }
+        final Card host = pick.getHostCard();
+        final PhaseHandler ph = g.getPhaseHandler();
+        if (host == null || !pick.isSpell() || !host.isInZone(ZoneType.Hand) || host.isLand() || !g.getStack().isEmpty()
+                || !ph.isPlayerTurn(p) || !ph.is(PhaseType.MAIN1) || !OswaldBranch.activePlay(g, p)) {
+            return null;
+        }
+        final List<SpellAbility> all = available(p);
+        final List<Card> others = new ArrayList<>();
+        final Set<String> seen = new HashSet<>();
+        seen.add(host.getName());
+        for (final SpellAbility s : all) {
+            final Card h = s == null ? null : s.getHostCard();
+            if (h != null && s.isSpell() && h.isInZone(ZoneType.Hand) && !h.isLand() && seen.add(h.getName())
+                    && OswaldPilot.playable(p, s)) {
+                others.add(h);
+            }
+        }
+        if (others.isEmpty()) {
+            return null;
+        }
+        // the heaviest spells first: the AI's own order of what matters, without a pilot's scores
+        others.sort((a, b) -> Integer.compare(b.getCMC(), a.getCMC()));
+        final List<String> choices = new ArrayList<>();
+        choices.add(host.getName());
+        for (int i = 0; i < others.size() && choices.size() < OswaldBranch.MAX_CHOICES; i++) {
+            choices.add(others.get(i).getName());
+        }
+        final String better = OswaldBranch.decide(OswaldBranch.study(p, choices, host.getName(), "ai", true), host.getName());
+        pick.setActivatingPlayer(p);
+        if (better.equals(host.getName())) {
+            return null;
+        }
+        final SpellAbility alt = OswaldPilot.spellOf(available(p), better);
+        if (alt != null && OswaldPilot.playable(p, alt)) {
+            System.out.println("[Meta] T" + ph.getTurn() + " THINK the copies prefer casting " + better + " to " + host.getName());
+            return alt;
+        }
+        pick.setActivatingPlayer(p);
+        return null;
+    }
+}
