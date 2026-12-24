@@ -296,6 +296,10 @@ public final class OswaldBranch {
             g.AI_FLAT_MONTE_CARLO = false;
             if (!EXACT || THINKING) {
                 HiddenInfoShuffler.shuffle(g, sim.getGameCopier(), ai, new Random(seed ^ 0x5DEECE66DL));
+                if (OppRead.ON && OswaldPilot.active(ai)) {
+                    // the meta decks still think on Oswald's real list: there are no recent lists of it to imagine from
+                    OppRead.dealImagined(g, sim.getGameCopier(), ai, new Random(seed ^ 0x2545F491L));
+                }
             }
             (play ? FORCED_PLAY : FORCED).put(g, choice);
             if (play) {

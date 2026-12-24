@@ -93,7 +93,7 @@ public final class HiddenInfoShuffler {
         return slots;
     }
 
-    private static boolean isHiddenFrom(final Card simCard, final GameCopier copier, final PlayerView viewer) {
+    static boolean isHiddenFrom(final Card simCard, final GameCopier copier, final PlayerView viewer) {
         final GameObject orig = copier.reverseFind(simCard);
         if (!(orig instanceof Card)) {
             return false; // cannot tell what the AI knows about it, so never move it

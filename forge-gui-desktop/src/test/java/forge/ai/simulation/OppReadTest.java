@@ -1,8 +1,10 @@
 package forge.ai.simulation;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 
 import org.testng.AssertJUnit;
@@ -13,6 +15,7 @@ import org.testng.annotations.Test;
 import com.google.common.collect.Sets;
 
 import forge.game.card.Card;
+import forge.game.player.Player;
 import forge.game.zone.ZoneType;
 
 /** The opponent is read from its commander and from the cards it has shown, never from its library or hand. */
@@ -64,5 +67,34 @@ public class OppReadTest extends FlatMcTestBase {
         AssertJUnit.assertTrue(after.get("Goblin Chieftain") > before);
         AssertJUnit.assertTrue(after.get("Goblin Chieftain") > 0.8);
         AssertJUnit.assertFalse("off colour", after.containsKey("Counterspell"));
+    }
+
+    @Test
+    public void theCopiesHoldAnImaginedDeckAndTheSeenCardsStay() {
+        commander("Atraxa, Grand Unifier");
+        put("Goblin Guide", 80, opp, ZoneType.Library);
+        put("Goblin Guide", 5, opp, ZoneType.Hand);
+        put("Counterspell", opp, ZoneType.Graveyard);
+        put("Swords to Plowshares", opp, ZoneType.Graveyard);
+        OswaldPilot.opp(ai);
+        put("Swords to Plowshares", opp, ZoneType.Hand); // seen before, now hidden again
+        final GameSimulator sim = GameSimulator.forRollout(game, ai, false);
+        OppRead.dealImagined(sim.getSimulatedGameState(), sim.getGameCopier(), ai, new Random(1));
+        final Player o = (Player) sim.getGameCopier().find(opp);
+        AssertJUnit.assertEquals(6, o.getCardsIn(ZoneType.Hand).size());
+        AssertJUnit.assertEquals(80, o.getCardsIn(ZoneType.Library).size());
+        final Set<String> names = new HashSet<>();
+        int lands = 0;
+        for (final Card c : o.getCardsIn(Arrays.asList(ZoneType.Hand, ZoneType.Library))) {
+            AssertJUnit.assertFalse("Goblin Guide".equals(c.getName()));
+            AssertJUnit.assertFalse("already in the graveyard", "Counterspell".equals(c.getName()));
+            AssertJUnit.assertTrue(c.isBasicLand() || names.add(c.getName()));
+            AssertJUnit.assertSame(o, c.getOwner());
+            lands += c.isLand() ? 1 : 0;
+        }
+        AssertJUnit.assertTrue(names.contains("Swords to Plowshares"));
+        AssertJUnit.assertTrue("lands " + lands, lands >= 25 && lands <= 45);
+        AssertJUnit.assertEquals("the real game is untouched", 80, opp.getCardsIn(ZoneType.Library).size());
+        AssertJUnit.assertEquals("Goblin Guide", opp.getCardsIn(ZoneType.Library).get(0).getName());
     }
 }

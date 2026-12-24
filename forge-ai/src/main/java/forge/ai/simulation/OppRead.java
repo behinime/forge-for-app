@@ -7,16 +7,22 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 import forge.StaticData;
 import forge.card.ColorSet;
+import forge.card.MagicColor;
 import forge.game.Game;
 import forge.game.card.Card;
 import forge.game.card.CardFactory;
@@ -192,39 +198,53 @@ public final class OppRead {
     }
 
     static Map<String, Double> expected(final String commander, final Set<String> seen) {
+        return expected(commander, seen, ODDS.get(commander));
+    }
+
+    /** The commanders with lists that an unknown one may be playing like: how likely each is, adding up to 1. */
+    private static Map<Lists, Double> alike(final List<String> commanders, final Set<String> seen) {
+        final ColorSet colors = identity(commanders);
+        final Map<Lists, Double> out = new LinkedHashMap<>();
+        double best = Double.NEGATIVE_INFINITY;
+        for (final String known : new TreeSet<>(ODDS.keySet())) { // a fixed order: the same seed draws the same deck
+            final Lists l = ODDS.get(known);
+            final ColorSet other = identity(list(known, " \\+ "));
+            final int common = Integer.bitCount(colors.getColor() & other.getColor());
+            final int all = Integer.bitCount(colors.getColor() | other.getColor());
+            double w = 4 * Math.log(0.05 + (all == 0 ? 1 : (double) common / all));
+            for (final String c : seen) {
+                w += Math.log((l.times.getOrDefault(c, 0) + 0.3) / (l.read + 1));
+            }
+            out.put(l, w);
+            best = Math.max(best, w);
+        }
+        final double top = best;
+        out.replaceAll((l, w) -> Math.exp(w - top));
+        double sum = 0;
+        for (final double w : out.values()) {
+            sum += w;
+        }
+        final double total = sum;
+        out.replaceAll((l, w) -> w / total);
+        return out;
+    }
+
+    /** @param own the lists to read; null: a mix of the lists of all the commanders alike */
+    private static Map<String, Double> expected(final String commander, final Set<String> seen, final Lists own) {
         final Map<String, Double> odds = new HashMap<>();
         final List<String> commanders = list(commander, " \\+ ");
         double size = 0;
-        final Lists own = ODDS.get(commander);
         if (own != null) {
             own.times.forEach((c, n) -> odds.put(c, (double) n / own.read));
             size = own.cards;
         } else {
-            final ColorSet colors = identity(commanders);
-            final Map<Lists, Double> logs = new HashMap<>();
-            double best = Double.NEGATIVE_INFINITY;
-            for (final Map.Entry<String, Lists> e : ODDS.entrySet()) {
-                final ColorSet other = identity(list(e.getKey(), " \\+ "));
-                final int common = Integer.bitCount(colors.getColor() & other.getColor());
-                final int all = Integer.bitCount(colors.getColor() | other.getColor());
-                double w = 2 * Math.log(0.05 + (all == 0 ? 1 : (double) common / all));
-                for (final String c : seen) {
-                    w += Math.log((e.getValue().times.getOrDefault(c, 0) + 0.3) / (e.getValue().read + 1));
-                }
-                logs.put(e.getValue(), w);
-                best = Math.max(best, w);
+            for (final Map.Entry<Lists, Double> e : alike(commanders, seen).entrySet()) {
+                size += e.getValue() * e.getKey().cards;
+                e.getKey().times.forEach((c, n) -> odds.merge(c, e.getValue() * n / e.getKey().read, Double::sum));
             }
-            double sum = 0;
-            for (final double w : logs.values()) {
-                sum += Math.exp(w - best);
-            }
-            for (final Map.Entry<Lists, Double> e : logs.entrySet()) {
-                final double w = Math.exp(e.getValue() - best) / sum;
-                size += w * e.getKey().cards;
-                e.getKey().times.forEach((c, n) -> odds.merge(c, w * n / e.getKey().read, Double::sum));
-            }
-            odds.keySet().removeIf(c -> !identity(Collections.singleton(c)).hasNoColorsExcept(colors));
         }
+        final ColorSet mine = identity(commanders);
+        odds.keySet().removeIf(c -> !identity(Collections.singleton(c)).hasNoColorsExcept(mine));
         commanders.forEach(odds::remove);
         // what was seen is certain, what was not shares the places left
         double rest = 0;
@@ -240,6 +260,121 @@ public final class OppRead {
         seen.forEach(c -> odds.put(c, 1d));
         commanders.forEach(c -> odds.put(c, 1d));
         return odds;
+    }
+
+    /**
+     * Draws a whole hidden part of a deck from {@link #expected}: each card is in it as often as its probability says,
+     * and the slots no card takes are basic lands of the commander's colours.
+     */
+    static List<String> imagine(final String commander, final Set<String> seen, final int slots, final Random rnd) {
+        Lists source = ODDS.get(commander);
+        if (source == null) {
+            // for an unknown commander one of the decks alike, not a mix of all: a mix has no plan and plays too weakly
+            double at = rnd.nextDouble();
+            for (final Map.Entry<Lists, Double> e : alike(list(commander, " \\+ "), seen).entrySet()) {
+                source = e.getKey();
+                at -= e.getValue();
+                if (at < 0) {
+                    break;
+                }
+            }
+        }
+        final Map<String, Double> odds = expected(commander, seen, source);
+        if (!ODDS.containsKey(commander)) {
+            // the deck alike may have lost its cards of other colours: the holes are filled from all the decks alike
+            double missing = source.cards;
+            for (final double w : odds.values()) {
+                missing -= w;
+            }
+            final Map<String, Double> others = expected(commander, seen);
+            others.keySet().removeAll(odds.keySet());
+            double sum = 0;
+            for (final double w : others.values()) {
+                sum += w;
+            }
+            if (missing > 0 && sum > 0) {
+                final double share = missing / sum;
+                others.forEach((c, w) -> odds.put(c, Math.min(1, w * share)));
+            }
+        }
+        odds.keySet().removeAll(seen);
+        odds.keySet().removeAll(list(commander, " \\+ "));
+        final List<String> names = new ArrayList<>(odds.keySet());
+        Collections.sort(names); // the same seed must give the same deck
+        Collections.shuffle(names, rnd);
+        double sum = 0;
+        for (final double w : odds.values()) {
+            sum += w;
+        }
+        final double scale = sum > slots ? slots / sum : 1;
+        final List<String> out = new ArrayList<>();
+        // systematic sampling: one starting point, then a card at every whole step of the summed probabilities
+        double next = rnd.nextDouble();
+        double reached = 0;
+        for (final String n : names) {
+            reached += odds.get(n) * scale;
+            if (reached > next && out.size() < slots) {
+                out.add(n);
+                next++;
+            }
+        }
+        final ColorSet colors = identity(list(commander, " \\+ "));
+        final List<String> basics = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            if (colors.hasAnyColor(MagicColor.WUBRG[i])) {
+                basics.add(MagicColor.Constant.BASIC_LANDS.get(i));
+            }
+        }
+        for (int i = 0; out.size() < slots; i++) {
+            out.add(basics.isEmpty() ? "Wastes" : basics.get(i % basics.size()));
+        }
+        Collections.shuffle(out, rnd);
+        return out;
+    }
+
+    /**
+     * In a copy of the game made for thinking, the opponent's cards the pilot cannot see are swapped for an imagined
+     * deck, so that the copies do not tell what the opponent really plays. Cards seen before and hidden again (back in
+     * the hand, shuffled in) are known to be in the deck and stay.
+     *
+     * @param viewer the thinking player, in the original game
+     */
+    static void dealImagined(final Game copy, final GameCopier copier, final Player viewer, final Random rnd) {
+        final Player real = OswaldPilot.opponent(viewer);
+        if (real == null || real.getCommanders().isEmpty()) {
+            return;
+        }
+        look(viewer.getGame(), real);
+        final Set<String> seen = new HashSet<>(seen(viewer.getGame()));
+        SEEN.put(copy, seen);
+        final Player o = (Player) copier.find(real);
+        final Map<ZoneType, List<Card>> cards = new EnumMap<>(ZoneType.class);
+        final Map<ZoneType, List<Integer>> hidden = new EnumMap<>(ZoneType.class);
+        int slots = 0;
+        for (final ZoneType z : Arrays.asList(ZoneType.Hand, ZoneType.Library)) {
+            final List<Card> in = new ArrayList<>(o.getCardsIn(z));
+            final List<Integer> free = new ArrayList<>();
+            for (int i = 0; i < in.size(); i++) {
+                if (HiddenInfoShuffler.isHiddenFrom(in.get(i), copier, viewer.getView()) && !seen.contains(listName(in.get(i)))) {
+                    free.add(i);
+                }
+            }
+            slots += free.size();
+            cards.put(z, in);
+            hidden.put(z, free);
+        }
+        final Iterator<String> deck = imagine(commanderKey(real), seen, slots, rnd).iterator();
+        for (final ZoneType z : cards.keySet()) {
+            for (final int i : hidden.get(z)) {
+                final PaperCard pc = StaticData.instance().getCommonCards().getCard(deck.next());
+                if (pc != null) {
+                    final Card c = CardFactory.getCard(pc, o, copy);
+                    c.setGameTimestamp(copy.getNextTimestamp());
+                    cards.get(z).set(i, c);
+                }
+            }
+            o.getZone(z).setCards(cards.get(z));
+        }
     }
 
     private static final List<ZoneType> OPEN = Arrays.asList(ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Exile);
