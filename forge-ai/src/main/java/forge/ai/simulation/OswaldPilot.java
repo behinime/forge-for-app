@@ -2700,7 +2700,7 @@ public final class OswaldPilot {
                 return shod(ai) ? 10
                         : opp.removalDeck() ? 65 : mine(ai, OSWALD) != null && (opp.burnDeck() || opp.artifactHate > 0) ? 50 : 15;
             case "Winter Moon":
-                if (mine(ai, n) == null && commanderIs(ai, "Atraxa, Grand Unifier") && !killStep(ai)) {
+                if (mine(ai, n) == null && commanderIs(ai, "Atraxa, Grand Unifier") && !killStep(ai) && atraxaToCome(ai)) {
                     // Simone (2026-12-24): pushed against Atraxa at any land count; in 175 games Moon before her won 10 of 11
                     return 96;
                 }
@@ -2803,6 +2803,11 @@ public final class OswaldPilot {
             case "Malfunctioning Holodeck":
             case "Perilous Snare":
                 // exile on entry: the commander first, then the worst permanent they have
+                if (commanderIs(ai, "Atraxa, Grand Unifier") && commanderInPlay(ai) && !atraxaToCome(ai) && mine(ai, n) == null
+                        && !killStep(ai)) {
+                    // Simone (2026-12-24): Oswald fetches the removal for Atraxa; a fetch after her 47-62% won, none 9-28%
+                    return 98;
+                }
                 return commanderInPlay(ai) && mine(ai, n) == null ? 88 : threatOnTable(ai) ? 55 : 10;
             case "Prized Statue":
                 return 30; // a step at two that leaves a Treasure, a step at zero
