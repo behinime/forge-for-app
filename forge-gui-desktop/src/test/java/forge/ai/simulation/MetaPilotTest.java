@@ -113,6 +113,24 @@ public class MetaPilotTest extends FlatMcTestBase {
     }
 
     @Test
+    public void aComboPieceOfAnyDeckIsRemovedWhenTheRolesAreOn() {
+        commander("Nissa, Resurgent Animist");
+        opp.addCommander(put("Daretti, Scrap Savant", opp, ZoneType.Command));
+        put("Painter's Servant", opp, ZoneType.Battlefield);
+        put("Grindstone", opp, ZoneType.Battlefield);
+        put("Forest", 3, ai, ZoneType.Battlefield);
+        put("Boseiju, Who Endures", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertNull(MetaPilot.answerCombo(ai, plays())); // by names only the Oswald deck is known
+        OppRead.TAGS = true;
+        try {
+            AssertJUnit.assertEquals("Boseiju, Who Endures", hostOf(MetaPilot.answerCombo(ai, plays())));
+        } finally {
+            OppRead.TAGS = false;
+        }
+    }
+
+    @Test
     public void blastZoneDestroysTheGrindstone() {
         commander("Azusa, Lost but Seeking");
         final Card him = put("Oswald Fiddlebender", opp, ZoneType.Command);

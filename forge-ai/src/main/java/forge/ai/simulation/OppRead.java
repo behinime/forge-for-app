@@ -55,6 +55,8 @@ public final class OppRead {
 
     /** The pilot plays on the reading instead of the opponent's whole list. */
     static boolean ON = Boolean.getBoolean("oswald.read");
+    /** The rules that go by the roles of the catalogue instead of by card names (off until a round confirms them). */
+    static boolean TAGS = Boolean.getBoolean("oswald.tags");
     private static final Map<String, Lists> ODDS = new HashMap<>();
     private static final Map<String, double[]> TRAITS = new ConcurrentHashMap<>();
     private static final Map<Game, Set<String>> SEEN = Collections.synchronizedMap(new WeakHashMap<>());

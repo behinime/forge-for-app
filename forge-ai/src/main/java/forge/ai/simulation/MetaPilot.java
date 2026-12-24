@@ -223,6 +223,10 @@ public final class MetaPilot {
     static SpellAbility answerCombo(final Player ai, final List<SpellAbility> all) {
         for (final Player o : ai.getOpponents()) {
             if (!OswaldPilot.active(o)) {
+                final SpellAbility general = OppRead.TAGS ? answerAnyCombo(ai, o, all) : null;
+                if (general != null) {
+                    return general;
+                }
                 continue;
             }
             final SpellAbility counter = counterCombo(ai, o, all);
@@ -257,6 +261,52 @@ public final class MetaPilot {
                     }
                     sa.resetTargets();
                 }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The same answer against any deck, from the catalogue instead of from names: a permanent of the opponent that
+     * closes a known combo is removed when its other half is the commander, has been seen or is usual in that deck.
+     * The piece whose other half is already on the table goes first. (-Doswald.tags=true)
+     */
+    static SpellAbility answerAnyCombo(final Player ai, final Player o, final List<SpellAbility> all) {
+        final List<Card> pieces = new java.util.ArrayList<>();
+        for (final Card c : o.getCardsIn(ZoneType.Battlefield)) {
+            if (c.isToken() || OppRead.partners(c.getName()).isEmpty()) {
+                continue;
+            }
+            boolean together = false;
+            for (final String other : OppRead.partners(c.getName())) {
+                together |= OswaldPilot.mine(o, other) != null;
+            }
+            if (together) {
+                pieces.add(0, c);
+            } else if (!OppRead.expectedPartners(o, c.getName()).isEmpty()) {
+                pieces.add(c);
+            }
+        }
+        for (final Card target : pieces) {
+            for (final SpellAbility sa : all) {
+                if (sa == null || sa.getHostCard() == null || !sa.usesTargeting()
+                        || sa.getSubAbility() != null && sa.getApi() == forge.game.ability.ApiType.Charm
+                        || !removes(sa, target) || needsMoreTargets(sa)) {
+                    continue;
+                }
+                if (TURBO_TRIES.merge(ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn() + ":"
+                        + ai.getGame().getPhaseHandler().getPhase() + ":g" + sa.getHostCard().getId(), 1, Integer::sum) > 2) {
+                    continue;
+                }
+                sa.resetTargets();
+                if (sa.canTarget(target) && sa.getTargets().add(target) && OswaldPilot.playable(ai, sa)) {
+                    if (System.getProperty("oswald.log") != null && !ai.getGame().isSimulationCopy()) {
+                        System.out.println("[Meta] T" + ai.getGame().getPhaseHandler().getTurn() + " " + sa.getHostCard().getName()
+                                + " removes the combo piece " + target.getName() + " (read from the catalogue)");
+                    }
+                    return sa;
+                }
+                sa.resetTargets();
             }
         }
         return null;
