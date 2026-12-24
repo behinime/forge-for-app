@@ -49,6 +49,21 @@ public class OppReadTest extends FlatMcTestBase {
     }
 
     @Test
+    public void aComboPieceIsAThreatOnlyWhereTheOtherHalfIsExpected() {
+        commander("Atraxa, Grand Unifier");
+        AssertJUnit.assertFalse(OppRead.roles("Tainted Pact").contains("minaccia"));
+        AssertJUnit.assertTrue(OppRead.threat(opp, "Tainted Pact")); // Jace is usual in her lists
+        AssertJUnit.assertEquals("istantaneo", OppRead.roles(opp, "Tainted Pact").get(0));
+        AssertJUnit.assertEquals("minaccia", OppRead.roles(opp, "Tainted Pact").get(1));
+    }
+
+    @Test
+    public void aComboPieceOfAnotherDeckIsNoThreat() {
+        commander("Muxus, Goblin Grandee");
+        AssertJUnit.assertFalse(OppRead.threat(opp, "Tainted Pact"));
+    }
+
+    @Test
     public void aSeenCardIsCertainAndTheReadingFollows() {
         commander("Muxus, Goblin Grandee");
         final OswaldPilot.Opp before = OswaldPilot.opp(ai);

@@ -236,10 +236,10 @@ Deadpool, Trading Card|creatura,minaccia,pesca|
 Deathrite Shaman|creatura,rimozione,mana,cura|
 Deep-Cavern Bat|creatura,scarto,cura|
 Defend the Rider|istantaneo,protezione,pedine|
-Defense Grid|artefatto,stax|
+Defense Grid|artefatto,stax,protezione|
 Delighted Halfling|creatura,mana|
 Delney, Streetwise Lookout|creatura|
-Demonic Consultation|istantaneo,rimozione-di-massa|Jace, Wielder of Mysteries
+Demonic Consultation|istantaneo,tutore|Jace, Wielder of Mysteries
 Demonic Counsel|stregoneria,tutore|
 Demonic Tutor|stregoneria,tutore|
 Den of the Bugbear|terra,minaccia,pedine|
@@ -260,7 +260,7 @@ Dori, Bearer of Friends|creatura,minaccia,mana,pedine|
 Dovin's Veto|istantaneo,counter,protezione|
 Dragon Fodder|stregoneria,pedine|
 Dragon's Rage Channeler|creatura|
-Dragon-Cursed Halls|terra,pedine|
+Dragon-Cursed Halls|terra,mana,pedine|
 Drannith Magistrate|creatura,stax,protezione|
 Dream Halls|incantesimo,minaccia|
 Dream's Grip|istantaneo,utility|
@@ -386,7 +386,7 @@ Forked Bolt|stregoneria,rimozione,danno-diretto|
 Formidable Speaker|creatura,tutore|
 Forsaken Miner|creatura,minaccia,ricorsione|
 Forth Eorlingas!|stregoneria,pedine|
-Fountainport|terra,pedine,sacrificio|
+Fountainport|terra,mana,pedine,sacrificio|
 Frantic Search|istantaneo,pesca,mana|
 Frenzied Baloth|creatura,minaccia|
 Frostwalk Bastion|terra,blocco|
@@ -656,7 +656,7 @@ Military Discipline|incantesimo,aura,utility|
 Minas Tirith|terra,utility|
 Mind Stone|artefatto,pesca,mana|
 Mine Collapse|istantaneo,rimozione,sacrificio|
-Mines of Moria|terra,pedine|
+Mines of Moria|terra,mana,pedine|
 Minsc & Boo, Timeless Heroes|planeswalker,minaccia,rimozione,pesca,danno-diretto,sacrificio|
 Mirrorpool|terra,utility|
 Miscalculation|istantaneo,counter,pesca|
@@ -715,7 +715,7 @@ No More Lies|istantaneo,counter|
 Noble Hierarch|creatura,mana|
 Noble's Purse|artefatto,stax,mana,pedine|
 Not of This World|istantaneo,counter,mana|
-Novice Inspector|creatura,pesca|
+Novice Inspector|creatura,pesca,pedine|
 Noxious Revival|istantaneo,ricorsione|
 Null Elemental Blast|istantaneo,rimozione,counter|
 Nurturing Peatland|terra,utility|
@@ -1029,7 +1029,7 @@ Sylvan Safekeeper|creatura|Aftermath Analyst;Lotus Cobra;Shifting Woodland;Spelu
 Sylvan Scrying|stregoneria,tutore|
 Sylvan Tutor|stregoneria,tutore|
 Synth Eradicator|creatura,artefatto,minaccia,rimozione,pesca,danno-diretto|
-Tainted Pact|istantaneo,utility|Jace, Wielder of Mysteries
+Tainted Pact|istantaneo,tutore|Jace, Wielder of Mysteries
 Tale's End|istantaneo,counter|
 Talisman of Conviction|artefatto,mana|
 Talisman of Impulse|artefatto,mana|
@@ -1071,7 +1071,7 @@ Thought Lash|incantesimo,utility|Jace, Wielder of Mysteries
 Thought Scour|istantaneo,minaccia,pesca|
 Thought-Knot Seer|creatura,minaccia,pesca,scarto|
 Thoughtseize|stregoneria,scarto|
-Thraben Inspector|creatura,pesca|
+Thraben Inspector|creatura,pesca,pedine|
 Thran Dynamo|artefatto,mana|
 Three Visits|stregoneria,mana|
 Through the Breach|istantaneo,minaccia|
@@ -1099,7 +1099,7 @@ Tranquil Thicket|terra,utility|
 Transmute Artifact|stregoneria,tutore,sacrificio|
 Traveling Chocobo|creatura,minaccia|
 Treachery|incantesimo,aura,mana|
-Treasure Vault|artefatto,terra,pedine|
+Treasure Vault|artefatto,terra,mana,pedine|
 Treetop Village|terra,utility|
 Triclopean Sight|incantesimo,aura,utility|
 Trinisphere|artefatto,stax|
@@ -1111,7 +1111,7 @@ Twiddle|istantaneo,minaccia|
 Twinshot Sniper|creatura,artefatto,rimozione,danno-diretto|
 Tyvar's Stand|istantaneo,protezione|
 U.S.S. Defiant, Mirror Migrant|artefatto,protezione|
-Ugin's Labyrinth|terra,utility|
+Ugin's Labyrinth|terra,mana|
 Ugin, the Spirit Dragon|planeswalker,minaccia,rimozione,pesca,danno-diretto,cura|
 Ulamog, the Defiler|creatura,minaccia|
 Umezawa's Jitte|artefatto,equip,rimozione,cura,utility|
@@ -1150,7 +1150,7 @@ Vibrant Cityscape|terra,tutore|
 Vicious Rivalry|stregoneria,rimozione-di-massa|
 Vines of Vastwood|istantaneo,protezione|
 Voice of Victory|creatura,stax,protezione,pedine|
-Volatile Fault|terra,pedine|
+Volatile Fault|terra,mana,pedine|
 Volatile Stormdrake|creatura,minaccia|
 Voltaic Servant|creatura,artefatto,minaccia,stax|
 Voq, Torchbearer|creatura,minaccia|

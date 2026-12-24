@@ -116,6 +116,11 @@ public final class OppRead {
     /** The cards already written to the log. */
     private static final Map<Game, Set<String>> TOLD = Collections.synchronizedMap(new WeakHashMap<>());
 
+    /** From this chance on, the other half of a combo counts as expected in the opponent's deck. */
+    private static final double PARTNER_ODDS = 0.25;
+    private static final Set<String> TYPES = new HashSet<>(java.util.Arrays.asList("creatura", "artefatto", "incantesimo",
+            "istantaneo", "stregoneria", "planeswalker", "terra", "equip", "aura", "veicolo", "battaglia", "comandante"));
+
     private OppRead() {
     }
 
@@ -402,6 +407,48 @@ public final class OppRead {
     }
 
     /** Writes to the log the opponent's cards that showed up since the last time, once per turn of the real game. */
+    /**
+     * The other halves of this card's combos that this opponent's deck is expected to hold (seen already, or usual for
+     * the commander). A combo of another deck is no threat here.
+     */
+    static List<String> expectedPartners(final Player o, final String card) {
+        final List<String> out = new ArrayList<>();
+        final List<String> all = partners(card);
+        if (all.isEmpty()) {
+            return out;
+        }
+        final Map<String, Double> deck = expected(o);
+        final String commander = commanderKey(o);
+        for (final String p : all) {
+            if (commander.contains(p) || deck.getOrDefault(p, 0d) >= PARTNER_ODDS) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Simone, 2026-12-24: a combo piece is a threat only where the pilot expects to see the other pieces in that deck.
+     * The roles of the card against this opponent: the catalogue's, plus "minaccia" in that case.
+     */
+    static List<String> roles(final Player o, final String card) {
+        final List<String> r = roles(card);
+        if (r.contains("minaccia") || expectedPartners(o, card).isEmpty()) {
+            return r;
+        }
+        final List<String> out = new ArrayList<>(r);
+        int at = 0;
+        while (at < out.size() && TYPES.contains(out.get(at))) {
+            at++;
+        }
+        out.add(at, "minaccia");
+        return out;
+    }
+
+    static boolean threat(final Player o, final String card) {
+        return roles(o, card).contains("minaccia");
+    }
+
     static void watch(final Player ai) {
         final Game g = ai.getGame();
         if (g.isSimulationCopy()) {
@@ -425,7 +472,7 @@ public final class OppRead {
             if (!shown(c, o) || !told.add(listName(c))) {
                 continue;
             }
-            final List<String> roles = roles(c.getName());
+            final List<String> roles = roles(o, c.getName());
             final List<String> fear = new ArrayList<>();
             final List<String> alarm = new ArrayList<>();
             for (final String p : partners(c.getName())) {
