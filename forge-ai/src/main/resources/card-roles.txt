@@ -1206,3 +1206,260 @@ Zhao, the Moon Slayer|creatura,minaccia,stax,stax-mana|
 Zirda, the Dawnwaker|creatura,minaccia|
 Zuran Orb|artefatto,cura|Aftermath Analyst;Lotus Cobra;Lumra, Bellow of the Woods;Shifting Woodland;Spelunking;Springheart Nantuko
 Zurgo Bellstriker|creatura,minaccia,velocita|
+Abandoned Air Temple|terra|
+Adarkar Wastes|terra|
+Ancient Den|artefatto,terra|
+Approach of the Second Sun|stregoneria,minaccia,cura|
+Arena of Glory|terra,mana,velocita|
+Arid Archway|terra,mana|
+Auntie's Hovel|terra|
+Axgard Cavalry|creatura,velocita|
+Badlands|terra|
+Barbarian Ring|terra,rimozione,danno-diretto|
+Battle Menu|istantaneo,rimozione,pedine,cura,utility|
+Battlefield Forge|terra|
+Bayou|terra|
+Beza, the Bounding Spring|creatura,minaccia,pesca,mana,pedine,cura|
+Blackcleave Cliffs|terra|
+Blazemire Verge|terra|
+Bleachbone Verge|terra|
+Blightstep Pathway|terra|
+Blinkmoth Well|terra|
+Blood Crypt|terra|
+Blooming Marsh|terra|
+Bogardan Hellkite|creatura,minaccia,rimozione,danno-diretto|
+Botanical Sanctum|terra|
+Branchloft Pathway|terra|
+Breeding Pool|terra|
+Bristling Backwoods|terra,danno-diretto|
+Brushland|terra|
+Buried Ruin|terra,ricorsione|
+Burning of Xinye|stregoneria,rimozione-di-massa|
+Castle Embereth|terra,utility|
+Castle Garenbrig|terra|
+Cathartic Reunion|stregoneria,pesca|
+Cinder Glade|terra|
+City of Brass|terra|
+City of Traitors|terra,mana|
+Clearwater Pathway|terra|
+Clifftop Retreat|terra|
+Combustible Gearhulk|creatura,artefatto,minaccia,pesca,danno-diretto|
+Command Beacon|terra,utility|
+Command Tower|terra|
+Commercial District|terra|
+Condemn|istantaneo,rimozione|
+Copperline Gorge|terra|
+Cragcrown Pathway|terra|
+Crumbling Vestige|terra|
+Crystal Vein|terra,mana|
+Daretti, Scrap Savant|planeswalker,minaccia,pesca,ricorsione,sacrificio|
+Darkbore Pathway|terra|
+Darkslick Shores|terra|
+Darksteel Citadel|artefatto,terra|
+Darksteel Juggernaut|creatura,artefatto,minaccia|
+Deathcap Glade|terra|
+Deep Space 9|artefatto,minaccia|
+Demand Answers|istantaneo,pesca,sacrificio|
+Demolition Field|terra,tutore|
+Deprive|istantaneo,counter|
+Deserted Beach|terra|
+Dormant Volcano|terra,mana|
+Dragonskull Summit|terra|
+Dreamroot Cascade|terra|
+Drowned Catacomb|terra|
+Dwarven Armorer|creatura,utility|
+Dwarven Bloodboiler|creatura,utility|
+Dwarven Ruins|terra,mana|
+Dáin Ironfoot|creatura,minaccia,utility|
+Echoing Deeps|terra|
+Eclipsed Realms|terra|
+Eiganjo Castle|terra,protezione|
+Eiganjo, Seat of the Empire|terra|
+Eldrazi Temple|terra,mana|
+Elegant Parlor|terra|
+Elminster|planeswalker,minaccia,pesca,mana,pedine|
+Exotic Orchard|terra|
+Farewell|stregoneria,hate,rimozione-di-massa|
+Fire Diamond|artefatto,mana|
+Fire-Lit Thicket|terra,mana|
+Flooded Grove|terra,mana|
+Floodfarm Verge|terra|
+Forest|terra|
+Fractured Identity|stregoneria,rimozione|
+Fíli and Kíli, Joyous|creatura,minaccia,mana|
+Gathering Place|terra|
+Glacial Fortress|terra|
+Gleaming Bastion|terra|
+Gloomlake Verge|terra|
+Godless Shrine|terra|
+Graven Cairns|terra,mana|
+Great Furnace|artefatto,terra|
+Grove of the Burnwillows|terra|
+Gruul Turf|terra,mana|
+Guildless Commons|terra,mana|
+Hall of Heliod's Generosity|terra|
+Hallowed Fountain|terra|
+Hammerheim|terra|
+Hashep Oasis|terra,sacrificio|
+Haunted Ridge|terra|
+Havenwood Battleground|terra,mana|
+Hedge Maze|terra|
+Hengegate Pathway|terra|
+Hickory Woodlot|terra,mana|
+High-Speed Hoverbike|artefatto,veicolo,minaccia,utility|
+Hinterland Harbor|terra|
+Hushwood Verge|terra|
+Inspiring Vantage|terra|
+Irrigated Farmland|terra,utility|
+Island|terra|
+Karplusan Forest|terra|
+Kessig Wolf Run|terra|
+Kozilek's Return|istantaneo,rimozione-di-massa|
+Lifecraft Engine|artefatto,veicolo,minaccia,utility|
+Llanowar Wastes|terra|
+Lotus Field|terra,mana|
+Lush Portico|terra|
+Mana Confluence|terra|
+Maze of Ith|terra|
+Meticulous Archive|terra|
+Minamo, School at Water's Edge|terra|
+Mistrise Village|terra|
+Mistveil Plains|terra|
+Monumental Henge|terra|
+Mountain|terra|
+Multiversal Passage|terra|
+Myr Battlesphere|creatura,artefatto,minaccia,pedine|
+Mystic Gate|terra,mana|
+Mystic Sanctuary|terra|
+Needleverge Pathway|terra|
+Ni'Var Science Academy|terra|
+Nimbus Maze|terra|
+Okina, Temple to the Grandfathers|terra|
+Otawara, Soaring City|terra|
+Overgrown Tomb|terra|
+Path of Ancestry|terra|
+Peat Bog|terra,mana|
+Pendelhaven|terra|
+Petrified Field|terra|
+Petrified Hamlet|terra|
+Phyrexian Dragon Engine|creatura,artefatto,minaccia,pesca|
+Phyrexian Tower|terra,mana,sacrificio|
+Plains|terra|
+Planar Nexus|terra|
+Plateau|terra|
+Prairie Stream|terra|
+Prismatic Lens|artefatto,mana|
+Pyroclasm|stregoneria,rimozione-di-massa|
+Quark's Bar|terra,danno-diretto|
+Radiant Fountain|terra,cura|
+Ramunap Ruins|terra,danno-diretto,sacrificio|
+Raucous Theater|terra|
+Razorverge Thicket|terra|
+Reckless Handling|stregoneria,tutore,danno-diretto|
+Reflecting Pool|terra|
+Restless Anchorage|terra,utility|
+Rishadan Port|terra|
+River of Tears|terra|
+Riverglide Pathway|terra|
+Riverpyre Verge|terra|
+Roiling Canopy|terra|
+Rootbound Crag|terra|
+Rubble Rouser|creatura,pesca,mana,danno-diretto|
+Rugged Highlands|terra,cura|
+Rugged Prairie|terra,mana|
+Ruins of Trokair|terra,mana|
+Sacred Foundry|terra|
+Sandstone Needle|terra,mana|
+Saprazzan Skerry|terra,mana|
+Savannah|terra|
+Scorched Ruins|terra,mana,sacrificio|
+Scrubland|terra|
+Sea Gate Restoration|stregoneria,pesca,mana|
+Seachrome Coast|terra|
+Seat of the Synod|artefatto,terra|
+Secluded Courtyard|terra|
+Secret Tunnel|terra|
+Shadowy Backstreet|terra|
+Shinka, the Bloodsoaked Keep|terra,utility|
+Shipwreck Marsh|terra|
+Shizo, Death's Storehouse|terra|
+Shrine of the Forsaken Gods|terra,mana|
+Simic Growth Chamber|terra,mana|
+Slagwoods Bridge|artefatto,terra|
+Smoldering Marsh|terra|
+Smuggler's Copter|artefatto,veicolo,minaccia,pesca|
+Snow-Covered Forest|terra|
+Snow-Covered Island|terra|
+Snow-Covered Mountain|terra|
+Snow-Covered Plains|terra|
+Snow-Covered Swamp|terra|
+Sodden Verdure|terra|
+Spine of Ish Sah|artefatto,rimozione|
+Spirebluff Canal|terra|
+Split Up|stregoneria,rimozione-di-massa|
+Spymaster's Vault|terra|
+Starting Town|terra|
+Steam Vents|terra|
+Stomping Ground|terra|
+Stormcarved Coast|terra|
+Sulfur Falls|terra|
+Sulfurous Springs|terra|
+Summon: Bahamut|creatura,incantesimo,minaccia,rimozione,pesca,danno-diretto|
+Sunbillow Verge|terra|
+Sundown Pass|terra|
+Sunken Citadel|terra,mana|
+Sunken Ruins|terra,mana|
+Sunpetal Grove|terra|
+Sunscorched Desert|terra,danno-diretto|
+Sunset Revelry|stregoneria,pesca,pedine,cura|
+Survivors' Encampment|terra|
+Svyelunite Temple|terra,mana|
+Swamp|terra|
+Taiga|terra|
+Takenuma, Abandoned Mire|terra|
+Talon Gates of Madara|terra,utility|
+Teferi, Hero of Dominaria|planeswalker,minaccia,rimozione,pesca,mana|
+Temple Garden|terra|
+Temple of Abandon|terra|
+Temple of the False God|terra,mana|
+Temporal Mastery|stregoneria,utility|
+Terminus|stregoneria,utility|
+The Misty Mountains Cold|incantesimo,minaccia,mana,pedine|
+The Unicomplex|terra|
+The Wandering Emperor|planeswalker,minaccia,rimozione,pedine,cura|
+Theorist's Sanctum|terra|
+Thornspire Verge|terra|
+Thundering Falls|terra|
+Tower of the Magistrate|terra|
+Training Compound|terra|
+Trash for Treasure|stregoneria,ricorsione,sacrificio|
+Tree of Tales|artefatto,terra|
+Tropical Island|terra|
+Tundra|terra|
+Twilight Mire|terra,mana|
+U.S.S. Enterprise-D, Galaxy-Class|artefatto,minaccia,pesca|
+Unclaimed Territory|terra|
+Undercity Sewers|terra|
+Underground Mortuary|terra|
+Underground River|terra|
+Underground Sea|terra|
+Unexpected Windfall|istantaneo,pesca,mana,pedine|
+Unexpectedly Absent|istantaneo,rimozione|
+Urborg, Tomb of Yawgmoth|terra|
+Urza's Mine|terra,mana|
+Urza's Power Plant|terra,mana|
+Urza's Tower|terra,mana|
+Valakut, the Molten Pinnacle|terra,rimozione,danno-diretto|
+Vault of Whispers|artefatto,terra|
+Vesuva|terra|
+Volcanic Island|terra|
+Voltage Surge|istantaneo,rimozione,sacrificio|
+Wastes|terra|
+Wastewood Verge|terra|
+Watery Grave|terra|
+Wheel of Fortune|stregoneria,pesca,scarto|
+Wildfire|stregoneria,rimozione-di-massa|
+Willowrush Verge|terra|
+Yavimaya Coast|terra|
+Yavimaya, Cradle of Growth|terra|
+Óin the Brave|creatura,pesca|
