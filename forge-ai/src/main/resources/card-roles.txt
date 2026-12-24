@@ -5,7 +5,7 @@ Abhorrent Oculus|creatura,minaccia|
 Abrade|istantaneo,rimozione|
 Abrupt Decay|istantaneo,rimozione,protezione|
 Absolute Law|incantesimo,protezione|
-Abstergo Entertainment|terra,utility|
+Abstergo Entertainment|terra,ricorsione|
 Abundant Countryside|terra,utility|
 Accursed Marauder|creatura,rimozione-di-massa|
 Acererak the Archlich|creatura,minaccia,pedine|Aluren
@@ -15,23 +15,23 @@ Adventuring Gear|artefatto,equip,utility|
 Aerid Konstrari|creatura,minaccia,mana,pedine|
 Aether Spellbomb|artefatto,rimozione,pesca|
 Aftermath Analyst|creatura,minaccia,ricorsione|Lotus Cobra;Shifting Woodland;Spelunking;Sylvan Safekeeper;Zuran Orb
-Agatha's Soul Cauldron|artefatto,stax|
-Agent of Treachery|creatura,rimozione,pesca|
+Agatha's Soul Cauldron|artefatto,hate|
+Agent of Treachery|creatura,minaccia,rimozione,pesca|
 Agna Qel'a|terra,utility|
 Ajani Unrelenting|planeswalker,minaccia,rimozione-di-massa,pesca,pedine|
 Ajani's Anguish|incantesimo,rimozione,danno-diretto|
-Ajani, Nacatl Pariah|creatura,pedine|
+Ajani, Nacatl Pariah|creatura,rimozione,pedine,danno-diretto|
 Akki Coalflinger|creatura|
 All That Glitters|incantesimo,aura,utility|
 Allosaurus Shepherd|creatura|
-Aluren|incantesimo,minaccia,velocita|Acererak the Archlich
+Aluren|incantesimo,velocita|Acererak the Archlich
 Aminatou, the Fateshifter|planeswalker,minaccia,rimozione,pesca|
 Amulet of Vigor|artefatto,mana|
 Ancient Cornucopia|artefatto,mana|
 Angel of Indemnity|creatura,minaccia,pedine,ricorsione,cura,velocita|
 Anger|creatura,velocita|
 Anim Pakal, Thousandth Moon|creatura,pedine|
-Animate Dead|incantesimo,aura,minaccia|Abdel Adrian, Gorion's Ward
+Animate Dead|incantesimo,aura,utility|Abdel Adrian, Gorion's Ward
 Anointed Peacekeeper|creatura,minaccia,stax|
 Anthropological Mission|incantesimo,pesca|
 Anticausal Vestige|creatura,minaccia,pesca|
@@ -42,17 +42,17 @@ Arbor Elf|creatura|
 Arboreal Grazer|creatura,blocco|
 Arc Trail|stregoneria,rimozione,danno-diretto|
 Arcane Signet|artefatto,mana|
-Arcbound Ravager|creatura,artefatto,minaccia,sacrificio|Emry, Lurker of the Loch;Sewer-veillance Cam;Urza, Lord High Artificer
+Arcbound Ravager|creatura,artefatto,sacrificio|Emry, Lurker of the Loch;Sewer-veillance Cam;Urza, Lord High Artificer
 Archdruid's Charm|istantaneo,rimozione,tutore|
 Archivist of Oghma|creatura,pesca,cura|
 Archmage's Charm|istantaneo,rimozione,counter,pesca|
 Archon of Cruelty|creatura,minaccia,rimozione,pesca|
 Archon of Emeria|creatura,stax|
 Arcum's Astrolabe|artefatto,pesca,mana|
-Ardoz, Cobbler of War|creatura,pedine|
-Arid Mesa|terra,utility|
+Ardoz, Cobbler of War|creatura,minaccia,pedine|
+Arid Mesa|terra,tutore|
 Armageddon|stregoneria,rimozione-di-massa|
-Ash Barrens|terra,tutore,utility|
+Ash Barrens|terra,tutore|
 Ashen Rider|creatura,minaccia,rimozione|
 Asmoranomardicadaistinaculdacar|creatura,minaccia,tutore,sacrificio|
 Assembly Specialist|creatura,artefatto,pedine|
@@ -65,19 +65,19 @@ Aven Interrupter|creatura,minaccia,stax|
 Aven Mindcensor|creatura|
 Avengers Disassembled|stregoneria,rimozione-di-massa|
 Awaken the Woods|stregoneria,pedine|
-Azusa, Lost but Seeking|creatura,minaccia|Conduit of Worlds;Crucible of Worlds;Glacial Chasm;Life from the Loam;Ramunap Excavator
+Azusa, Lost but Seeking|creatura|Conduit of Worlds;Crucible of Worlds;Glacial Chasm;Life from the Loam;Ramunap Excavator
 Ba Sing Se|terra,utility|
-Bad River|terra,utility|
+Bad River|terra,tutore|
 Badgermole Cub|creatura,minaccia|
 Bag of Holding|artefatto,pesca|
 Baleful Strix|creatura,artefatto,pesca|
-Bant Panorama|terra,utility|
+Bant Panorama|terra,tutore|
 Bard Class|incantesimo,pesca|
-Barkform Harvester|creatura,artefatto,minaccia|Clock of Omens;Magda, Brazen Outlaw
+Barkform Harvester|creatura,artefatto|Clock of Omens;Magda, Brazen Outlaw
 Barren Moor|terra,utility|
 Barrowgoyf|creatura,minaccia,cura|
-Basalt Monolith|artefatto,minaccia,stax,mana|Forensic Gadgeteer
-Battle Cry Goblin|creatura,minaccia,pedine|
+Basalt Monolith|artefatto,mana|Forensic Gadgeteer
+Battle Cry Goblin|creatura,minaccia,pedine,velocita|
 Battle Hymn|istantaneo,mana|
 Battle Squadron|creatura|
 Battle-Rattle Shaman|creatura|
@@ -89,7 +89,7 @@ Benevolent Blessing|incantesimo,aura,protezione|
 Benevolent Bodyguard|creatura,protezione|
 Berserk|istantaneo,utility|
 Berserkers' Onslaught|incantesimo,utility|
-Beseech the Mirror|stregoneria,minaccia,tutore|
+Beseech the Mirror|stregoneria,minaccia,tutore,sacrificio|
 Birds of Paradise|creatura,mana|
 Birthing Pod|artefatto,tutore,sacrificio|
 Bitter Triumph|istantaneo,rimozione|
@@ -98,54 +98,54 @@ Blade Splicer|creatura,pedine|
 Blasphemous Act|stregoneria,rimozione-di-massa,mana|
 Blast Zone|terra,utility|
 Blind Obedience|incantesimo,stax,cura|
-Blinkmoth Nexus|terra,utility|
+Blinkmoth Nexus|terra|
 Blisterstick Shaman|creatura,rimozione,danno-diretto|
 Bloodfire Dwarf|creatura,rimozione-di-massa|
 Bloodghast|creatura,minaccia,ricorsione|
 Bloodmark Mentor|creatura|
 Bloodsoaked Champion|creatura,minaccia,ricorsione|
-Bloodstained Mire|terra,utility|
+Bloodstained Mire|terra,tutore|
 Bloodtithe Harvester|creatura,minaccia,rimozione,pesca,pedine|
 Blossoming Defense|istantaneo,protezione|
 Blossoming Tortoise|creatura,minaccia,ricorsione|
 Blue Elemental Blast|istantaneo,counter|
 Boggart Cursecrafter|creatura,danno-diretto|
 Boggart Shenanigans|incantesimo,danno-diretto|
-Boggart Trawler|creatura,minaccia,stax,mana|
+Boggart Trawler|creatura,minaccia,stax,hate,mana|
 Bojuka Bog|terra,utility|
 Bolg's Company|creatura,minaccia,mana,sacrificio|
 Boltwave|stregoneria,danno-diretto|
 Bomat Courier|creatura,artefatto|
-Bone Shards|stregoneria,rimozione|
+Bone Shards|stregoneria,rimozione,sacrificio|
 Bonecrusher Giant|creatura,minaccia,rimozione,danno-diretto|
 Boreal Druid|creatura,mana|
 Boros Charm|istantaneo,protezione,danno-diretto,utility|
 Boros Signet|artefatto,mana|
 Boseiju, Who Endures|terra,utility|
-Bottle-Cap Blast|istantaneo,rimozione,mana,danno-diretto|
+Bottle-Cap Blast|istantaneo,rimozione,mana,pedine,danno-diretto|
 Brain Freeze|istantaneo,minaccia|
 Brainstorm|istantaneo,pesca|
 Brainsurge|istantaneo,pesca|
 Brash Taunter|creatura,rimozione,danno-diretto|
 Brave the Elements|istantaneo,protezione|
 Brazen Borrower|creatura,minaccia,rimozione|
-Breeches, Eager Pillager|creatura,minaccia,pesca,mana|
+Breeches, Eager Pillager|creatura,minaccia,pesca,mana,pedine|
 Bridgeworks Battle|stregoneria,rimozione,mana|
 Brightglass Gearhulk|creatura,artefatto,minaccia,tutore|
 Brightstone Ritual|istantaneo,mana|
 Brigid, Clachan's Heart|creatura,minaccia,pedine|
 Brilliant Wings|incantesimo,aura,protezione|
 Bristly Bill, Spine Sower|creatura|
-Broadside Bombardiers|creatura,sacrificio|
-Brokers Hideout|terra,cura,utility|Scale Up;Tifa Lockhart
+Broadside Bombardiers|creatura,minaccia,rimozione,danno-diretto,sacrificio|
+Brokers Hideout|terra,tutore,cura|Scale Up;Tifa Lockhart
 Brotherhood's End|stregoneria,rimozione-di-massa|
 Bubble Matrix|artefatto,protezione|
-Bucknard's Everfull Purse|artefatto,mana|
+Bucknard's Everfull Purse|artefatto,mana,pedine|
 Burgeoning|incantesimo,mana|
 Buried Alive|stregoneria,tutore|
 Burrenton Forge-Tender|creatura|
 Burst Lightning|istantaneo,rimozione,danno-diretto|
-Cabaretti Courtyard|terra,cura,utility|Scale Up;Tifa Lockhart
+Cabaretti Courtyard|terra,tutore,cura|Scale Up;Tifa Lockhart
 Cactus Preserve|terra,utility|
 Candelabra of Tawnos|artefatto,mana|
 Candy Trail|artefatto,pesca,cura|
@@ -163,7 +163,7 @@ Cataclysm|stregoneria,rimozione-di-massa|
 Caterwauling Boggart|creatura|
 Cathar Commando|creatura,minaccia,rimozione|
 Cathar's Shield|artefatto,equip,utility|
-Cathedral Membrane|creatura,artefatto,blocco,rimozione|
+Cathedral Membrane|creatura,artefatto,rimozione,blocco|
 Caustic Bronco|creatura,minaccia,pesca|
 Cemetery Gatekeeper|creatura,danno-diretto|
 Chain Lightning|stregoneria,rimozione,danno-diretto|
@@ -186,17 +186,17 @@ City of Solitude|incantesimo,stax|
 Claim // Fame|stregoneria,ricorsione,utility|
 Claim the Kingdom|incantesimo,protezione|
 Claws of Gix|artefatto,sacrificio,cura|
-Cling to Dust|istantaneo,stax,pesca,ricorsione,cura|
+Cling to Dust|istantaneo,hate,pesca,ricorsione,cura|
 Clock of Omens|artefatto,minaccia,stax|Barkform Harvester;Magda, Brazen Outlaw;Roaming Throne;Universal Automaton
 Cloud, Midgar Mercenary|creatura,tutore|
 Clown Car|artefatto,veicolo,pedine|
 Coalition Relic|artefatto,mana|
 Codex Shredder|artefatto,minaccia,ricorsione|
 Colossal Skyturtle|creatura,incantesimo,minaccia,rimozione,ricorsione|
-Conduit of Worlds|artefatto,minaccia,stax|Azusa, Lost but Seeking;Glacial Chasm
+Conduit of Worlds|artefatto,stax|Azusa, Lost but Seeking;Glacial Chasm
 Consider|istantaneo,pesca|
 Consign to Memory|istantaneo,minaccia,counter|
-Conspicuous Snoop|creatura,minaccia|Goblin Recruiter;Kiki-Jiki, Mirror Breaker;Mogg Fanatic;Torch Courier
+Conspicuous Snoop|creatura,minaccia,pesca|Goblin Recruiter;Kiki-Jiki, Mirror Breaker;Mogg Fanatic;Torch Courier
 Constant Mists|istantaneo,protezione|
 Consult the Star Charts|istantaneo,pesca|
 Contagion|istantaneo,rimozione|
@@ -213,22 +213,22 @@ Court of Garenbrig|incantesimo,minaccia|
 Creeping Tar Pit|terra,utility|
 Crimson Acolyte|creatura,protezione|
 Crop Rotation|istantaneo,mana|
-Crucible of Worlds|artefatto,minaccia|Azusa, Lost but Seeking;Exploration;Glacial Chasm
+Crucible of Worlds|artefatto,ricorsione|Azusa, Lost but Seeking;Exploration;Glacial Chasm
 Cryptic Caves|terra,utility|
 Cryptic Command|istantaneo,rimozione,counter,pesca|
 Crystal Barricade|creatura,artefatto,protezione,blocco|
 Cult Conscript|creatura,minaccia,stax,ricorsione|
 Cultivate|stregoneria,mana|
 Curate|istantaneo,pesca|
-Currency Converter|artefatto,pesca,mana|
+Currency Converter|artefatto,pesca,mana,pedine|
 Curse of Silence|incantesimo,aura,stax,pesca|
 Cut Down|istantaneo,rimozione|
 Cyclonic Rift|istantaneo,rimozione|
 Damn|stregoneria,rimozione,protezione|
-Dance of the Dead|incantesimo,aura,minaccia,stax,utility|Abdel Adrian, Gorion's Ward
+Dance of the Dead|incantesimo,aura,stax,utility|Abdel Adrian, Gorion's Ward
 Dark Depths|terra,utility|
 Darksteel Mutation|incantesimo,aura,rimozione|
-Dauthi Voidwalker|creatura,minaccia,stax|
+Dauthi Voidwalker|creatura,minaccia,hate|
 Day of Judgment|stregoneria,rimozione-di-massa|
 Daybreak Coronet|incantesimo,aura,cura,utility|
 Daze|istantaneo,counter|
@@ -236,18 +236,18 @@ Deadpool, Trading Card|creatura,minaccia,pesca|
 Deathrite Shaman|creatura,rimozione,mana,cura|
 Deep-Cavern Bat|creatura,scarto,cura|
 Defend the Rider|istantaneo,protezione,pedine|
-Defense Grid|artefatto,stax,protezione|
+Defense Grid|artefatto,stax|
 Delighted Halfling|creatura,mana|
 Delney, Streetwise Lookout|creatura|
-Demonic Consultation|istantaneo,minaccia,rimozione-di-massa|Jace, Wielder of Mysteries
+Demonic Consultation|istantaneo,rimozione-di-massa|Jace, Wielder of Mysteries
 Demonic Counsel|stregoneria,tutore|
 Demonic Tutor|stregoneria,tutore|
-Den of the Bugbear|terra,utility|
+Den of the Bugbear|terra,minaccia,pedine|
 Desperate Ritual|istantaneo,mana|
 Detective's Phoenix|creatura,incantesimo,utility|
-Devoted Druid|creatura,minaccia,mana|Swift Reconfiguration
-Diabolic Intent|stregoneria,tutore|
-Disciple of Freyalise|creatura,stax,pesca,mana,cura|
+Devoted Druid|creatura,mana|Swift Reconfiguration
+Diabolic Intent|stregoneria,tutore,sacrificio|
+Disciple of Freyalise|creatura,minaccia,stax,pesca,mana,sacrificio,cura|
 Dismember|istantaneo,rimozione|
 Dispatch|istantaneo,rimozione|
 Disruptor Flute|artefatto,stax|
@@ -256,48 +256,48 @@ Doctor Doom, Unrivaled|creatura,minaccia,pesca,cura|
 Dog Umbra|incantesimo,aura,stax|
 Domri, Anarch of Bolas|planeswalker,minaccia,rimozione,protezione,mana|
 Doorkeeper Thrull|creatura|
-Dori, Bearer of Friends|creatura,minaccia,mana|
+Dori, Bearer of Friends|creatura,minaccia,mana,pedine|
 Dovin's Veto|istantaneo,counter,protezione|
 Dragon Fodder|stregoneria,pedine|
 Dragon's Rage Channeler|creatura|
-Dragon-Cursed Halls|terra,utility|
-Drannith Magistrate|creatura,stax|
+Dragon-Cursed Halls|terra,pedine|
+Drannith Magistrate|creatura,stax,protezione|
 Dream Halls|incantesimo,minaccia|
 Dream's Grip|istantaneo,utility|
 Dress Down|incantesimo,pesca|
-Dropkick Bomber|creatura|
+Dropkick Bomber|creatura,minaccia,utility|
 Drown in the Loch|istantaneo,rimozione,counter|
 Dryad Arbor|creatura,terra|
 Dryad of the Ilysian Grove|creatura,incantesimo,mana|
 Dualcaster Mage|creatura,minaccia|Ephemerate
 Duress|stregoneria,scarto|
-Dusk Rose Reliquary|artefatto,rimozione|
-Dust Bowl|terra,sacrificio,utility|
+Dusk Rose Reliquary|artefatto,rimozione,sacrificio|
+Dust Bowl|terra,utility|
 Dwarven Grunt|creatura|
-Dwarven Mauler|creatura,minaccia|
-Dwarven Mine|terra,utility|
+Dwarven Mauler|creatura|
+Dwarven Mine|terra,pedine|
 Dwarven Scorcher|creatura,rimozione|
 Dwarven Trader|creatura|
 Eagles of the North|creatura,minaccia,tutore|
 Earthbender Ascension|incantesimo,mana|
-Earthcraft|incantesimo,minaccia,stax|The Unbeatable Squirrel Girl
+Earthcraft|incantesimo,stax|The Unbeatable Squirrel Girl
 Eidolon of the Great Revel|creatura,incantesimo,danno-diretto|
 Eladamri's Call|istantaneo,tutore|
-Eldritch Evolution|stregoneria,tutore|
+Eldritch Evolution|stregoneria,tutore,sacrificio|
 Eldritch Immunity|istantaneo,protezione|
 Elite Spellbinder|creatura,minaccia,stax,scarto|
 Ellie, Brick Master|creatura,minaccia|
 Ellie, Vengeful Hunter|creatura,minaccia,protezione,danno-diretto,sacrificio|
-Elven Passage|terra,utility|
+Elven Passage|terra,tutore|
 Elves of Deep Shadow|creatura,mana|
 Elvish Mystic|creatura,mana|
-Elvish Reclaimer|creatura,mana,sacrificio|
+Elvish Reclaimer|creatura,mana|
 Elvish Spirit Guide|creatura,mana|
 Embercleave|artefatto,equip,mana,utility|
 Emberheart Challenger|creatura,minaccia,pesca|
 Embiggen|istantaneo,utility|
 Emeritus of Abundance|creatura,minaccia|
-Emperor of Bones|creatura,minaccia,stax,velocita|
+Emperor of Bones|creatura,minaccia,hate,velocita|
 Empty the Warrens|stregoneria,minaccia,pedine|
 Emrakul, the Exigent Doom|creatura,minaccia,stax,mana|
 Emrakul, the Promised End|creatura,minaccia,rimozione,mana|
@@ -310,12 +310,12 @@ Engulf the Shore|istantaneo,rimozione-di-massa|
 Enlightened Tutor|istantaneo,tutore|
 Enslaved Dwarf|creatura|
 Ensnaring Bridge|artefatto,stax|
-Enterprising Scallywag|creatura,mana|
+Enterprising Scallywag|creatura,mana,pedine|
 Entish Restoration|istantaneo,mana|
 Environmental Scientist|creatura,tutore|
 Ephemerate|istantaneo,minaccia,rimozione|Dualcaster Mage
 Erode|istantaneo,rimozione|
-Escape Tunnel|terra,utility|Scale Up;Tifa Lockhart
+Escape Tunnel|terra,tutore|Scale Up;Tifa Lockhart
 Escape to the Wilds|stregoneria,pesca,mana|
 Esper Sentinel|creatura,artefatto,pesca|
 Essence Reliquary|artefatto,protezione|
@@ -325,24 +325,24 @@ Ethersworn Canonist|creatura,artefatto,stax|
 Evacuation|istantaneo,rimozione-di-massa|
 Evasive Action|istantaneo,counter|
 Everflowing Chalice|artefatto,mana|
-Evolving Wilds|terra,utility|
+Evolving Wilds|terra,tutore|
 Exhaustion|stregoneria,stax|
 Expedition Map|artefatto,tutore|
-Exploration|incantesimo,minaccia,mana|Crucible of Worlds;Glacial Chasm;Ramunap Excavator
+Exploration|incantesimo,mana|Crucible of Worlds;Glacial Chasm;Ramunap Excavator
 Exploration Broodship|artefatto,mana|
 Explore|stregoneria,pesca,mana|
 Exquisite Firecraft|stregoneria,rimozione,protezione,danno-diretto|
 Extraction Specialist|creatura,minaccia,stax,ricorsione,cura|
 Extraplanar Lens|artefatto,minaccia,rimozione|
 Exuberant Fuseling|creatura|
-Eye of Ugin|terra,tutore,utility|
-Fable of the Mirror-Breaker|incantesimo,mana,velocita|
-Fabled Passage|terra,utility|Scale Up;Tifa Lockhart
+Eye of Ugin|terra,tutore|
+Fable of the Mirror-Breaker|incantesimo,minaccia,pesca,mana,pedine|
+Fabled Passage|terra,tutore|Scale Up;Tifa Lockhart
 Fact or Fiction|istantaneo,pesca|
 Fading Hope|istantaneo,rimozione|
-Faerie Macabre|creatura,stax|
+Faerie Macabre|creatura,hate|
 Faerie Mastermind|creatura,minaccia,pesca|
-Faithless Looting|stregoneria,pesca,ricorsione|
+Faithless Looting|stregoneria,pesca|
 Faithless Salvaging|istantaneo,minaccia,pesca|
 Fanatic of Rhonas|creatura,mana,pedine|
 Fanatical Firebrand|creatura,rimozione,danno-diretto|
@@ -355,41 +355,41 @@ Feather of Flight|incantesimo,aura,pesca,utility|
 Feldon, Ronom Excavator|creatura,minaccia|
 Fell the Profane|istantaneo,rimozione,mana|
 Field of Ruin|terra,utility|
-Fiery Confluence|stregoneria,rimozione-di-massa,danno-diretto|
+Fiery Confluence|stregoneria,rimozione-di-massa,rimozione,danno-diretto|
 Fiery Islet|terra,utility|
 Fiery Temper|istantaneo,rimozione,danno-diretto|
 Final Fortune|istantaneo,utility|
 Finale of Devastation|stregoneria,tutore,utility|
 Finale of Promise|stregoneria,ricorsione|
-Fire // Ice|istantaneo,rimozione,pesca|
+Fire // Ice|istantaneo,rimozione,pesca,danno-diretto|
 Fire Nation Occupation|incantesimo,minaccia,mana,pedine|
-Fireblast|istantaneo,rimozione,danno-diretto|
-Flagstones of Trokair|terra,utility|
+Fireblast|istantaneo,rimozione,danno-diretto,sacrificio|
+Flagstones of Trokair|terra,tutore|
 Flame Slash|stregoneria,rimozione|
-Flare of Denial|istantaneo,counter|
-Flare of Duplication|istantaneo,minaccia|
-Flare of Fortitude|istantaneo,protezione|
-Flare of Malice|istantaneo,rimozione|
+Flare of Denial|istantaneo,counter,sacrificio|
+Flare of Duplication|istantaneo,minaccia,sacrificio|
+Flare of Fortitude|istantaneo,protezione,sacrificio|
+Flare of Malice|istantaneo,rimozione,sacrificio|
 Flash|istantaneo,minaccia|
 Flayer of Loyalties|creatura,minaccia,rimozione,velocita|
 Flickering Ward|incantesimo,aura,protezione|
 Flickerwisp|creatura,minaccia,rimozione|
-Flood Plain|terra,utility|
-Flooded Strand|terra,utility|
+Flood Plain|terra,tutore|
+Flooded Strand|terra,tutore|
 Floodpits Drowner|creatura,stax|
 Flowering of the White Tree|incantesimo,utility|
 Force Spike|istantaneo,counter|
 Force of Negation|istantaneo,counter|
-Forensic Gadgeteer|creatura,minaccia,pesca,pedine|Basalt Monolith
+Forensic Gadgeteer|creatura,pesca,pedine|Basalt Monolith
 Forgotten Cave|terra,utility|
-Forked Bolt|stregoneria,rimozione|
+Forked Bolt|stregoneria,rimozione,danno-diretto|
 Formidable Speaker|creatura,tutore|
 Forsaken Miner|creatura,minaccia,ricorsione|
 Forth Eorlingas!|stregoneria,pedine|
-Fountainport|terra,sacrificio,utility|
+Fountainport|terra,pedine,sacrificio|
 Frantic Search|istantaneo,pesca,mana|
 Frenzied Baloth|creatura,minaccia|
-Frostwalk Bastion|terra,utility|
+Frostwalk Bastion|terra,blocco|
 Fury|creatura,minaccia,rimozione|
 Fyndhorn Elves|creatura,mana|
 Galactus, Devourer of Worlds|creatura,minaccia,rimozione|
@@ -399,10 +399,10 @@ Galvanic Discharge|istantaneo,rimozione|
 Gamble|stregoneria,tutore|
 Garland, Knight of Cornelia|creatura,minaccia,ricorsione|
 Gather Courage|istantaneo,utility|
-Gau, Feral Youth|creatura,minaccia|
+Gau, Feral Youth|creatura,minaccia,danno-diretto|
 Geist of Saint Traft|creatura,minaccia,pedine|
-Gemstone Caverns|terra,utility|
-General Kreat, the Boltbringer|creatura,pedine,danno-diretto|
+Gemstone Caverns|terra|
+General Kreat, the Boltbringer|creatura,minaccia,pedine,danno-diretto|
 Generous Ent|creatura,minaccia,tutore,pedine,cura|
 Genesis Device|artefatto,mana|
 Geosurge|stregoneria,mana|
@@ -411,51 +411,51 @@ Get Out|istantaneo,counter|
 Ghor-Clan Rampager|creatura,minaccia|
 Ghost Lantern|artefatto,equip,ricorsione|
 Ghost Quarter|terra,utility|
-Ghost Vacuum|artefatto,stax|
-Ghostfire Slice|istantaneo,rimozione,mana,danno-diretto|
+Ghost Vacuum|artefatto,hate|
+Ghostfire Slice|istantaneo,rimozione,danno-diretto|
 Gideon's Memorial|artefatto,rimozione,mana|
 Gift of Granite|incantesimo,aura,utility|
 Gigadrowse|istantaneo,minaccia|
 Gilded Drake|creatura,minaccia|
-Gingerbread Cabin|terra,cura,utility|
+Gingerbread Cabin|terra,cura|
 Gitaxian Probe|stregoneria,pesca,scarto|
 Giver of Runes|creatura,protezione|
 Glacial Chasm|terra|Azusa, Lost but Seeking;Conduit of Worlds;Crucible of Worlds;Exploration;Icetill Explorer;Life from the Loam;Oracle of Mul Daya;Ramunap Excavator
 Glarb, Calamity's Augur|creatura,pesca|
 Glass Casket|artefatto,rimozione|
-Gleaming Barrier|creatura,artefatto,blocco,mana|
+Gleaming Barrier|creatura,artefatto,blocco,mana,pedine|
 Glimmer Lens|artefatto,equip,pesca,pedine|
 Glimpse the Impossible|stregoneria,pesca,mana,pedine|
-Glorious Decay|istantaneo,stax,rimozione,pesca|
+Glorious Decay|istantaneo,hate,rimozione,pesca|
 Goblin Anarchomancer|creatura,mana|
 Goblin Blast-Runner|creatura|
-Goblin Bombardment|incantesimo,minaccia,rimozione,danno-diretto,sacrificio|Metallic Mimic
+Goblin Bombardment|incantesimo,rimozione,danno-diretto,sacrificio|Metallic Mimic
 Goblin Bushwhacker|creatura|
-Goblin Chieftain|creatura,minaccia|Krenko, Mob Boss;Skirk Prospector
-Goblin Chirurgeon|creatura,minaccia,sacrificio|Metallic Mimic;Putrid Goblin
+Goblin Chieftain|creatura,minaccia,velocita,utility|Krenko, Mob Boss;Skirk Prospector
+Goblin Chirurgeon|creatura,protezione,sacrificio|Metallic Mimic;Putrid Goblin
 Goblin Cratermaker|creatura,rimozione|
 Goblin Engineer|creatura,tutore,ricorsione,sacrificio|
 Goblin Guide|creatura,minaccia|
 Goblin Instigator|creatura,pedine|
-Goblin King|creatura|
-Goblin Lackey|creatura|
+Goblin King|creatura,minaccia,utility|
+Goblin Lackey|creatura,minaccia|
 Goblin Matron|creatura,tutore|
-Goblin Piledriver|creatura|
+Goblin Piledriver|creatura,minaccia|
 Goblin Rabblemaster|creatura,minaccia,pedine|
-Goblin Recruiter|creatura,minaccia,tutore|Conspicuous Snoop;Kiki-Jiki, Mirror Breaker;Mogg Fanatic;Torch Courier
+Goblin Recruiter|creatura,tutore|Conspicuous Snoop;Kiki-Jiki, Mirror Breaker;Mogg Fanatic;Torch Courier
 Goblin Ringleader|creatura,pesca|
 Goblin Sharpshooter|creatura,stax,rimozione,danno-diretto|
-Goblin Sledder|creatura,minaccia,sacrificio|Metallic Mimic;Putrid Goblin
+Goblin Sledder|creatura,sacrificio|Metallic Mimic;Putrid Goblin
 Goblin Trashmaster|creatura,rimozione,sacrificio|
 Goblin War Drums|incantesimo,utility|
 Goblin War Strike|stregoneria,danno-diretto|
-Goblin Warchief|creatura,minaccia,mana|Krenko, Mob Boss;Skirk Prospector
-Goblin Welder|creatura|
-Gogo, Mysterious Mime|creatura|
+Goblin Warchief|creatura,minaccia,mana,velocita|Krenko, Mob Boss;Skirk Prospector
+Goblin Welder|creatura,minaccia,ricorsione,sacrificio|
+Gogo, Mysterious Mime|creatura,minaccia,velocita|
 Gornog, the Red Reaper|creatura|
-Goro-Goro, Disciple of Ryusei|creatura,minaccia,pedine,velocita|
-Grafdigger's Cage|artefatto,stax|
-Grand Abolisher|creatura,stax|
+Goro-Goro, Disciple of Ryusei|creatura,pedine,velocita|
+Grafdigger's Cage|artefatto,stax,protezione|
+Grand Abolisher|creatura,stax,protezione|
 Gravecrawler|creatura,minaccia|
 Greasewrench Goblin|creatura,minaccia|
 Green Sun's Zenith|stregoneria,tutore|
@@ -464,19 +464,19 @@ Grief|creatura,minaccia,scarto|
 Grim Initiate|creatura,pedine|
 Grindstone|artefatto,minaccia|Painter's Servant
 Griselbrand|creatura,minaccia,pesca,cura|
-Grist, the Hunger Tide|planeswalker,minaccia,rimozione,pedine|
+Grist, the Hunger Tide|planeswalker,minaccia,rimozione,pedine,sacrificio|
 Ground Assault|stregoneria,rimozione|
 Groundswell|istantaneo,utility|
 Growth Spiral|istantaneo,pesca|
 Gryff's Boon|incantesimo,aura,ricorsione,utility|
 Guide of Souls|creatura,cura|
-Gut, True Soul Zealot|creatura,pedine|
+Gut, True Soul Zealot|creatura,pedine,sacrificio|
 Hall of Echoes|terra,utility|
 Hall of Gemstone|incantesimo,stax|
 Hall of Storm Giants|terra,utility|
 Hapatra's Mark|istantaneo,protezione|
 Harbinger of the Seas|creatura,stax|
-Hardlight Containment|incantesimo,aura,rimozione|
+Hardlight Containment|incantesimo,aura,rimozione,protezione|
 Harried Spearguard|creatura,pedine|
 Hawkeye, Master Marksman|creatura,pesca,danno-diretto|
 Haywire Mite|creatura,artefatto,rimozione,cura|
@@ -484,23 +484,23 @@ Headliner Scarlett|creatura,minaccia|
 Heart of Ramos|artefatto,mana|
 Heartwood Crafter|creatura,mana,pedine|
 Hellkite Courser|creatura,minaccia,velocita|
-Hellraiser Goblin|creatura,velocita|
+Hellraiser Goblin|creatura,minaccia,velocita|
 Helm of Obedience|artefatto,minaccia|Rest in Peace
 Helping Hand|stregoneria,ricorsione|
 Herd Heirloom|artefatto,pesca,mana|
 Hero of Iroas|creatura,mana|
-Hexing Squelcher|creatura|
+Hexing Squelcher|creatura,protezione|
 High Tide|istantaneo,mana|
 Hired Claw|creatura,danno-diretto|
 Hive of the Eye Tyrant|terra,utility|
-Hobbit Hole|terra,utility|
-Hobgoblin Bandit Lord|creatura|
+Hobbit Hole|terra,tutore|
+Hobgoblin Bandit Lord|creatura,minaccia,rimozione,danno-diretto,utility|
 Hogaak, Arisen Necropolis|creatura,minaccia|
 Hope of Ghirapur|creatura,artefatto,stax|
 Hordeling Outburst|stregoneria,pedine|
 Horizon of Progress|terra,utility|
-Howlsquad Heavy|creatura,mana,pedine|
-Hullbreacher|creatura,minaccia,pesca,mana|
+Howlsquad Heavy|creatura,minaccia,mana,pedine,velocita|
+Hullbreacher|creatura,minaccia,pesca,mana,pedine|
 Hushbringer|creatura,cura|
 Hydroblast|istantaneo,rimozione,counter|
 Hyena Umbra|incantesimo,aura,utility|
@@ -509,16 +509,16 @@ Ichor Wellspring|artefatto,pesca|
 Idolized|incantesimo,aura,utility|
 Ignoble Hierarch|creatura,mana|
 Illuminator Virtuoso|creatura,pesca|
-Impact Resonance|istantaneo,rimozione|
+Impact Resonance|istantaneo,rimozione,danno-diretto|
 Impact Tremors|incantesimo,danno-diretto|
 Imperial Recruiter|creatura,tutore|
 Impulse|istantaneo,pesca|
-Impulsive Pilferer|creatura,minaccia,mana,velocita|
+Impulsive Pilferer|creatura,mana,pedine|
 Incinerate|istantaneo,rimozione,protezione,danno-diretto|
-Infernal Plunge|stregoneria,mana|
+Infernal Plunge|stregoneria,mana,sacrificio|
 Infestation Sage|creatura,pedine|
 Ingenious Smith|creatura,pesca|
-Inkmoth Nexus|terra,utility|
+Inkmoth Nexus|terra,minaccia|
 Inquisition of Kozilek|stregoneria,scarto|
 Insidious Fungus|creatura,rimozione,pesca|
 Insist|stregoneria,pesca|
@@ -526,9 +526,9 @@ Inti, Seneschal of the Sun|creatura,minaccia,pesca|
 Into the Flood Maw|istantaneo,rimozione,pedine|
 Intuition|istantaneo,tutore|
 Invasion of Ikoria|battaglia,tutore|
-Inventors' Fair|terra,tutore,cura,utility|
+Inventors' Fair|terra,tutore,cura|
 Invigorate|istantaneo,utility|
-Iona, Shield of Emeria|creatura,minaccia,stax|
+Iona, Shield of Emeria|creatura,minaccia,stax,protezione|
 Irencrag Feat|stregoneria,mana|
 Island Sanctuary|incantesimo,stax|
 Isochron Scepter|artefatto,minaccia|
@@ -536,52 +536,52 @@ Jace, Wielder of Mysteries|planeswalker,minaccia,pesca|Demonic Consultation;Tain
 Jace, the Mind Sculptor|planeswalker,minaccia,rimozione,pesca|
 Jadar, Ghoulcaller of Nephalia|creatura,pedine|
 Jaddi Offshoot|creatura,blocco,cura|
-Jennifer Walters|creatura,minaccia,stax,rimozione,danno-diretto|
+Jennifer Walters|creatura,minaccia,stax,rimozione,protezione,danno-diretto|
 Jeska's Will|stregoneria,pesca,mana|
 Jeweled Amulet|artefatto,mana|
 Jocasta, Automaton Avenger|creatura,artefatto,minaccia|
 Jolted Awake|stregoneria,pesca,ricorsione|
 Joshua, Phoenix's Dominant|creatura,minaccia,ricorsione,danno-diretto,cura|
-Jund Panorama|terra,utility|
-Juri, Master of the Revue|creatura|
+Jund Panorama|terra,tutore|
+Juri, Master of the Revue|creatura,rimozione,danno-diretto|
 Kaito, Bane of Nightmares|planeswalker,minaccia,stax,protezione,pesca|
 Kappa Cannoneer|creatura,artefatto,minaccia|
 Kari Zev, Skyship Raider|creatura,stax|
 Katara, Waterbending Master|creatura,pesca|
-Kavaron, Memorial World|terra,sacrificio,utility|
-Kaya's Guile|istantaneo,stax,rimozione,pedine,cura|
-Keen-Eyed Curator|creatura,minaccia,stax|
+Kavaron, Memorial World|terra,pedine,velocita|
+Kaya's Guile|istantaneo,hate,rimozione,pedine,cura|
+Keen-Eyed Curator|creatura,minaccia,hate|
 Kellan, Planar Trailblazer|creatura,minaccia,pesca|
-Kellogg, Dangerous Mind|creatura,minaccia,rimozione,mana|
+Kellogg, Dangerous Mind|creatura,minaccia,rimozione,mana,pedine|
 Khalni Garden|terra,utility|
-Kiki-Jiki, Mirror Breaker|creatura,minaccia,pedine,velocita|Conspicuous Snoop;Goblin Recruiter;Lightning Crafter;Mogg Fanatic;Skirk Prospector;Torch Courier
+Kiki-Jiki, Mirror Breaker|creatura,minaccia,pedine|Conspicuous Snoop;Goblin Recruiter;Lightning Crafter;Mogg Fanatic;Skirk Prospector;Torch Courier
 King T'Challa|creatura,minaccia,pesca|
 Kinscaer Sentry|creatura,minaccia,cura|
 Kiora, Behemoth Beckoner|planeswalker,minaccia,stax,pesca|
-Klothys, God of Destiny|creatura,incantesimo,minaccia,stax,mana,danno-diretto,cura|
+Klothys, God of Destiny|creatura,incantesimo,minaccia,hate,mana,danno-diretto,cura|
 Knucklebone Witch|creatura|
-Knuckles the Echidna|creatura,minaccia,mana|
+Knuckles the Echidna|creatura,minaccia,mana,pedine|
 Kogla and Yidaro|creatura,minaccia,rimozione,pesca,velocita|
 Kor Spiritdancer|creatura,minaccia,pesca|
-Kozilek's Command|istantaneo,stax,rimozione,pesca,mana|
+Kozilek's Command|istantaneo,hate,rimozione,pesca,mana|
 Kraum, Ludevic's Opus|creatura,minaccia,pesca|
 Krenko's Command|stregoneria,pedine|
 Krenko, Mob Boss|creatura,minaccia,pedine|Goblin Chieftain;Goblin Warchief;Skirk Prospector
 Krenko, Tin Street Kingpin|creatura,pedine|
 Kroxa, Titan of Death's Hunger|creatura,minaccia,ricorsione,scarto|
 Kumano Faces Kakkazan|incantesimo,danno-diretto|
-Kutzil's Flanker|creatura,minaccia,stax,pesca,cura|
+Kutzil's Flanker|creatura,minaccia,hate,pesca,cura|
 Kíli the Resourceful|creatura,pesca|
 Laelia, the Blade Reforged|creatura,minaccia,pesca|
 Lair of the Hydra|terra,utility|
 Languish|stregoneria,rimozione-di-massa|
 Lashknife|incantesimo,aura,stax|
 Lava Spike|stregoneria,danno-diretto|
-Lavaspur Boots|artefatto,equip,utility|
-Lazotep Quarry|terra,sacrificio,utility|
-Legion Loyalist|creatura|
+Lavaspur Boots|artefatto,equip,protezione,velocita|
+Lazotep Quarry|terra,sacrificio|
+Legion Loyalist|creatura,utility|
 Legion Warboss|creatura,minaccia,pedine|
-Legolas's Quick Reflexes|istantaneo,minaccia,protezione|
+Legolas's Quick Reflexes|istantaneo,minaccia,rimozione,protezione,danno-diretto|
 Lethal Scheme|istantaneo,rimozione,pesca|
 Leyline Binding|incantesimo,rimozione,mana|
 Liberated Dwarf|creatura|
@@ -596,7 +596,7 @@ Lightning Helix|istantaneo,rimozione,danno-diretto,cura|
 Lightning Runner|creatura,minaccia|Satya, Aetherflux Genius
 Lightning Strike|istantaneo,rimozione,danno-diretto|
 Lightning Volley|istantaneo,rimozione,danno-diretto|
-Lion Sash|creatura,artefatto,equip,stax,utility|
+Lion Sash|creatura,artefatto,equip,hate,utility|
 Liquimetal Torque|artefatto,mana|
 Lively Dirge|stregoneria,tutore,ricorsione|
 Living Death|stregoneria,rimozione-di-massa,ricorsione|
@@ -609,19 +609,19 @@ Loot, Exuberant Explorer|creatura,pesca,mana|
 Loran's Escape|istantaneo,protezione|
 Lose Focus|istantaneo,minaccia,counter|
 Lotus Bloom|artefatto,minaccia,mana|
-Lotus Cobra|creatura,minaccia,mana|Aftermath Analyst;Lumra, Bellow of the Woods;Shifting Woodland;Springheart Nantuko;Sylvan Safekeeper;Zuran Orb
+Lotus Cobra|creatura,mana|Aftermath Analyst;Lumra, Bellow of the Woods;Shifting Woodland;Springheart Nantuko;Sylvan Safekeeper;Zuran Orb
 Loyal Apprentice|creatura,minaccia,pedine|
 Loyal Retainers|creatura,ricorsione|
 Lumra, Bellow of the Woods|creatura,minaccia,ricorsione|Lotus Cobra;Springheart Nantuko;Zuran Orb
 Lórien Revealed|stregoneria,tutore,pesca|
-Magda, Brazen Outlaw|creatura,minaccia,tutore|Barkform Harvester;Clock of Omens;Roaming Throne;Universal Automaton
-Magda, the Hoardmaster|creatura,minaccia,mana,sacrificio|
+Magda, Brazen Outlaw|creatura,minaccia,tutore,mana,pedine|Barkform Harvester;Clock of Omens;Roaming Throne;Universal Automaton
+Magda, the Hoardmaster|creatura,minaccia,mana,pedine|
 Magmatic Sinkhole|istantaneo,rimozione|
 Magus of the Moon|creatura,stax|
 Mai, Scornful Striker|creatura|
 Malcolm, Alluring Scoundrel|creatura,minaccia,pesca|
 Malevolent Rumble|stregoneria,pesca,mana,pedine|
-Malfunctioning Holodeck|artefatto,rimozione,counter|
+Malfunctioning Holodeck|artefatto,rimozione|
 Mana Leak|istantaneo,counter|
 Mana Short|istantaneo,stax|
 Mana Tithe|istantaneo,counter|
@@ -632,7 +632,7 @@ March of Otherworldly Light|istantaneo,rimozione,mana|
 Marionette Apprentice|creatura,pedine|
 Mark of Asylum|incantesimo,protezione|
 Market Gnome|creatura,artefatto,blocco,pesca,cura|
-Marsh Flats|terra,utility|
+Marsh Flats|terra,tutore|
 Marwyn, the Preserver|creatura,minaccia,ricorsione|
 Mask of Law and Grace|incantesimo,aura,protezione|
 Massacre|stregoneria,minaccia,rimozione-di-massa|
@@ -647,7 +647,7 @@ Mental Misstep|istantaneo,counter|
 Mental Note|istantaneo,minaccia,pesca|
 Merchant Scroll|stregoneria,tutore|
 Merry, Esquire of Rohan|creatura,minaccia,pesca|
-Metallic Mimic|creatura,artefatto,minaccia|Goblin Bombardment;Goblin Chirurgeon;Goblin Sledder;Mogg Raider;Murderous Redcap;Putrid Goblin;Skirk Prospector;Sling-Gang Lieutenant
+Metallic Mimic|creatura,artefatto|Goblin Bombardment;Goblin Chirurgeon;Goblin Sledder;Mogg Raider;Murderous Redcap;Putrid Goblin;Skirk Prospector;Sling-Gang Lieutenant
 Metallic Rebuke|istantaneo,counter|
 Metamorphosis Fanatic|creatura,minaccia,ricorsione,cura|
 Might of Old Krosa|istantaneo,utility|
@@ -655,69 +655,69 @@ Mightform Harmonizer|creatura,minaccia|
 Military Discipline|incantesimo,aura,utility|
 Minas Tirith|terra,utility|
 Mind Stone|artefatto,pesca,mana|
-Mine Collapse|istantaneo,rimozione|
-Mines of Moria|terra,utility|
-Minsc & Boo, Timeless Heroes|planeswalker,minaccia,rimozione,pesca,danno-diretto|
+Mine Collapse|istantaneo,rimozione,sacrificio|
+Mines of Moria|terra,pedine|
+Minsc & Boo, Timeless Heroes|planeswalker,minaccia,rimozione,pesca,danno-diretto,sacrificio|
 Mirrorpool|terra,utility|
 Miscalculation|istantaneo,counter,pesca|
 Misdirection|istantaneo,counter|
 Mishra's Bauble|artefatto,pesca|
 Mishra's Factory|terra,utility|
-Misty Rainforest|terra,utility|
+Misty Rainforest|terra,tutore|
 Mithril Coat|artefatto,equip,protezione|
 Mizzium Mortars|stregoneria,rimozione|
 Moat|incantesimo,stax|
 Mockingbird|creatura|
-Mogg Fanatic|creatura,minaccia,rimozione,danno-diretto|Conspicuous Snoop;Goblin Recruiter;Kiki-Jiki, Mirror Breaker;Torch Courier
-Mogg Raider|creatura,minaccia,sacrificio|Metallic Mimic;Putrid Goblin
+Mogg Fanatic|creatura,rimozione,danno-diretto|Conspicuous Snoop;Goblin Recruiter;Kiki-Jiki, Mirror Breaker;Torch Courier
+Mogg Raider|creatura,sacrificio,utility|Metallic Mimic;Putrid Goblin
 Mogg War Marshal|creatura,pedine|
 Mole Man, Moloid Master|creatura,minaccia,pedine|
 Molten Collapse|stregoneria,rimozione|
 Momo, Playful Pet|creatura,pesca,pedine,cura|
 Monstrous Rage|istantaneo,pedine,utility|
-Monument to Endurance|artefatto,pesca,mana|
+Monument to Endurance|artefatto,pesca,mana,pedine|
 Moonshadow|creatura,minaccia|
 Moonsnare Prototype|artefatto,stax,rimozione,mana|
-Moria Marauder|creatura,pesca|
+Moria Marauder|creatura,minaccia,pesca|
 Mossborn Hydra|creatura|
 Mother of Runes|creatura,protezione|
-Mount Doom|terra,utility|
+Mount Doom|terra,danno-diretto|
 Mudbutton Cursetosser|creatura,minaccia,rimozione|
 Muddle the Mixture|istantaneo,counter,tutore|
 Mulch|stregoneria,pesca|
-Munitions Expert|creatura|
-Murderous Redcap|creatura,minaccia|Metallic Mimic
+Munitions Expert|creatura,rimozione|
+Murderous Redcap|creatura,rimozione,danno-diretto|Metallic Mimic
 Murktide Regent|creatura,minaccia|
 Mutagenic Growth|istantaneo,utility|
-Mutavault|terra,utility|
-Muxus, Goblin Grandee|creatura,minaccia|
-Myrel, Shield of Argive|creatura,minaccia,stax,pedine|
+Mutavault|terra,minaccia|
+Muxus, Goblin Grandee|creatura,minaccia,pesca|
+Myrel, Shield of Argive|creatura,minaccia,stax,protezione,pedine|
 Mystic Confluence|istantaneo,rimozione,counter,pesca|
 Mystic Forge|artefatto,minaccia,pesca|
 Mystical Dispute|istantaneo,counter,mana|
 Namor the Sub-Mariner|creatura,minaccia,pedine|
 Nature's Lore|stregoneria,mana|
 Nature's Rhythm|stregoneria,tutore|
-Naya Panorama|terra,utility|
-Necromancy|incantesimo,minaccia,velocita|Abdel Adrian, Gorion's Ward
+Naya Panorama|terra,tutore|
+Necromancy|incantesimo,velocita|Abdel Adrian, Gorion's Ward
 Negate|istantaneo,counter|
-Neoform|stregoneria,tutore|
+Neoform|stregoneria,tutore,sacrificio|
 Nested Shambler|creatura,pedine|
 Nesting Bot|creatura,artefatto,pedine|
 Nethergoyf|creatura,minaccia,ricorsione|
-Nettlecyst|artefatto,equip,pedine,utility|
+Nettlecyst|artefatto,equip,minaccia,pedine|
 Nezumi Linkbreaker|creatura,pedine|
 Night Nurse, Healer of Heroes|creatura,cura|
-Nihil Spellbomb|artefatto,stax,pesca|
+Nihil Spellbomb|artefatto,hate,pesca|
 Nissa, Resurgent Animist|creatura,minaccia,mana|Springheart Nantuko
 No Admittance|stregoneria,rimozione,pesca,pedine,danno-diretto|
 No More Lies|istantaneo,counter|
 Noble Hierarch|creatura,mana|
-Noble's Purse|artefatto,stax,mana|
+Noble's Purse|artefatto,stax,mana,pedine|
 Not of This World|istantaneo,counter,mana|
-Novice Inspector|creatura,pesca,pedine|
+Novice Inspector|creatura,pesca|
 Noxious Revival|istantaneo,ricorsione|
-Null Elemental Blast|istantaneo,counter|
+Null Elemental Blast|istantaneo,rimozione,counter|
 Nurturing Peatland|terra,utility|
 Nylea's Intervention|stregoneria,tutore|
 Oath of Kaya|incantesimo,rimozione,danno-diretto,cura|
@@ -730,11 +730,11 @@ Once Upon a Time|istantaneo,minaccia,pesca|
 Open the Omenpaths|istantaneo,utility|
 Opposition Agent|creatura,minaccia|
 Opt|istantaneo,pesca|
-Oracle of Mul Daya|creatura,minaccia,mana|Glacial Chasm;Ramunap Excavator
+Oracle of Mul Daya|creatura,mana|Glacial Chasm;Ramunap Excavator
 Orcish Bowmasters|creatura,rimozione,pesca,danno-diretto|
 Orcish Lumberjack|creatura,mana,sacrificio|
-Orim's Chant|istantaneo,stax|
-Ornithopter|creatura,artefatto|
+Orim's Chant|istantaneo,stax,protezione|
+Ornithopter|creatura,artefatto,blocco|
 Ossification|incantesimo,aura,rimozione|
 Oswald Fiddlebender|creatura,minaccia,tutore,sacrificio|
 Ouroboroid|creatura|
@@ -751,8 +751,8 @@ Palantír of Orthanc|artefatto,minaccia,pesca|
 Paradox Engine|artefatto,minaccia|
 Parallax Tide|incantesimo,rimozione|
 Parallax Wave|incantesimo,rimozione|
-Party Thrasher|creatura,pesca|
-Pashalik Mons|creatura,rimozione,pedine,danno-diretto,sacrificio|
+Party Thrasher|creatura,minaccia,pesca|
+Pashalik Mons|creatura,minaccia,rimozione,pedine,danno-diretto,sacrificio|
 Patchwork Automaton|creatura,artefatto,counter|
 Path to Exile|istantaneo,rimozione|
 Peek|istantaneo,pesca,scarto|
@@ -761,9 +761,9 @@ Perilous Snare|artefatto,rimozione|
 Personal Tutor|stregoneria,tutore|
 Phelia, Exuberant Shepherd|creatura,minaccia,rimozione|
 Phlage, Titan of Fire's Fury|creatura,minaccia,rimozione,ricorsione,danno-diretto,cura|
-Phyrexian Altar|artefatto,minaccia,mana,sacrificio|Slimefoot and Squee;Sprouting Thrinax
+Phyrexian Altar|artefatto,mana,sacrificio|Slimefoot and Squee;Sprouting Thrinax
 Phyrexian Dreadnought|creatura,artefatto,minaccia|
-Phyrexian Furnace|artefatto,stax,pesca|
+Phyrexian Furnace|artefatto,hate,pesca|
 Phyrexian Walker|creatura,artefatto,blocco|
 Pia, Aether Ascetic|creatura,tutore|
 Pinnacle Monk|creatura,stax,mana,ricorsione|
@@ -772,8 +772,8 @@ Pithing Needle|artefatto,stax|
 Planar Genesis|istantaneo,pesca|
 Play with Fire|istantaneo,rimozione,danno-diretto|
 Plaza of Heroes|terra,utility|
-Plundering Barbarian|creatura,rimozione,mana|
-Polluted Delta|terra,utility|
+Plundering Barbarian|creatura,rimozione,mana,pedine|
+Polluted Delta|terra,tutore|
 Pompous Battlemage|creatura,pesca|
 Ponder|stregoneria,pesca|
 Portable Hole|artefatto,rimozione|
@@ -781,21 +781,21 @@ Portal to Phyrexia|artefatto,minaccia,rimozione-di-massa,ricorsione|
 Pre-War Formalwear|artefatto,equip,ricorsione,utility|
 Preordain|stregoneria,pesca|
 Primeval Titan|creatura,minaccia,mana|
-Prismari Command|istantaneo,rimozione,pesca,mana,danno-diretto|
+Prismari Command|istantaneo,rimozione,pesca,mana,pedine,danno-diretto|
 Prismatic Ending|stregoneria,rimozione|
-Prismatic Vista|terra,utility|
-Prized Statue|artefatto,mana|
+Prismatic Vista|terra,tutore|
+Prized Statue|artefatto,mana,pedine|
 Profane Tutor|stregoneria,minaccia,tutore|
 Professor Dellian Fel|planeswalker,minaccia,rimozione,pesca,cura|
-Promising Vein|terra,utility|
+Promising Vein|terra,tutore|
 Psionic Blast|istantaneo,rimozione,danno-diretto|
 Psychic Frog|creatura,pesca|
 Puresteel Paladin|creatura,pesca|
-Putrid Goblin|creatura,minaccia|Goblin Chirurgeon;Goblin Sledder;Metallic Mimic;Mogg Raider;Skirk Prospector;Sling-Gang Lieutenant
+Putrid Goblin|creatura|Goblin Chirurgeon;Goblin Sledder;Metallic Mimic;Mogg Raider;Skirk Prospector;Sling-Gang Lieutenant
 Pyre of Heroes|artefatto,tutore,sacrificio|
 Pyretic Ritual|istantaneo,mana|
 Pyroblast|istantaneo,rimozione,counter|
-Pyrogoyf|creatura|
+Pyrogoyf|creatura,rimozione,danno-diretto|
 Pyrokinesis|istantaneo,rimozione|
 Quantum Riddler|creatura,minaccia,pesca|
 Quintorius, History Chaser|planeswalker,minaccia,pesca,pedine|
@@ -803,10 +803,10 @@ Quirion Ranger|creatura,minaccia,stax|
 Rain-Slicked Copse|terra,utility|
 Rakshasa's Bargain|istantaneo,pesca|
 Rampant Growth|stregoneria,mana|
-Ramunap Excavator|creatura,minaccia|Azusa, Lost but Seeking;Exploration;Glacial Chasm;Oracle of Mul Daya
+Ramunap Excavator|creatura|Azusa, Lost but Seeking;Exploration;Glacial Chasm;Oracle of Mul Daya
 Ranger of Eos|creatura,tutore|
 Ranger's Guile|istantaneo,protezione|
-Ranger-Captain of Eos|creatura,minaccia,stax,tutore|
+Ranger-Captain of Eos|creatura,stax,protezione,tutore|
 Raph & Mikey, Troublemakers|creatura,minaccia|
 Ratchet, Field Medic|creatura,artefatto,ricorsione,cura|
 Raugrin Triome|terra,utility|
@@ -815,21 +815,21 @@ Razorgrass Ambush|istantaneo,rimozione,mana|
 Razorkin Needlehead|creatura,pesca|
 Rebuff the Wicked|istantaneo,counter,protezione|
 Reckless Bushwhacker|creatura|
-Reckless Lackey|creatura,pesca,mana|
+Reckless Lackey|creatura,pesca,mana,pedine|
 Reckless One|creatura|
-Reckoner Bankbuster|artefatto,veicolo,pesca,mana|
+Reckoner Bankbuster|artefatto,veicolo,pesca,mana,pedine|
 Recruiter of the Guard|creatura,tutore|
 Recurring Nightmare|incantesimo,ricorsione,sacrificio|
-Red Elemental Blast|istantaneo,counter|
+Red Elemental Blast|istantaneo,rimozione,counter|
 Redirect Lightning|istantaneo,counter|
 Reflector Mage|creatura,stax,rimozione|
 Relic Barrier|artefatto,stax|
-Relic of Progenitus|artefatto,stax,pesca|
+Relic of Progenitus|artefatto,hate,pesca|
 Remand|istantaneo,counter,pesca|
 Repeal|istantaneo,rimozione,pesca|
 Reprieve|istantaneo,pesca|
 Requiting Hex|istantaneo,rimozione,cura|
-Rest in Peace|incantesimo,minaccia,stax|Helm of Obedience
+Rest in Peace|incantesimo,minaccia,hate|Helm of Obedience
 Restless Ridgeline|terra,utility|
 Retrofitter Foundry|artefatto,pedine,sacrificio|
 Reverence|incantesimo,stax|
@@ -837,15 +837,15 @@ Reverent Mantra|istantaneo,protezione|
 Rewind|istantaneo,counter,mana|
 Riddles in the Dark|istantaneo,pesca|
 Rite of Flame|stregoneria,mana|
-Riveteers Overlook|terra,cura,utility|Scale Up;Tifa Lockhart
-Roaming Throne|creatura,artefatto,minaccia|Clock of Omens;Magda, Brazen Outlaw
+Riveteers Overlook|terra,tutore,cura|Scale Up;Tifa Lockhart
+Roaming Throne|creatura,artefatto,minaccia,utility|Clock of Omens;Magda, Brazen Outlaw
 Robber of the Rich|creatura,minaccia,pesca|
 Roiling Vortex|incantesimo,stax,danno-diretto|
-Rotten Reunion|istantaneo,stax,pedine,ricorsione|
+Rotten Reunion|istantaneo,hate,pedine,ricorsione|
 Royal Treatment|istantaneo,protezione,pedine,utility|
 Ruby Medallion|artefatto,mana|
 Ruination|stregoneria,rimozione-di-massa|
-Rundvelt Hordemaster|creatura,pesca|
+Rundvelt Hordemaster|creatura,minaccia,pesca,utility|
 Sabin, Master Monk|creatura,minaccia,pesca,velocita|
 Sabotender|creatura,danno-diretto|
 Sai, Master Thopterist|creatura,minaccia,pesca,pedine,sacrificio|
@@ -862,23 +862,23 @@ Satya, Aetherflux Genius|creatura,minaccia,pedine|Lightning Runner
 Sauron's Ransom|istantaneo,pesca|
 Saw in Half|istantaneo,rimozione|
 Sazh's Chocobo|creatura|
-Scalding Tarn|terra,utility|
-Scale Up|stregoneria,minaccia|Brokers Hideout;Cabaretti Courtyard;Escape Tunnel;Fabled Passage;Riveteers Overlook;Tifa Lockhart;Verdant Catacombs;Windswept Heath;Wooded Foothills
-Scarab Feast|istantaneo,stax,pesca|
-Scavenger Grounds|terra,sacrificio,utility|
-Scrabbling Claws|artefatto,stax,pesca|
+Scalding Tarn|terra,tutore|
+Scale Up|stregoneria,utility|Brokers Hideout;Cabaretti Courtyard;Escape Tunnel;Fabled Passage;Riveteers Overlook;Tifa Lockhart;Verdant Catacombs;Windswept Heath;Wooded Foothills
+Scarab Feast|istantaneo,hate,pesca|
+Scavenger Grounds|terra,sacrificio|
+Scrabbling Claws|artefatto,hate,pesca|
 Scrapheap Scrounger|creatura,artefatto,minaccia,ricorsione|
-Screaming Nemesis|creatura,minaccia|
+Screaming Nemesis|creatura,minaccia,rimozione,danno-diretto|
 Scroll Rack|artefatto,pesca|
 Scute Swarm|creatura,pedine|
-Scuzzback Scrounger|creatura,minaccia,mana|
+Scuzzback Scrounger|creatura,mana,pedine|
 Scythecat Cub|creatura,minaccia|
 Seal of Fire|incantesimo,rimozione,danno-diretto|
 Seal of Strength|incantesimo,utility|
 Seam Rip|incantesimo,rimozione|
 Sear|istantaneo,rimozione|
 Search for Tomorrow|stregoneria,minaccia,mana|
-Searing Blaze|istantaneo,danno-diretto|
+Searing Blaze|istantaneo,rimozione,danno-diretto|
 Searing Blood|istantaneo,rimozione|
 Searing Spear|istantaneo,rimozione,danno-diretto|
 Searslicer Goblin|creatura,pedine|
@@ -892,7 +892,7 @@ Selfless Spirit|creatura,minaccia,protezione|
 Sentinel's Eyes|incantesimo,aura,ricorsione,utility|
 Sentinel's Mark|incantesimo,aura,cura,utility|
 Senu, Keen-Eyed Protector|creatura,minaccia,pesca,cura|
-Sephiroth, Fabled SOLDIER|creatura,minaccia,pesca,cura|
+Sephiroth, Fabled SOLDIER|creatura,minaccia,pesca,sacrificio,cura|
 Serrated Scorpion|creatura,danno-diretto,cura|
 Serum Visions|stregoneria,pesca|
 Servo Schematic|artefatto,pedine|
@@ -901,7 +901,7 @@ Shadow in the Warp|incantesimo,mana,danno-diretto|
 Shadowspear|artefatto,equip,protezione,cura,utility|
 Shard Volley|istantaneo,rimozione,danno-diretto|
 Shardmage's Rescue|incantesimo,aura,protezione,utility|
-Shatterskull Smashing|stregoneria,rimozione,mana|
+Shatterskull Smashing|stregoneria,terra,rimozione|
 Sheltered Thicket|terra,utility|
 Sheltered by Ghosts|incantesimo,aura,rimozione,cura,utility|
 Shenanigans|stregoneria,minaccia,rimozione,pesca,ricorsione|
@@ -909,14 +909,14 @@ Sheoldred's Edict|istantaneo,rimozione|
 Shield Sphere|creatura,artefatto,blocco|
 Shifting Woodland|terra,utility|Aftermath Analyst;Lotus Cobra;Spelunking;Sylvan Safekeeper;Zuran Orb
 Shining Shoal|istantaneo,protezione|
-Shire Terrace|terra,utility|
+Shire Terrace|terra,tutore|
 Shock|istantaneo,rimozione,danno-diretto|
 Shorikai, Genesis Engine|artefatto,veicolo,pesca,pedine|
 Show and Tell|stregoneria,minaccia|
-Siege-Gang Commander|creatura,rimozione,pedine,danno-diretto,sacrificio|
+Siege-Gang Commander|creatura,minaccia,rimozione,pedine,danno-diretto,sacrificio|
 Siege-Gang Lieutenant|creatura,rimozione,pedine,danno-diretto,sacrificio|
 Sigarda's Aid|incantesimo,velocita|
-Silence|istantaneo,stax|
+Silence|istantaneo,stax,protezione|
 Silver Shroud Costume|artefatto,equip,protezione|
 Simian Spirit Guide|creatura,mana|
 Sinister Concierge|creatura,minaccia,rimozione|
@@ -925,9 +925,9 @@ Six|creatura,minaccia|
 Skateboard|artefatto,equip,stax,utility|
 Skewer the Critics|stregoneria,rimozione,danno-diretto|
 Skirk Fire Marshal|creatura,rimozione-di-massa|
-Skirk Prospector|creatura,minaccia,mana,sacrificio|Goblin Chieftain;Goblin Warchief;Kiki-Jiki, Mirror Breaker;Krenko, Mob Boss;Lightning Crafter;Metallic Mimic;Putrid Goblin
+Skirk Prospector|creatura,mana,sacrificio|Goblin Chieftain;Goblin Warchief;Kiki-Jiki, Mirror Breaker;Krenko, Mob Boss;Lightning Crafter;Metallic Mimic;Putrid Goblin
 Skrelv, Defector Mite|creatura,artefatto,protezione|
-Skullclamp|artefatto,equip,pesca,utility|
+Skullclamp|artefatto,equip,minaccia,pesca|
 Skullcrack|istantaneo,danno-diretto|
 Skyclave Apparition|creatura,rimozione|
 Skyclave Pick-Axe|artefatto,equip,utility|
@@ -937,23 +937,23 @@ Skyfire Phoenix|creatura,minaccia,ricorsione|
 Sleight of Hand|stregoneria,pesca|
 Slickshot Show-Off|creatura,minaccia|
 Slimefoot and Squee|creatura,minaccia,pedine,ricorsione,sacrificio|Phyrexian Altar;Sprouting Thrinax
-Sling-Gang Lieutenant|creatura,minaccia,pedine,sacrificio,cura|Metallic Mimic;Putrid Goblin
+Sling-Gang Lieutenant|creatura,pedine,sacrificio,cura|Metallic Mimic;Putrid Goblin
 Slip Out the Back|istantaneo,protezione|
-Smaug the Magnificent|creatura,minaccia,mana|
+Smaug the Magnificent|creatura,minaccia,rimozione,mana,pedine,danno-diretto|
 Snakeskin Veil|istantaneo,protezione|
 Snap|istantaneo,rimozione,mana|
 Snapcaster Mage|creatura,ricorsione|
 Snarling Gorehound|creatura|
 Sneak Attack|incantesimo,minaccia|
 Snuff Out|istantaneo,protezione|
-Sokenzan, Crucible of Defiance|terra,velocita,utility|
+Sokenzan, Crucible of Defiance|terra,pedine|
 Sol Talisman|artefatto,minaccia,mana|
 Solid Footing|incantesimo,aura,utility|
 Solitary Cell|artefatto,rimozione,pesca|
 Solitude|creatura,rimozione,cura|
 Solve the Equation|stregoneria,tutore|
-Soul-Guide Lantern|artefatto,stax,pesca|
-Soulless Jailer|creatura,artefatto,stax,blocco|
+Soul-Guide Lantern|artefatto,hate,pesca|
+Soulless Jailer|creatura,artefatto,stax,hate,protezione,blocco|
 Sowing Mycospawn|creatura,rimozione,mana|
 Spark Mage|creatura,rimozione|
 Spark Spray|istantaneo,rimozione,pesca,danno-diretto|
@@ -964,9 +964,9 @@ Spell Queller|creatura,minaccia|
 Spell Snare|istantaneo,counter|
 Spellseeker|creatura,tutore|
 Spellskite|creatura,artefatto,blocco|
-Spelunking|incantesimo,minaccia,pesca,cura|Aftermath Analyst;Shifting Woodland;Sylvan Safekeeper;Zuran Orb
+Spelunking|incantesimo,pesca,cura|Aftermath Analyst;Shifting Woodland;Sylvan Safekeeper;Zuran Orb
 Spider Manifestation|creatura,minaccia,mana|
-Spider-Punk|creatura,minaccia|
+Spider-Punk|creatura,minaccia,protezione|
 Spider-Sense|istantaneo,counter|
 Spider-Woman, Stunning Savior|creatura,minaccia,stax|
 Spiked Corridor // Torture Pit|incantesimo,rimozione,pedine,danno-diretto|
@@ -976,13 +976,13 @@ Spirit Mantle|incantesimo,aura,protezione,utility|
 Spitfire Lagac|creatura,danno-diretto|
 Spore Frog|creatura|
 Spring-Loaded Sawblades|artefatto,rimozione|
-Springheart Nantuko|creatura,incantesimo,minaccia,pedine,utility|Lotus Cobra;Lumra, Bellow of the Woods;Nissa, Resurgent Animist;Zuran Orb
-Springleaf Drum|artefatto,stax,mana|
+Springheart Nantuko|creatura,incantesimo,pedine,utility|Lotus Cobra;Lumra, Bellow of the Woods;Nissa, Resurgent Animist;Zuran Orb
+Springleaf Drum|artefatto,mana|
 Sprouting Thrinax|creatura,minaccia,pedine|Phyrexian Altar;Slimefoot and Squee
-Squee, Dubious Monarch|creatura,minaccia,pedine|
+Squee, Dubious Monarch|creatura,minaccia,pedine,ricorsione|
 Squee, Goblin Nabob|creatura,ricorsione|
 Sram, Senior Edificer|creatura,minaccia,pesca|
-Stadium Headliner|creatura,pedine|
+Stadium Headliner|creatura,rimozione,pedine|
 Staff of the Storyteller|artefatto,pesca,pedine|
 Stalactite Stalker|creatura,rimozione|
 Starfield Shepherd|creatura,minaccia,tutore|
@@ -1001,17 +1001,17 @@ Stoneforge Mystic|creatura,tutore|
 Storied Veteran|creatura,minaccia|
 Stormscale Scion|creatura,minaccia|
 Street Wraith|creatura,minaccia,pesca|
-Strike It Rich|stregoneria,mana,ricorsione|
+Strike It Rich|stregoneria,mana,pedine,ricorsione|
 Stubborn Denial|istantaneo,counter|
 Subcommander T'Pol|creatura,minaccia,counter|
 Subtlety|creatura,minaccia,rimozione|
 Sulfuric Vortex|incantesimo,danno-diretto|
 Summer Bloom|stregoneria,mana|
-Summon: Yojimbo|creatura,incantesimo,minaccia,stax,rimozione,mana|
+Summon: Yojimbo|creatura,incantesimo,minaccia,stax,rimozione,mana,pedine|
 Summoner's Pact|istantaneo,tutore|
 Sunbaked Canyon|terra,utility|
-Sundering Eruption|stregoneria,rimozione,mana|
-Sunspine Lynx|creatura,minaccia,stax|
+Sundering Eruption|stregoneria,terra,rimozione,utility|
+Sunspine Lynx|creatura,minaccia,stax,danno-diretto|
 Suplex|stregoneria,rimozione|
 Supreme Verdict|stregoneria,rimozione-di-massa|
 Surge of Salvation|istantaneo,protezione|
@@ -1019,17 +1019,17 @@ Surrak, Elusive Hunter|creatura,minaccia,pesca|
 Survival of the Fittest|incantesimo,tutore|
 Swan Song|istantaneo,counter|
 Sweltering Suns|stregoneria,rimozione-di-massa,pesca|
-Swift Reconfiguration|incantesimo,aura,rimozione,protezione|Devoted Druid
+Swift Reconfiguration|incantesimo,aura,rimozione|Devoted Druid
 Swiftfoot Boots|artefatto,equip,protezione,velocita|
 Sword of Feast and Famine|artefatto,equip,stax,protezione,mana,utility|
 Sword of Fire and Ice|artefatto,equip,rimozione,protezione,pesca,danno-diretto,utility|
 Swords to Plowshares|istantaneo,rimozione|
 Sylvan Library|incantesimo,pesca|
-Sylvan Safekeeper|creatura,minaccia,sacrificio|Aftermath Analyst;Lotus Cobra;Shifting Woodland;Spelunking
+Sylvan Safekeeper|creatura|Aftermath Analyst;Lotus Cobra;Shifting Woodland;Spelunking
 Sylvan Scrying|stregoneria,tutore|
 Sylvan Tutor|stregoneria,tutore|
 Synth Eradicator|creatura,artefatto,minaccia,rimozione,pesca,danno-diretto|
-Tainted Pact|istantaneo,minaccia|Jace, Wielder of Mysteries
+Tainted Pact|istantaneo,utility|Jace, Wielder of Mysteries
 Tale's End|istantaneo,counter|
 Talisman of Conviction|artefatto,mana|
 Talisman of Impulse|artefatto,mana|
@@ -1044,11 +1044,11 @@ Teferi's Protection|istantaneo,protezione|
 Teferi, Time Raveler|planeswalker,minaccia,rimozione,pesca,velocita|
 Terminate|istantaneo,rimozione,protezione|
 Terra, Magical Adept|creatura,minaccia,mana,pedine,velocita|
-Terramorphic Expanse|terra,utility|
+Terramorphic Expanse|terra,tutore|
 Tersa Lightshatter|creatura,minaccia|
 Test of Priorities|istantaneo,rimozione,pesca|
 Tezzeret the Seeker|planeswalker,minaccia,tutore|
-Tezzeret, Cruel Captain|planeswalker,minaccia,tutore|
+Tezzeret, Cruel Captain|planeswalker,minaccia,tutore,utility|
 Thalia, Guardian of Thraben|creatura,stax|
 Thalia, Heretic Cathar|creatura,minaccia,stax|
 The Duke, Rebel Sentry|creatura|
@@ -1060,27 +1060,27 @@ The Lonely Mountain|terra,utility|
 The Mind Stone|artefatto,rimozione,protezione,mana|
 The Mycosynth Gardens|terra,utility|
 The Naked Time|incantesimo,mana,velocita|
-The Ooze|artefatto,stax,pedine|
+The Ooze|artefatto,hate,pedine|
 The Queen of Dale|creatura,pesca,pedine|
 The Ten Rings|artefatto,pesca|
 The Unbeatable Squirrel Girl|creatura,minaccia,pedine|Earthcraft
 The Underworld Cookbook|artefatto,pedine,ricorsione,cura|
 The Wondrous Wasp|creatura,minaccia|
 Thespian's Stage|terra,utility|
-Thought Lash|incantesimo,minaccia|Jace, Wielder of Mysteries
+Thought Lash|incantesimo,utility|Jace, Wielder of Mysteries
 Thought Scour|istantaneo,minaccia,pesca|
 Thought-Knot Seer|creatura,minaccia,pesca,scarto|
 Thoughtseize|stregoneria,scarto|
-Thraben Inspector|creatura,pesca,pedine|
+Thraben Inspector|creatura,pesca|
 Thran Dynamo|artefatto,mana|
 Three Visits|stregoneria,mana|
 Through the Breach|istantaneo,minaccia|
 Ticket Booth // Tunnel of Hate|incantesimo,utility|
-Tifa Lockhart|creatura,minaccia|Brokers Hideout;Cabaretti Courtyard;Escape Tunnel;Fabled Passage;Riveteers Overlook;Scale Up;Verdant Catacombs;Windswept Heath;Wooded Foothills
+Tifa Lockhart|creatura|Brokers Hideout;Cabaretti Courtyard;Escape Tunnel;Fabled Passage;Riveteers Overlook;Scale Up;Verdant Catacombs;Windswept Heath;Wooded Foothills
 Tiller Engine|creatura,artefatto,stax|
 Timeless Dragon|creatura,minaccia,tutore,pedine|
 Tinder Wall|creatura,rimozione,blocco,mana|
-Tireless Provisioner|creatura,minaccia,mana,cura|
+Tireless Provisioner|creatura,minaccia,mana,pedine,cura|
 Tireless Tracker|creatura,minaccia,pesca,pedine|
 Tishana's Tidebinder|creatura,minaccia,counter|
 Titania, Protector of Argoth|creatura,minaccia,pedine,ricorsione|
@@ -1090,16 +1090,16 @@ Tithe Taker|creatura,minaccia,stax,pedine|
 Toby, Beastie Befriender|creatura,stax,pedine|
 Tokka & Rahzar, Terrible Twos|creatura,minaccia,danno-diretto|
 Toph, Greatest Earthbender|creatura,minaccia|
-Torch Courier|creatura,minaccia,velocita|Conspicuous Snoop;Goblin Recruiter;Kiki-Jiki, Mirror Breaker;Mogg Fanatic
-Tormod's Crypt|artefatto,stax|
+Torch Courier|creatura,velocita|Conspicuous Snoop;Goblin Recruiter;Kiki-Jiki, Mirror Breaker;Mogg Fanatic
+Tormod's Crypt|artefatto,hate|
 Torpor Orb|artefatto,stax|
 Torsten, Founder of Benalia|creatura,minaccia,pesca,pedine|
 Toxic Deluge|stregoneria,rimozione-di-massa|
 Tranquil Thicket|terra,utility|
-Transmute Artifact|stregoneria,tutore|
+Transmute Artifact|stregoneria,tutore,sacrificio|
 Traveling Chocobo|creatura,minaccia|
 Treachery|incantesimo,aura,mana|
-Treasure Vault|artefatto,terra,utility|
+Treasure Vault|artefatto,terra,pedine|
 Treetop Village|terra,utility|
 Triclopean Sight|incantesimo,aura,utility|
 Trinisphere|artefatto,stax|
@@ -1119,19 +1119,19 @@ Unable to Scream|incantesimo,aura,rimozione|
 Undead Sprinter|creatura,minaccia|
 Unearth|stregoneria,pesca,ricorsione|
 Unholy Heat|istantaneo,rimozione|
-Universal Automaton|creatura,artefatto,minaccia|Clock of Omens;Magda, Brazen Outlaw
-Unlicensed Hearse|artefatto,veicolo,stax|
+Universal Automaton|creatura,artefatto|Clock of Omens;Magda, Brazen Outlaw
+Unlicensed Hearse|artefatto,veicolo,minaccia,hate|
 Unmarked Grave|stregoneria,tutore|
 Unsubstantiate|istantaneo,rimozione,counter|
-Untimely Malfunction|istantaneo,rimozione|
+Untimely Malfunction|istantaneo,rimozione,protezione,utility|
 Unwind|istantaneo,counter,mana|
 Urdnan, Dromoka Warrior|creatura|
 Ureni, the Song Unending|creatura,minaccia,rimozione|
 Uro, Titan of Nature's Wrath|creatura,minaccia,pesca,ricorsione,cura|
 Urza's Bauble|artefatto,pesca|
-Urza's Cave|terra,utility|
+Urza's Cave|terra,tutore|
 Urza's Incubator|artefatto,mana|
-Urza's Saga|incantesimo,terra,tutore,pedine,utility|
+Urza's Saga|incantesimo,terra,minaccia,tutore,pedine|
 Urza, Lord High Artificer|creatura,minaccia,stax,pesca,mana,pedine|Arcbound Ravager;Emry, Lurker of the Loch;Sewer-veillance Cam
 Utopia Sprawl|incantesimo,aura,mana|
 Valakut Awakening|istantaneo,mana|
@@ -1142,15 +1142,15 @@ Vaultborn Tyrant|creatura,minaccia,pesca,pedine,cura|
 Vedalken Shackles|artefatto,rimozione|
 Veil of Summer|istantaneo,protezione,pesca|
 Vendilion Clique|creatura,minaccia,pesca,scarto|
-Verdant Catacombs|terra,utility|Scale Up;Tifa Lockhart
+Verdant Catacombs|terra,tutore|Scale Up;Tifa Lockhart
 Vessel of Volatility|incantesimo,mana|
 Vexing Bauble|artefatto,counter,pesca|
 Vibrance|creatura,minaccia,rimozione,tutore,danno-diretto,cura|
-Vibrant Cityscape|terra,utility|
+Vibrant Cityscape|terra,tutore|
 Vicious Rivalry|stregoneria,rimozione-di-massa|
 Vines of Vastwood|istantaneo,protezione|
-Voice of Victory|creatura,stax,pedine|
-Volatile Fault|terra,utility|
+Voice of Victory|creatura,stax,protezione,pedine|
+Volatile Fault|terra,pedine|
 Volatile Stormdrake|creatura,minaccia|
 Voltaic Servant|creatura,artefatto,minaccia,stax|
 Voq, Torchbearer|creatura,minaccia|
@@ -1160,8 +1160,8 @@ Walking Ballista|creatura,artefatto,minaccia,rimozione,danno-diretto|
 Wall of Omens|creatura,blocco,pesca|
 Wan Shi Tong, Librarian|creatura,pesca|
 War Room|terra,utility|
-Warren Instigator|creatura|
-Warren Soultrader|creatura,minaccia,mana,sacrificio|
+Warren Instigator|creatura,minaccia|
+Warren Soultrader|creatura,minaccia,mana,pedine,sacrificio|
 Wash Away|istantaneo,counter|
 Waterlogged Teachings|istantaneo,tutore|
 Weathered Wayfarer|creatura,tutore|
@@ -1174,35 +1174,35 @@ Wild Growth|incantesimo,aura,mana|
 Wild Shape|istantaneo,protezione|
 Wild Slash|istantaneo,rimozione,danno-diretto|
 Wilderness Reclamation|incantesimo,stax,mana|
-Wily Goblin|creatura,mana|
+Wily Goblin|creatura,mana,pedine|
 Winding Way|stregoneria,pesca|
-Winds of Abandon|stregoneria,rimozione|
-Windswept Heath|terra,utility|Scale Up;Tifa Lockhart
+Winds of Abandon|stregoneria,rimozione-di-massa,rimozione|
+Windswept Heath|terra,tutore|Scale Up;Tifa Lockhart
 Winter Moon|artefatto,stax|
 Winter Orb|artefatto,stax|
 Witch Enchanter|creatura,stax,rimozione,mana|
 Withdraw|istantaneo,rimozione|
-Witherbloom Charm|istantaneo,rimozione,pesca,cura|
+Witherbloom Charm|istantaneo,rimozione,pesca,sacrificio,cura|
 Witness Protection|incantesimo,aura,rimozione|
-Wooded Foothills|terra,utility|Scale Up;Tifa Lockhart
+Wooded Foothills|terra,tutore|Scale Up;Tifa Lockhart
 Woodfall Primus|creatura,minaccia,rimozione|
-World Breaker|creatura,minaccia,rimozione,ricorsione,sacrificio|
+World Breaker|creatura,minaccia,rimozione,ricorsione|
 World Map|artefatto,tutore|
 World War Hulk|incantesimo,minaccia|
 Worldly Tutor|istantaneo,tutore|
 Worldspine Wurm|creatura,minaccia,pedine|
-Worn Powerstone|artefatto,stax,mana|
+Worn Powerstone|artefatto,mana|
 Wrath of God|stregoneria,rimozione-di-massa|
 Wrath of the Skies|stregoneria,rimozione-di-massa|
 Wrenn and Six|planeswalker,minaccia,rimozione,ricorsione,danno-diretto|
 Wriggling Grub|creatura,pedine|
 Wurmcoil Engine|creatura,artefatto,minaccia,pedine,cura|
-Xorn|creatura,minaccia,mana|
+Xorn|creatura,minaccia,mana,pedine|
 Yawgmoth, Thran Physician|creatura,pesca,sacrificio|
 Yoshimaru, Ever Faithful|creatura|
 Zealot's Conviction|incantesimo,aura,utility|
 Zell Dincht|creatura,blocco,mana|
-Zhao, the Moon Slayer|creatura,minaccia,stax,mana|
+Zhao, the Moon Slayer|creatura,minaccia,stax|
 Zirda, the Dawnwaker|creatura,minaccia|
-Zuran Orb|artefatto,minaccia,sacrificio,cura|Aftermath Analyst;Lotus Cobra;Lumra, Bellow of the Woods;Shifting Woodland;Spelunking;Springheart Nantuko
+Zuran Orb|artefatto,cura|Aftermath Analyst;Lotus Cobra;Lumra, Bellow of the Woods;Shifting Woodland;Spelunking;Springheart Nantuko
 Zurgo Bellstriker|creatura,minaccia,velocita|
