@@ -185,6 +185,8 @@ public final class OswaldPilot {
         /** Creatures come out of the library (Muxus, Goblin Grandee): Grafdigger's Cage stops them. */
         boolean fromLibrary;
         String mainColor;
+        /** Opponent's cards seen when this was read; -1 when it comes from the whole list. */
+        int known;
 
         int fatties;
         /** Creature profile of the deck: power 2 or less (Reverence), 3 or more (Meekstone), flying, haste (Authority). */
@@ -272,50 +274,71 @@ public final class OswaldPilot {
     }
 
     static Opp opp(final Player ai) {
+        final Game g = ai.getGame();
         final Player o = opponent(ai);
-        Opp p = OPP.get(ai.getGame());
-        if (p != null) {
+        final boolean read = OppRead.ON && !o.getCommanders().isEmpty();
+        if (read) {
+            OppRead.look(g, o);
+        }
+        // the whole list never changes; a reading does with every new card the opponent shows
+        final int known = read ? OppRead.seen(g).size() : -1;
+        Opp p = OPP.get(g);
+        if (p != null && p.known == known) {
             return p;
         }
-        p = new Opp();
-        final int[] perColor = new int[5];
-        final CardCollection nonland = new CardCollection();
-        for (final Card c : o.getAllCards()) {
+        final Tally t = new Tally();
+        if (read) {
+            for (final Map.Entry<String, Double> e : OppRead.expected(o).entrySet()) {
+                final double[] traits = OppRead.traits(e.getKey(), g);
+                if (traits != null) {
+                    t.add(traits, e.getValue());
+                }
+            }
+        } else {
+            for (final Card c : o.getAllCards()) {
+                t.add(Tally.traits(c), 1);
+            }
+        }
+        final Opp before = p;
+        p = t.opp();
+        p.known = known;
+        OPP.put(g, p);
+        if (before == null || !before.toString().equals(p.toString())) {
+            log(ai, "opponent " + o.getName() + (read ? " (read, " + known + " cards seen): " : ": ") + p);
+        }
+        return p;
+    }
+
+    /** Adds up what a deck holds, each card with the probability that it is there (1 for a card that is known). */
+    static final class Tally {
+        private static final int COLORS = 0, COUNTERS = 5, BURN = 6, CREATURES = 7, CHEAP = 8, ARTIFACT_HATE = 9, GRAVEYARD = 10,
+                REMOVAL = 11, DORKS = 12, FATTIES = 13, SMALL = 14, BIG = 15, FLYERS = 16, HASTE = 17, NONBASICS = 18,
+                FROM_LIBRARY = 19, SIZE = 20;
+        private final double[] sum = new double[SIZE];
+
+        /** What one card counts for: 1 for each group it belongs to. */
+        static double[] traits(final Card c) {
+            final double[] t = new double[SIZE];
             if (c.isLand() && !c.isToken() && !c.isBasicLand()) {
-                p.nonbasics++;
+                t[NONBASICS] = 1;
             }
             if (c.isToken() || c.isLand()) {
-                continue;
+                return t;
             }
-            nonland.add(c);
             for (int i = 0; i < 5; i++) {
-                perColor[i] += c.getColor().hasAnyColor(forge.card.MagicColor.WUBRG[i]) ? 1 : 0;
-            }
-            if (c.isCreature() && !c.getManaAbilities().isEmpty()) {
-                p.dorks++;
-            }
-            if (c.isCreature() && c.getBasePower() >= 7) {
-                p.fatties++; // Galactus, Worldspine Wurm, the Eldrazi: few creatures, each one kills in three hits
+                t[COLORS + i] = c.getColor().hasAnyColor(forge.card.MagicColor.WUBRG[i]) ? 1 : 0;
             }
             if (c.isCreature()) {
-                if (c.getBasePower() <= 2) {
-                    p.small++;
-                } else {
-                    p.big++;
-                }
-                p.flyers += c.hasKeyword(Keyword.FLYING) ? 1 : 0;
-                p.haste += c.hasKeyword(Keyword.HASTE) ? 1 : 0;
-                p.creatures++;
-                if (c.getCMC() <= 2) {
-                    p.cheapCreatures++;
-                }
+                t[CREATURES] = 1;
+                t[DORKS] = c.getManaAbilities().isEmpty() ? 0 : 1;
+                t[FATTIES] = c.getBasePower() >= 7 ? 1 : 0; // Galactus, the Eldrazi: few creatures, each one kills in three hits
+                t[c.getBasePower() <= 2 ? SMALL : BIG] = 1;
+                t[FLYERS] = c.hasKeyword(Keyword.FLYING) ? 1 : 0;
+                t[HASTE] = c.hasKeyword(Keyword.HASTE) ? 1 : 0;
+                t[CHEAP] = c.getCMC() <= 2 ? 1 : 0;
             }
-            if ("Muxus, Goblin Grandee".equals(c.getName())) {
-                p.fromLibrary = true;
-            }
-            if (c.hasKeyword(Keyword.ESCAPE)) {
-                p.graveyard++;
-            }
+            t[FROM_LIBRARY] = "Muxus, Goblin Grandee".equals(c.getName()) ? 1 : 0;
+            t[GRAVEYARD] = c.hasKeyword(Keyword.ESCAPE) ? 1 : 0;
             boolean counter = false, damage = false, artifact = false, kills = false;
             for (final SpellAbility sa : c.getSpellAbilities()) {
                 for (SpellAbility s = sa; s != null; s = s.getSubAbility()) {
@@ -338,18 +361,48 @@ public final class OswaldPilot {
                     }
                 }
             }
-            p.counters += counter ? 1 : 0;
-            p.burn += damage ? 1 : 0;
-            p.artifactHate += artifact ? 1 : 0;
-            p.removal += kills ? 1 : 0;
+            t[COUNTERS] = counter ? 1 : 0;
+            t[BURN] = damage ? 1 : 0;
+            t[ARTIFACT_HATE] = artifact ? 1 : 0;
+            t[REMOVAL] = kills ? 1 : 0;
+            return t;
         }
-        for (final int n : perColor) {
-            p.colors += n >= 5 ? 1 : 0;
+
+        void add(final double[] traits, final double w) {
+            for (int i = 0; i < SIZE; i++) {
+                sum[i] += traits[i] * w;
+            }
         }
-        p.mainColor = ComputerUtilCard.getMostProminentColor(nonland);
-        OPP.put(ai.getGame(), p);
-        log(ai, "opponent " + o.getName() + ": " + p);
-        return p;
+
+        private int count(final int trait) {
+            return (int) Math.round(sum[trait]);
+        }
+
+        Opp opp() {
+            final Opp p = new Opp();
+            p.counters = count(COUNTERS);
+            p.burn = count(BURN);
+            p.creatures = count(CREATURES);
+            p.cheapCreatures = count(CHEAP);
+            p.artifactHate = count(ARTIFACT_HATE);
+            p.graveyard = count(GRAVEYARD);
+            p.removal = count(REMOVAL);
+            p.dorks = count(DORKS);
+            p.fatties = count(FATTIES);
+            p.small = count(SMALL);
+            p.big = count(BIG);
+            p.flyers = count(FLYERS);
+            p.haste = count(HASTE);
+            p.nonbasics = count(NONBASICS);
+            p.fromLibrary = sum[FROM_LIBRARY] >= 0.5;
+            int main = 0;
+            for (int i = 0; i < 5; i++) {
+                p.colors += count(COLORS + i) >= 5 ? 1 : 0;
+                main = sum[COLORS + i] > sum[COLORS + main] ? i : main;
+            }
+            p.mainColor = forge.card.MagicColor.toLongString(forge.card.MagicColor.WUBRG[main]);
+            return p;
+        }
     }
 
     // ------------------------------------------------------------------------------------ helpers
@@ -1611,6 +1664,15 @@ public final class OswaldPilot {
 
     /** The opponent's deck holds a Jace, Wielder of Mysteries or a Laboratory Maniac that has not shown up yet. */
     static boolean jaceToCome(final Player ai) {
+        if (OppRead.ON && !opponent(ai).getCommanders().isEmpty()) {
+            final Map<String, Double> deck = OppRead.expected(opponent(ai));
+            for (final String n : EMPTY_LIBRARY_WINS) {
+                if (!OppRead.seen(ai.getGame()).contains(n) && deck.getOrDefault(n, 0d) >= 0.4) {
+                    return true;
+                }
+            }
+            return false;
+        }
         for (final Card c : opponent(ai).getCardsIn(Arrays.asList(ZoneType.Library, ZoneType.Hand))) {
             if (EMPTY_LIBRARY_WINS.contains(c.getName())) {
                 return true;
