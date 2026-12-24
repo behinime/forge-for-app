@@ -2343,7 +2343,13 @@ public class AiController {
             return forced;
         }
         final SpellAbility pick = getSpellAbilityToPlayBase();
+        if (forge.ai.simulation.MetaThink.heldByWait(player, pick)) {
+            return null; // waiting this turn: nothing from the hand
+        }
         final SpellAbility thought = forge.ai.simulation.MetaThink.think(player, pick);
+        if (forge.ai.simulation.MetaThink.heldByWait(player, pick)) {
+            return null; // the copies have just chosen to wait
+        }
         return thought != null ? thought : pick;
     }
 

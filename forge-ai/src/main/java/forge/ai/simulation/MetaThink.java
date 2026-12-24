@@ -29,6 +29,19 @@ public final class MetaThink {
         return ComputerUtilAbility.getSpellAbilities(cards, p);
     }
 
+    /** A spell from the hand in the player's own turn with nothing on the stack: what "waiting" holds back. */
+    private static boolean handSpell(final Player p, final SpellAbility sa) {
+        final Card h = sa == null ? null : sa.getHostCard();
+        final Game g = p.getGame();
+        return h != null && sa.isSpell() && h.isInZone(ZoneType.Hand) && !h.isLand() && g.getStack().isEmpty()
+                && g.getPhaseHandler().isPlayerTurn(p);
+    }
+
+    /** True when the pick must stay in the hand: the player is waiting this turn (a copy under test, or the copies' choice). */
+    public static boolean heldByWait(final Player p, final SpellAbility pick) {
+        return (OswaldBranch.THINKING || p.getGame().isSimulationCopy()) && handSpell(p, pick) && OswaldBranch.waiting(p.getGame(), p);
+    }
+
     /** In a copy of a study: the cast under test, the first time the player who is thinking decides. */
     public static SpellAbility forced(final Player p) {
         final Game g = p.getGame();
@@ -80,10 +93,18 @@ public final class MetaThink {
         for (int i = 0; i < others.size() && choices.size() < OswaldBranch.MAX_CHOICES; i++) {
             choices.add(others.get(i).getName());
         }
+        if (OswaldBranch.WAIT_OPTION) {
+            choices.add(OswaldBranch.WAIT);
+        }
         final String better = OswaldBranch.decide(OswaldBranch.study(p, choices, host.getName(), "ai", true), host.getName());
         pick.setActivatingPlayer(p);
         if (better.equals(host.getName())) {
             return null;
+        }
+        if (OswaldBranch.WAIT.equals(better)) {
+            System.out.println("[Meta] T" + ph.getTurn() + " THINK the copies prefer waiting to casting " + host.getName());
+            OswaldBranch.waitThisTurn(g, p);
+            return null; // the wrapper holds the pick back
         }
         final SpellAbility alt = OswaldPilot.spellOf(available(p), better);
         if (alt != null && OswaldPilot.playable(p, alt)) {

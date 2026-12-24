@@ -117,6 +117,12 @@ public final class OswaldBranch {
         return m == null ? 0 : m.getOrDefault(who, 0);
     }
 
+    /** The choice "cast nothing from the hand this turn": Simone, wait for what the library may bring or not. */
+    static final String WAIT = "(aspetto)";
+    static final boolean WAIT_OPTION = !"false".equals(System.getProperty("oswald.thinkWait"));
+    private static final Map<Game, Integer> WAIT_TURN = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Game, int[]> REAL_WAIT = Collections.synchronizedMap(new WeakHashMap<>());
+
     /** The card this copy must cast with its first decision (taken once, by the player who is thinking). */
     static String takeForcedPlay(final Game g, final Player p) {
         if (!g.isSimulationCopy()) {
@@ -126,8 +132,41 @@ public final class OswaldBranch {
         if (who != null && who != p.getId()) {
             return null;
         }
+        if (WAIT.equals(FORCED_PLAY.get(g))) {
+            return null; // not a card: see waiting()
+        }
         FORCED_WHO.remove(g);
         return FORCED_PLAY.remove(g);
+    }
+
+    /** True while this player casts nothing from the hand: the turn under test in a copy, or the turn the copies chose. */
+    static boolean waiting(final Game g, final Player p) {
+        final int turn = g.getPhaseHandler().getTurn();
+        if (!g.isSimulationCopy()) {
+            final int[] w = REAL_WAIT.get(g);
+            return w != null && w[0] == p.getId() && w[1] == turn;
+        }
+        if (!WAIT.equals(FORCED_PLAY.get(g))) {
+            return false;
+        }
+        final Integer who = FORCED_WHO.get(g);
+        if (who == null || who != p.getId()) {
+            return false;
+        }
+        final Integer t = WAIT_TURN.get(g);
+        if (t == null || t != turn) {
+            FORCED_PLAY.remove(g);
+            FORCED_WHO.remove(g);
+            WAIT_TURN.remove(g);
+            return false;
+        }
+        USED.add(g);
+        return true;
+    }
+
+    /** The copies chose to wait: nothing more from the hand for the rest of this turn of the real game. */
+    static void waitThisTurn(final Game g, final Player p) {
+        REAL_WAIT.put(g, new int[] {p.getId(), g.getPhaseHandler().getTurn()});
     }
 
     private OswaldBranch() {
@@ -261,6 +300,9 @@ public final class OswaldBranch {
             (play ? FORCED_PLAY : FORCED).put(g, choice);
             if (play) {
                 FORCED_WHO.put(g, me.getId());
+                if (WAIT.equals(choice)) {
+                    WAIT_TURN.put(g, g.getPhaseHandler().getTurn());
+                }
             }
             playTurns(g, TURNS);
             if (!USED.remove(g)) {
@@ -278,6 +320,7 @@ public final class OswaldBranch {
             FORCED.remove(g);
             FORCED_PLAY.remove(g);
             FORCED_WHO.remove(g);
+            WAIT_TURN.remove(g);
             sim.releaseCopier();
         } catch (final RuntimeException | StackOverflowError e) {
             // a copy that cannot be played on says nothing: it is left out

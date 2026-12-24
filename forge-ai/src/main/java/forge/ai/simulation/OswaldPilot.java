@@ -585,9 +585,17 @@ public final class OswaldPilot {
                 for (int i = 0; i < others.size() && choices.size() < OswaldBranch.MAX_CHOICES; i++) {
                     choices.add(others.get(i).getName());
                 }
+                if (OswaldBranch.WAIT_OPTION) {
+                    choices.add(OswaldBranch.WAIT);
+                }
                 final String better = OswaldBranch.decide(OswaldBranch.study(ai, choices, pick.getHostCard().getName(), "pilot", true),
                         pick.getHostCard().getName());
                 pick.setActivatingPlayer(ai);
+                if (OswaldBranch.WAIT.equals(better)) {
+                    log(ai, "THINK the copies prefer waiting to casting " + pick.getHostCard().getName());
+                    OswaldBranch.waitThisTurn(g0, ai);
+                    return pick; // held back by the wrapper in AiController for the rest of the turn
+                }
                 if (!better.equals(pick.getHostCard().getName())) {
                     final SpellAbility alt = spellOf(all, better);
                     if (alt != null && playable(ai, alt)) {
