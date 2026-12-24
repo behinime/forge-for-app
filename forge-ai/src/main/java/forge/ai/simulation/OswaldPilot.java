@@ -2325,9 +2325,11 @@ public final class OswaldPilot {
         final List<String> r = OppRead.roles(card);
         final boolean finds = r.contains("tutore") && !r.contains("terra");
         switch (plan) {
-            case WALL: return finds || r.contains("blocco") || r.contains("rimozione") || r.contains("rimozione-di-massa");
+            // the sub-types of stax say which brake fits the plan: a brake on attacks is a wall, one on spells a shield
+            case WALL: return finds || r.contains("blocco") || r.contains("stax-attacco") || r.contains("rimozione")
+                    || r.contains("rimozione-di-massa");
             case COMBO: return finds || r.contains("minaccia") && !OppRead.partners(card).isEmpty();
-            case PROTECT: return finds || r.contains("protezione") || r.contains("stax");
+            case PROTECT: return finds || r.contains("protezione") || r.contains("stax-magie");
             default: return finds || r.contains("stax") || r.contains("protezione")
                     || r.contains("minaccia") && !OppRead.partners(card).isEmpty();
         }

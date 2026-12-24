@@ -81,6 +81,9 @@ public class OppReadTest extends FlatMcTestBase {
             AssertJUnit.assertTrue(OswaldPilot.inPlanHand(OswaldPilot.Plan.WALL, "Fury"));
             AssertJUnit.assertTrue(OswaldPilot.inPlanHand(OswaldPilot.Plan.STAX, "Thalia, Heretic Cathar"));
             AssertJUnit.assertTrue(OswaldPilot.inPlanHand(OswaldPilot.Plan.PROTECT, "Defense Grid"));
+            AssertJUnit.assertTrue(OppRead.is("Moat", "stax-attacco"));
+            AssertJUnit.assertTrue(OppRead.is("Winter Moon", "stax-mana"));
+            AssertJUnit.assertFalse(OswaldPilot.inPlanHand(OswaldPilot.Plan.WALL, "Winter Moon")); // a brake on mana is no wall
             AssertJUnit.assertTrue(OswaldPilot.fetch("Scalding Tarn"));
             AssertJUnit.assertTrue(OswaldPilot.finder("Demonic Tutor"));
             AssertJUnit.assertFalse(OswaldPilot.finder("Snow-Covered Plains"));
