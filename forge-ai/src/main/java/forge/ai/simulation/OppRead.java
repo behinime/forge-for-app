@@ -57,9 +57,12 @@ public final class OppRead {
     static boolean ON = Boolean.getBoolean("oswald.read");
     /** The rules that go by the roles of the catalogue instead of by card names (off until a round confirms them). */
     static boolean TAGS = Boolean.getBoolean("oswald.tags");
+    /** Every deck that thinks imagines the opponent's deck in its copies, not only Oswald's pilot (-Dmeta.read=true). */
+    static boolean ALL = Boolean.getBoolean("meta.read");
     private static final Map<String, Lists> ODDS = new HashMap<>();
     private static final Map<String, double[]> TRAITS = new ConcurrentHashMap<>();
-    private static final Map<Game, Set<String>> SEEN = Collections.synchronizedMap(new WeakHashMap<>());
+    /** Per game and per player (by name: the same in the copies): the cards of that player seen so far. */
+    private static final Map<Game, Map<String, Set<String>>> SEEN = Collections.synchronizedMap(new WeakHashMap<>());
 
     static {
         read("/card-roles.txt", f -> {
@@ -214,8 +217,9 @@ public final class OppRead {
     }
 
     /** The opponent's cards already seen this game. */
-    public static Set<String> seen(final Game g) {
-        final Set<String> s = SEEN.get(g);
+    public static Set<String> seen(final Player o) {
+        final Map<String, Set<String>> m = SEEN.get(o.getGame());
+        final Set<String> s = m == null ? null : m.get(o.getName());
         return s == null ? Collections.emptySet() : s;
     }
 
@@ -251,7 +255,7 @@ public final class OppRead {
      * each weighing the more the closer its colours are and the more of the seen cards it plays.
      */
     static Map<String, Double> expected(final Player o) {
-        return expected(commanderKey(o), seen(o.getGame()));
+        return expected(commanderKey(o), seen(o));
     }
 
     static Map<String, Double> expected(final String commander, final Set<String> seen) {
@@ -402,8 +406,8 @@ public final class OppRead {
             return;
         }
         look(viewer.getGame(), real);
-        final Set<String> seen = new HashSet<>(seen(viewer.getGame()));
-        SEEN.put(copy, seen);
+        final Set<String> seen = new HashSet<>(seen(real));
+        SEEN.computeIfAbsent(copy, x -> new java.util.concurrent.ConcurrentHashMap<>()).put(real.getName(), seen);
         final Player o = (Player) copier.find(real);
         final Map<ZoneType, List<Card>> cards = new EnumMap<>(ZoneType.class);
         final Map<ZoneType, List<Integer>> hidden = new EnumMap<>(ZoneType.class);
@@ -450,7 +454,8 @@ public final class OppRead {
 
     /** Takes in the opponent's cards on the table, in the graveyard and in exile. */
     static void look(final Game g, final Player o) {
-        final Set<String> seen = SEEN.computeIfAbsent(g, x -> new HashSet<>());
+        final Set<String> seen = SEEN.computeIfAbsent(g, x -> new java.util.concurrent.ConcurrentHashMap<>())
+                .computeIfAbsent(o.getName(), x -> Collections.synchronizedSet(new HashSet<>()));
         for (final Card c : o.getCardsIn(OPEN)) {
             if (shown(c, o)) {
                 seen.add(listName(c));
@@ -469,6 +474,7 @@ public final class OppRead {
         if (all.isEmpty()) {
             return out;
         }
+        look(o.getGame(), o);
         final Map<String, Double> deck = expected(o);
         final String commander = commanderKey(o);
         for (final String p : all) {
@@ -497,6 +503,31 @@ public final class OppRead {
         return out;
     }
 
+    /**
+     * How much a card of ours matters against this opponent, from its roles and the group of the opponent's deck:
+     * walls and removal against aggro, brakes and counters against combo, threats and protection against control.
+     */
+    static int weight(final Player o, final String card) {
+        final List<String> r = roles(card);
+        final String group = o.getCommanders().isEmpty() ? "midrange" : group(o);
+        int w = 0;
+        if ("aggro".equals(group)) {
+            w += r.contains("blocco") || r.contains("stax-attacco") || r.contains("rimozione-di-massa") ? 3 : 0;
+            w += r.contains("rimozione") ? 2 : 0;
+            w += r.contains("cura") ? 1 : 0;
+        } else if ("combo".equals(group)) {
+            w += r.contains("stax") || r.contains("counter") ? 3 : 0;
+            w += r.contains("hate") || r.contains("scarto") ? 2 : 0;
+            w += r.contains("minaccia") ? 1 : 0;
+        } else if ("control".equals(group)) {
+            w += r.contains("minaccia") ? 3 : 0;
+            w += r.contains("protezione") || r.contains("stax-magie") || r.contains("pesca") ? 2 : 0;
+        } else {
+            w += r.contains("minaccia") || r.contains("rimozione") || r.contains("pesca") ? 2 : 0;
+        }
+        return w;
+    }
+
     static boolean threat(final Player o, final String card) {
         return roles(o, card).contains("minaccia");
     }
@@ -511,7 +542,7 @@ public final class OppRead {
             return;
         }
         look(g, o);
-        final Set<String> seen = seen(g);
+        final Set<String> seen = seen(o);
         Set<String> told = TOLD.get(g);
         if (told == null) {
             told = new HashSet<>();

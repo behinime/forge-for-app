@@ -281,7 +281,7 @@ public final class OswaldPilot {
             OppRead.look(g, o);
         }
         // the whole list never changes; a reading does with every new card the opponent shows
-        final int known = read ? OppRead.seen(g).size() : -1;
+        final int known = read ? OppRead.seen(o).size() : -1;
         Opp p = OPP.get(g);
         if (p != null && p.known == known) {
             return p;
@@ -1667,7 +1667,7 @@ public final class OswaldPilot {
         if (OppRead.ON && !opponent(ai).getCommanders().isEmpty()) {
             final Map<String, Double> deck = OppRead.expected(opponent(ai));
             for (final String n : EMPTY_LIBRARY_WINS) {
-                if (!OppRead.seen(ai.getGame()).contains(n) && deck.getOrDefault(n, 0d) >= 0.4) {
+                if (!OppRead.seen(opponent(ai)).contains(n) && deck.getOrDefault(n, 0d) >= 0.4) {
                     return true;
                 }
             }

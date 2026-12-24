@@ -296,8 +296,9 @@ public final class OswaldBranch {
             g.AI_FLAT_MONTE_CARLO = false;
             if (!EXACT || THINKING) {
                 HiddenInfoShuffler.shuffle(g, sim.getGameCopier(), ai, new Random(seed ^ 0x5DEECE66DL));
-                if (OppRead.ON && OswaldPilot.active(ai)) {
-                    // the meta decks still think on Oswald's real list: there are no recent lists of it to imagine from
+                if (OppRead.ON && OswaldPilot.active(ai) || OppRead.ALL) {
+                    // by default the meta decks still think on the real list of their opponent; with meta.read every
+                    // thinker imagines it from the commander and the cards seen
                     OppRead.dealImagined(g, sim.getGameCopier(), ai, new Random(seed ^ 0x2545F491L));
                 }
             }

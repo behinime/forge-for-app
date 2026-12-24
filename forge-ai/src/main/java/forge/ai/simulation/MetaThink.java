@@ -88,6 +88,13 @@ public final class MetaThink {
         }
         // the heaviest spells first: the AI's own order of what matters, without a pilot's scores
         others.sort((a, b) -> Integer.compare(b.getCMC(), a.getCMC()));
+        if (OppRead.TAGS) {
+            // with the roles on: first what matters against this kind of deck (a stable sort keeps the heaviest first)
+            final Player o = OswaldPilot.opponent(p);
+            if (o != null) {
+                others.sort((a, b) -> Integer.compare(OppRead.weight(o, b.getName()), OppRead.weight(o, a.getName())));
+            }
+        }
         final List<String> choices = new ArrayList<>();
         choices.add(host.getName());
         for (int i = 0; i < others.size() && choices.size() < OswaldBranch.MAX_CHOICES; i++) {

@@ -93,6 +93,25 @@ public class OppReadTest extends FlatMcTestBase {
     }
 
     @Test
+    public void whatMattersDependsOnTheGroupOfTheOpponent() {
+        commander("Muxus, Goblin Grandee"); // aggro
+        AssertJUnit.assertTrue(OppRead.weight(opp, "Moat") > OppRead.weight(opp, "Winter Moon"));
+        AssertJUnit.assertTrue(OppRead.weight(opp, "Swords to Plowshares") > OppRead.weight(opp, "Grand Abolisher"));
+    }
+
+    @Test
+    public void eachPlayerIsReadOnItsOwn() {
+        commander("Muxus, Goblin Grandee");
+        put("Counterspell", opp, ZoneType.Graveyard);
+        put("Moat", ai, ZoneType.Battlefield);
+        OppRead.look(game, opp);
+        OppRead.look(game, ai);
+        AssertJUnit.assertTrue(OppRead.seen(opp).contains("Counterspell"));
+        AssertJUnit.assertFalse(OppRead.seen(opp).contains("Moat"));
+        AssertJUnit.assertTrue(OppRead.seen(ai).contains("Moat"));
+    }
+
+    @Test
     public void aSeenCardIsCertainAndTheReadingFollows() {
         commander("Muxus, Goblin Grandee");
         final OswaldPilot.Opp before = OswaldPilot.opp(ai);
