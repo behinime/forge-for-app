@@ -64,6 +64,14 @@ public class OppReadTest extends FlatMcTestBase {
     }
 
     @Test
+    public void aKnownCommanderHasItsGroupAndAnUnknownOneIsGuessed() {
+        commander("Atraxa, Grand Unifier");
+        AssertJUnit.assertEquals("control", OppRead.group(opp));
+        AssertJUnit.assertEquals("control", OppRead.group(OppRead.expected("Atraxa, Grand Unifier", Collections.emptySet())));
+        AssertJUnit.assertEquals("aggro", OppRead.group(OppRead.expected("Muxus, Goblin Grandee", Collections.emptySet())));
+    }
+
+    @Test
     public void aSeenCardIsCertainAndTheReadingFollows() {
         commander("Muxus, Goblin Grandee");
         final OswaldPilot.Opp before = OswaldPilot.opp(ai);

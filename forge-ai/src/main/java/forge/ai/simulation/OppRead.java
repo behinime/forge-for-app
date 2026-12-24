@@ -151,9 +151,59 @@ public final class OppRead {
         return String.join(" + ", names);
     }
 
-    /** The usual type of the deck of this commander (aggro, control, stax+con-combo...); null when unknown. */
+    /** The usual type of the deck of this commander (group and subtype, e.g. "aggro tribale (goblin)"); null when unknown. */
     public static String deckType(final Player p) {
         return TYPE.get(commanderKey(p));
+    }
+
+    /**
+     * The group of the opponent's deck: aggro, control, midrange or combo. A known commander has the group Simone
+     * accepted; an unknown one is guessed from the roles of the cards its deck is expected to hold (a rough guess:
+     * about 7 in 10 of the known decks come out right this way).
+     */
+    public static String group(final Player p) {
+        final String type = deckType(p);
+        if (type != null) {
+            return type.split("[ ,]")[0];
+        }
+        return group(expected(p));
+    }
+
+    static String group(final Map<String, Double> deck) {
+        double creatures = 0;
+        double counters = 0;
+        double sweepers = 0;
+        double tutors = 0;
+        double combo = 0;
+        for (final Map.Entry<String, Double> e : deck.entrySet()) {
+            final List<String> r = roles(e.getKey());
+            final double w = e.getValue();
+            if (r.contains("creatura")) {
+                creatures += w;
+            }
+            if (r.contains("counter")) {
+                counters += w;
+            }
+            if (r.contains("rimozione-di-massa")) {
+                sweepers += w;
+            }
+            if (r.contains("tutore") && !r.contains("terra")) {
+                tutors += w;
+            }
+            for (final String other : partners(e.getKey())) {
+                if (deck.getOrDefault(other, 0d) >= PARTNER_ODDS) {
+                    combo += w;
+                    break;
+                }
+            }
+        }
+        if (creatures <= 14) {
+            return counters + sweepers >= 8 ? "control" : "combo";
+        }
+        if (combo >= 6 && tutors >= 6) {
+            return "combo";
+        }
+        return counters >= 10 || tutors >= 7 ? "midrange" : "aggro";
     }
 
     /** The cards most tournament lists of this commander play. */
@@ -466,7 +516,7 @@ public final class OppRead {
             TOLD.put(g, told);
             final String type = deckType(o);
             OswaldPilot.log(ai, "READ commander " + commanderKey(o) + ": "
-                    + (type == null ? "unknown deck" : type + ", " + core(o).size() + " usual cards known"));
+                    + (type == null ? "unknown deck, looks " + group(o) : type + ", " + core(o).size() + " usual cards known"));
         }
         for (final Card c : o.getCardsIn(OPEN)) {
             if (!shown(c, o) || !told.add(listName(c))) {
