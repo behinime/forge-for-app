@@ -432,8 +432,15 @@ public class GameSimulator {
             final Set<Card> allAffectedCards = new HashSet<>();
             game.getAction().checkStateEffects(false, allAffectedCards);
             game.getStack().addAllTriggeredAbilitiesToStack();
+            int resolved = 0;
             while (!game.getStack().isEmpty() && !game.isGameOver()) {
                 AITimeoutTracker.check();
+                // a copy of a thought that runs away (an endless chain of triggers or of tokens, seen with Nissa)
+                // would fill the memory and close the program: it is dropped, it says nothing about the choice
+                if (OswaldBranch.ROLLING && (++resolved > 300
+                        || game.getCardsIn(forge.game.zone.ZoneType.Battlefield).size() > 250)) {
+                    throw new IllegalStateException("runaway copy");
+                }
                 debugPrint("Resolving:" + game.getStack().peekAbility());
 
                 // Resolve the top effect on the stack.

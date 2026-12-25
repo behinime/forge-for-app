@@ -348,6 +348,7 @@ public final class OswaldBranch {
     private static void rollout(final Player ai, final String choice, final long seed, final Tally t, final boolean play) {
         final Random saved = MyRandom.getRandom();
         try {
+            ROLLING = true;
             MyRandom.setRandom(new Random(seed));
             final GameSimulator sim = GameSimulator.forRollout(ai.getGame(), ai, false);
             final Game g = sim.getSimulatedGameState();
@@ -390,9 +391,13 @@ public final class OswaldBranch {
         } catch (final RuntimeException | StackOverflowError e) {
             // a copy that cannot be played on says nothing: it is left out
         } finally {
+            ROLLING = false;
             MyRandom.setRandom(saved);
         }
     }
+
+    /** True while a copy of a thought is being played: the guard against runaway copies in GameSimulator reads it. */
+    static volatile boolean ROLLING;
 
     /** Both players play by their AI and pilots, turn after turn. */
     static void playTurns(final Game g, final int turns) {
@@ -425,6 +430,9 @@ public final class OswaldBranch {
             return;
         }
         for (int i = 0; i < PLAYS_PER_PHASE && !g.isGameOver(); i++) {
+            if (g.getCardsIn(ZoneType.Battlefield).size() > 250) {
+                throw new IllegalStateException("runaway copy");
+            }
             final List<SpellAbility> next = pc.chooseSpellAbilityToPlay();
             if (next == null || next.isEmpty()) {
                 return;
