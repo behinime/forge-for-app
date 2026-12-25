@@ -307,7 +307,13 @@ public final class OswaldPilot {
         p.known = known;
         OPP.put(g, p);
         if (before == null || !before.toString().equals(p.toString())) {
-            log(ai, "opponent " + o.getName() + (read ? " (read, " + known + " cards seen): " : ": ") + p);
+            String more = "";
+            if (read) {
+                final double[] left = OppRead.answersLeft(o);
+                more = String.format(java.util.Locale.ROOT, " | answers left: %.1f counters, %.1f removal; counter in hand now %.0f%%",
+                        left[0], left[1], 100 * OppRead.counterOdds(o));
+            }
+            log(ai, "opponent " + o.getName() + (read ? " (read, " + known + " cards seen): " : ": ") + p + more);
         }
         return p;
     }
@@ -3349,6 +3355,13 @@ public final class OswaldPilot {
         }
         if (guardReady(ai)) {
             return false; // the kill takes two turns: the half that comes down first has its guard ready
+        }
+        if (OppRead.ON && OppRead.TAGS && !opponent(ai).getCommanders().isEmpty()) {
+            // a player counts the answers already used: with next to none left in the typical list, the Servant goes
+            final double[] left = OppRead.answersLeft(opponent(ai));
+            if (left[0] + left[1] < 1.5) {
+                return false;
+            }
         }
         final Card grind = mine(ai, GRINDSTONE);
         final int mana = forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai, false);

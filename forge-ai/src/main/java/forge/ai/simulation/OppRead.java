@@ -65,6 +65,10 @@ public final class OppRead {
      */
     static boolean BLIND = Boolean.getBoolean("oswald.blind");
     private static final Map<String, Lists> ODDS = new HashMap<>();
+    /** The single recent lists of a commander: the versions of its deck that go around (commander-lists.txt). */
+    private static final Map<String, List<Set<String>>> VERSIONS = new HashMap<>();
+    /** A card seen that a version does not play: how much less likely that version becomes. */
+    private static final double OFF_LIST = 0.15;
     private static final Map<String, double[]> TRAITS = new ConcurrentHashMap<>();
     /** Per game and per player (by name: the same in the copies): the cards of that player seen so far. */
     private static final Map<Game, Map<String, Set<String>>> SEEN = Collections.synchronizedMap(new WeakHashMap<>());
@@ -90,6 +94,8 @@ public final class OppRead {
             }
             ODDS.put(f[0], l);
         });
+        read("/commander-lists.txt", f -> VERSIONS.computeIfAbsent(f[0], x -> new ArrayList<>())
+                .add(new HashSet<>(list(f.length > 1 ? f[1] : "", ";"))));
     }
 
     private interface Line {
@@ -264,7 +270,121 @@ public final class OppRead {
     }
 
     static Map<String, Double> expected(final String commander, final Set<String> seen) {
-        return expected(commander, seen, BLIND ? null : ODDS.get(commander));
+        return expected(commander, seen, BLIND ? null : narrowed(commander, seen));
+    }
+
+    /** The versions of this commander's deck; empty when none is known. */
+    static List<Set<String>> versions(final String commander) {
+        return BLIND ? Collections.emptyList() : VERSIONS.getOrDefault(commander, Collections.emptyList());
+    }
+
+    /**
+     * Which version the opponent is on, as a real player works it out: every card seen makes the lists that play it
+     * more likely and the others less. The weights add up to 1.
+     */
+    static double[] versionOdds(final String commander, final Set<String> seen) {
+        final List<Set<String>> v = versions(commander);
+        final List<String> commanders = list(commander, " \\+ ");
+        final double[] w = new double[v.size()];
+        double sum = 0;
+        for (int i = 0; i < w.length; i++) {
+            w[i] = 1;
+            for (final String c : seen) {
+                if (!commanders.contains(c) && !v.get(i).contains(c)) {
+                    w[i] *= OFF_LIST;
+                }
+            }
+            sum += w[i];
+        }
+        for (int i = 0; i < w.length; i++) {
+            w[i] /= sum;
+        }
+        return w;
+    }
+
+    /** The lists of the commander weighed by the cards seen: null when it has none. */
+    private static Lists narrowed(final String commander, final Set<String> seen) {
+        final List<Set<String>> v = versions(commander);
+        if (v.size() < 2 || seen.isEmpty()) {
+            return ODDS.get(commander);
+        }
+        final double[] w = versionOdds(commander, seen);
+        final Lists l = new Lists(10000);
+        for (int i = 0; i < w.length; i++) {
+            final int share = (int) Math.round(w[i] * l.read);
+            for (final String c : v.get(i)) {
+                l.times.merge(c, share, Integer::sum);
+            }
+            l.cards += w[i] * v.get(i).size();
+        }
+        l.times.replaceAll((c, n) -> Math.min(n, l.read));
+        return l;
+    }
+
+    /** One whole version drawn by its weight: the copies of the thinking play against a real list, not a blend. */
+    private static Lists oneVersion(final String commander, final Set<String> seen, final Random rnd) {
+        final List<Set<String>> v = versions(commander);
+        if (v.isEmpty()) {
+            return BLIND ? null : ODDS.get(commander);
+        }
+        final double[] w = versionOdds(commander, seen);
+        double at = rnd.nextDouble();
+        int pick = 0;
+        for (int i = 0; i < w.length; i++) {
+            pick = i;
+            at -= w[i];
+            if (at < 0) {
+                break;
+            }
+        }
+        final Lists l = new Lists(1);
+        v.get(pick).forEach(c -> l.times.put(c, 1));
+        l.cards = v.get(pick).size();
+        return l;
+    }
+
+    /**
+     * The answers the opponent may still have: how many counterspells and removal spells are expected among the cards
+     * not seen yet (the ones already used are out). {counters, removal}.
+     */
+    static double[] answersLeft(final Player o) {
+        final Set<String> seen = seen(o);
+        final double[] left = new double[2];
+        for (final Map.Entry<String, Double> e : expected(o).entrySet()) {
+            if (seen.contains(e.getKey())) {
+                continue;
+            }
+            final List<String> r = roles(e.getKey());
+            left[0] += r.contains("counter") ? e.getValue() : 0;
+            left[1] += r.contains("rimozione") ? e.getValue() : 0;
+        }
+        return left;
+    }
+
+    /**
+     * The chance that the opponent holds a counterspell it can cast now, read as a player reads it: from how many it
+     * has left, how many cards it holds, and the mana it left open (mana kept open on our turn speaks for an answer,
+     * a tapped-out opponent can only have a free one).
+     */
+    static double counterOdds(final Player o) {
+        final int hand = o.getCardsIn(ZoneType.Hand).size();
+        final int hidden = hand + o.getCardsIn(ZoneType.Library).size();
+        if (hand == 0 || hidden == 0) {
+            return 0;
+        }
+        final double left = Math.min(hidden, answersLeft(o)[0]);
+        double p = 1 - Math.pow(1 - left / hidden, hand);
+        int open = 0;
+        for (final Card c : o.getCardsIn(ZoneType.Battlefield)) {
+            open += c.isLand() && !c.isTapped() ? 1 : 0;
+        }
+        final boolean theirTurn = o.getGame().getPhaseHandler().isPlayerTurn(o);
+        if (open == 0) {
+            p *= 0.15;
+        } else if (open >= 2 && !theirTurn) {
+            p = 2 * p / (1 + p); // twice the odds: who holds a counter keeps the mana for it
+        }
+        return p;
     }
 
     /** The commanders with lists that an unknown one may be playing like: how likely each is, adding up to 1. */
@@ -336,7 +456,7 @@ public final class OppRead {
      * and the slots no card takes are basic lands of the commander's colours.
      */
     static List<String> imagine(final String commander, final Set<String> seen, final int slots, final Random rnd) {
-        Lists source = BLIND ? null : ODDS.get(commander);
+        Lists source = oneVersion(commander, seen, rnd);
         if (source == null) {
             // for an unknown commander one of the decks alike, not a mix of all: a mix has no plan and plays too weakly
             double at = rnd.nextDouble();
@@ -349,7 +469,7 @@ public final class OppRead {
             }
         }
         final Map<String, Double> odds = expected(commander, seen, source);
-        if (!ODDS.containsKey(commander)) {
+        if (BLIND || !ODDS.containsKey(commander)) {
             // the deck alike may have lost its cards of other colours: the holes are filled from all the decks alike
             double missing = source.cards;
             for (final double w : odds.values()) {
@@ -432,7 +552,41 @@ public final class OppRead {
             cards.put(z, in);
             hidden.put(z, free);
         }
-        final Iterator<String> deck = imagine(commanderKey(real), seen, slots, rnd).iterator();
+        final List<String> dealt = imagine(commanderKey(real), seen, slots, rnd);
+        // the hand is imagined as the open mana tells: with a counterspell as often as counterOdds says
+        final int inHand = hidden.containsKey(ZoneType.Hand) && cards.keySet().iterator().next() == ZoneType.Hand
+                ? hidden.get(ZoneType.Hand).size() : 0;
+        if (inHand > 0 && inHand < dealt.size()) {
+            final boolean holds = rnd.nextDouble() < counterOdds(real);
+            int counterInHand = -1;
+            int counterInLibrary = -1;
+            int otherInHand = -1;
+            for (int i = 0; i < dealt.size(); i++) {
+                final boolean counter = is(dealt.get(i), "counter");
+                if (i < inHand) {
+                    counterInHand = counter && counterInHand < 0 ? i : counterInHand;
+                    otherInHand = !counter && otherInHand < 0 ? i : otherInHand;
+                } else if (counter && counterInLibrary < 0) {
+                    counterInLibrary = i;
+                }
+            }
+            if (holds && counterInHand < 0 && counterInLibrary >= 0 && otherInHand >= 0) {
+                Collections.swap(dealt, otherInHand, counterInLibrary);
+            } else if (!holds) {
+                for (int i = 0, j = inHand; i < inHand; i++) {
+                    if (!is(dealt.get(i), "counter")) {
+                        continue;
+                    }
+                    while (j < dealt.size() && is(dealt.get(j), "counter")) {
+                        j++;
+                    }
+                    if (j < dealt.size()) {
+                        Collections.swap(dealt, i, j++);
+                    }
+                }
+            }
+        }
+        final Iterator<String> deck = dealt.iterator();
         for (final ZoneType z : cards.keySet()) {
             for (final int i : hidden.get(z)) {
                 final PaperCard pc = StaticData.instance().getCommonCards().getCard(deck.next());

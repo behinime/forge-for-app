@@ -112,6 +112,44 @@ public class OppReadTest extends FlatMcTestBase {
     }
 
     @Test
+    public void aCardSeenTellsWhichVersionOfTheDeckItIs() {
+        final String atraxa = "Atraxa, Grand Unifier";
+        final java.util.List<Set<String>> v = OppRead.versions(atraxa);
+        AssertJUnit.assertTrue(v.size() >= 2);
+        String tell = null; // a card that only some of the lists play
+        for (final String c : v.get(0)) {
+            int in = 0;
+            for (final Set<String> l : v) {
+                in += l.contains(c) ? 1 : 0;
+            }
+            if (in < v.size() && (tell == null || c.compareTo(tell) < 0)) {
+                tell = c;
+            }
+        }
+        AssertJUnit.assertNotNull(tell);
+        final double before = OppRead.versionOdds(atraxa, Collections.emptySet())[0];
+        final double after = OppRead.versionOdds(atraxa, Collections.singleton(tell))[0];
+        AssertJUnit.assertTrue(tell + " " + before + " " + after, after > before);
+        AssertJUnit.assertEquals(1d, OppRead.expected(atraxa, Collections.singleton(tell)).get(tell), 0);
+    }
+
+    @Test
+    public void theAnswersLeftGoDownAsTheyAreUsedAndOpenManaSpeaks() {
+        commander("Atraxa, Grand Unifier");
+        put("Island", 40, opp, ZoneType.Library);
+        put("Island", 5, opp, ZoneType.Hand);
+        OppRead.look(game, opp);
+        final double counters = OppRead.answersLeft(opp)[0];
+        AssertJUnit.assertTrue("" + counters, counters > 5);
+        final double tappedOut = OppRead.counterOdds(opp);
+        put("Island", 3, opp, ZoneType.Battlefield);
+        game.getPhaseHandler().devModeSet(forge.game.phase.PhaseType.MAIN1, ai);
+        final double open = OppRead.counterOdds(opp);
+        AssertJUnit.assertTrue(tappedOut + " " + open, open > 3 * tappedOut);
+        AssertJUnit.assertTrue("" + open, open > 0.4 && open < 1);
+    }
+
+    @Test
     public void aSeenCardIsCertainAndTheReadingFollows() {
         commander("Muxus, Goblin Grandee");
         final OswaldPilot.Opp before = OswaldPilot.opp(ai);
@@ -125,8 +163,8 @@ public class OppReadTest extends FlatMcTestBase {
     @Test
     public void anUnknownCommanderIsReadFromItsColoursAndTheCardsSeen() {
         final Set<String> goblins = Sets.newHashSet("Goblin Matron", "Goblin Lackey", "Skirk Prospector", "Goblin Warchief");
-        final double before = OppRead.expected("Krenko, Mob Boss", Collections.emptySet()).getOrDefault("Goblin Chieftain", 0d);
-        final Map<String, Double> after = OppRead.expected("Krenko, Mob Boss", new HashSet<>(goblins));
+        final double before = OppRead.expected("Grenzo, Havoc Raiser", Collections.emptySet()).getOrDefault("Goblin Chieftain", 0d);
+        final Map<String, Double> after = OppRead.expected("Grenzo, Havoc Raiser", new HashSet<>(goblins));
         AssertJUnit.assertTrue(after.get("Goblin Chieftain") > before);
         AssertJUnit.assertTrue(after.get("Goblin Chieftain") > 0.8);
         AssertJUnit.assertFalse("off colour", after.containsKey("Counterspell"));
