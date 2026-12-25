@@ -78,7 +78,8 @@ public final class Brain {
         }
 
         public static boolean playFirst(final Player me, final String card) {
-            return OswaldPilot.active(me) && OswaldPilot.learnedRule(me, OswaldPilot.LEARNED_FIRST, card);
+            return OswaldPilot.active(me) ? OswaldPilot.learnedRule(me, OswaldPilot.LEARNED_FIRST, card)
+                    : MetaThink.learnedFirst(me, card);
         }
 
         public static boolean avoid(final Player me, final String card) {

@@ -60,16 +60,32 @@ public final class MetaThink {
         return null;
     }
 
+    /** Casts learned by the thoughts of a deck in the leagues and approved by Simone, by the deck's own commander. */
+    static final java.util.Map<String, List<String>> LEARNED_FIRST = new java.util.HashMap<>();
+    static {
+        // 2026-12-25, league 1: Sword of Fire and Ice +8 (17 thoughts), Umezawa's Jitte +6 (28 thoughts)
+        LEARNED_FIRST.put("Cloud, Midgar Mercenary", java.util.Arrays.asList("Sword of Fire and Ice", "Umezawa's Jitte"));
+    }
+
+    static boolean learnedFirst(final Player p, final String card) {
+        for (final Card c : p.getCommanders()) {
+            if (LEARNED_FIRST.getOrDefault(c.getName(), java.util.Collections.emptyList()).contains(card)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** In a real game: the pick of the AI, or a cast that the copies found clearly better. */
     public static SpellAbility think(final Player p, final SpellAbility pick) {
         final Game g = p.getGame();
-        if (pick == null || !OswaldBranch.META_THINK || g.isSimulationCopy() || OswaldPilot.active(p)) {
+        if (pick == null || g.isSimulationCopy() || OswaldPilot.active(p)) {
             return null;
         }
         final Card host = pick.getHostCard();
         final PhaseHandler ph = g.getPhaseHandler();
         if (host == null || !pick.isSpell() || !host.isInZone(ZoneType.Hand) || host.isLand() || !g.getStack().isEmpty()
-                || !ph.isPlayerTurn(p) || !ph.is(PhaseType.MAIN1) || !OswaldBranch.activePlay(g, p)) {
+                || !ph.isPlayerTurn(p) || !ph.is(PhaseType.MAIN1)) {
             return null;
         }
         final List<SpellAbility> all = available(p);
@@ -84,6 +100,19 @@ public final class MetaThink {
             }
         }
         if (others.isEmpty()) {
+            return null;
+        }
+        // memory: a cast that the thoughts of this deck learned and Simone approved goes first, without a new thought
+        if (!OppRead.BLIND && !learnedFirst(p, host.getName())) {
+            for (final Card h : others) {
+                final SpellAbility first = learnedFirst(p, h.getName()) ? OswaldPilot.spellOf(all, h.getName()) : null;
+                if (first != null) {
+                    System.out.println("[Meta] T" + ph.getTurn() + " LEARNED: " + h.getName() + " before " + host.getName());
+                    return first;
+                }
+            }
+        }
+        if (!OswaldBranch.META_THINK || !OswaldBranch.activePlay(g, p)) {
             return null;
         }
         // the heaviest spells first: the AI's own order of what matters, without a pilot's scores
