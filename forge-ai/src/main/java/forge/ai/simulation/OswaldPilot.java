@@ -657,6 +657,25 @@ public final class OswaldPilot {
                 for (int i = 0; i < others.size() && choices.size() < OswaldBranch.MAX_CHOICES; i++) {
                     choices.add(others.get(i).getName());
                 }
+                final String first0 = pick.getHostCard().getName();
+                if (OswaldBranch.DECISIVE && (SERVANT.equals(first0) || GRINDSTONE.equals(first0) || HELM.equals(first0)
+                        || OSWALD.equals(first0))) {
+                    // Simone: an aggressive or combo play is weighed against playing it protected: the protection
+                    // first is always one of the choices tried against the hands the opponent may hold
+                    for (final Card h : others) {
+                        if (OppRead.roles(h.getName()).contains("protezione")) {
+                            if (!choices.contains(h.getName())) {
+                                if (choices.size() >= OswaldBranch.MAX_CHOICES) {
+                                    choices.remove(choices.size() - 1);
+                                }
+                                choices.add(h.getName());
+                            }
+                            log(ai, "THINK protected play: " + h.getName() + " before " + first0 + "? counter odds "
+                                    + Math.round(100 * OppRead.counterOdds(opponent(ai))) + "%");
+                            break;
+                        }
+                    }
+                }
                 if (OswaldBranch.WAIT_OPTION) {
                     choices.add(OswaldBranch.WAIT);
                 }
