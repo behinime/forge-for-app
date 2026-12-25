@@ -122,6 +122,40 @@ public final class OswaldPilot {
     }
 
     /** Our cards that this opponent fears most (index 0) and its cards that beat us most (index 1). */
+    /**
+     * Rules learned from the thoughts (tools/impara_pensieri.py over 1150 games) and approved by Simone on 2026-12-25.
+     * Per commander faced: the cards to play first and the cards to leave alone. Document: "Regole imparate e approvate".
+     */
+    static final Map<String, List<String>> LEARNED_FIRST = new java.util.HashMap<>();
+    static final Map<String, List<String>> LEARNED_AVOID = new java.util.HashMap<>();
+    static {
+        LEARNED_FIRST.put("The Great Goblin", Arrays.asList("Giver of Runes", "Loran's Escape", "Ensnaring Bridge", "Painter's Servant"));
+        LEARNED_AVOID.put("The Great Goblin", Arrays.asList("Mithril Coat"));
+        for (final String k : Arrays.asList("Kraum, Ludevic's Opus", "Yoshimaru, Ever Faithful")) {
+            LEARNED_FIRST.put(k, Arrays.asList("Painter's Servant", "Tangle Wire"));
+            LEARNED_AVOID.put(k, Arrays.asList("Glass Casket"));
+        }
+        LEARNED_FIRST.put("Geist of Saint Traft", Arrays.asList("Pithing Needle"));
+        LEARNED_AVOID.put("Geist of Saint Traft", Arrays.asList("Hope of Ghirapur"));
+        LEARNED_FIRST.put("Quintorius, History Chaser", Arrays.asList("Portable Hole", OSWALD));
+        LEARNED_FIRST.put("Phlage, Titan of Fire's Fury", Arrays.asList("Tangle Wire"));
+        LEARNED_FIRST.put("Malcolm, Alluring Scoundrel", Arrays.asList("Tangle Wire"));
+        LEARNED_AVOID.put("Azusa, Lost but Seeking", Arrays.asList("Meekstone"));
+        LEARNED_AVOID.put("Krenko, Mob Boss", Arrays.asList("Meekstone"));
+    }
+
+    static boolean learnedRule(final Player ai, final Map<String, List<String>> rules, final String card) {
+        if (OppRead.BLIND) {
+            return false;
+        }
+        for (final Card c : opponent(ai).getCommanders()) {
+            if (rules.getOrDefault(c.getName(), Collections.emptyList()).contains(card)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static List<String> priority(final Player ai, final int which) {
         if (OppRead.BLIND) {
             return Collections.emptyList();
@@ -676,7 +710,9 @@ public final class OswaldPilot {
                         }
                     }
                 }
-                if (OswaldBranch.WAIT_OPTION) {
+                // approved 2026-12-25: with a useful play in the hand Oswald never waits (waiting lost 6 to 13 points
+                // against every deck); -Doswald.thinkWait=true tries it again
+                if (OswaldBranch.WAIT_OPTION && Boolean.getBoolean("oswald.thinkWait")) {
                     choices.add(OswaldBranch.WAIT);
                 }
                 final String better = OswaldBranch.decide(OswaldBranch.study(ai, choices, pick.getHostCard().getName(), "pilot", true),
@@ -2705,7 +2741,14 @@ public final class OswaldPilot {
     static int want(final Player ai, final Card c, final Opp opp) {
         final int base = wantBase(ai, c, opp);
         // the priorities by deck: what helped most against this opponent comes first
-        final int w = base > 0 && priority(ai, 0).contains(c.getName()) ? Math.min(99, base + 25) : base;
+        int w = base > 0 && (priority(ai, 0).contains(c.getName()) || learnedRule(ai, LEARNED_FIRST, c.getName()))
+                ? Math.min(99, base + 25) : base;
+        if (w > 0 && "Tangle Wire".equals(c.getName())) {
+            w = Math.min(99, w + 15); // approved 2026-12-25: the Wire goes down early (+6 points over the other casts)
+        }
+        if (w > 0 && learnedRule(ai, LEARNED_AVOID, c.getName()) && !killStep(ai)) {
+            w = Math.max(1, w / 3); // approved 2026-12-25: against this deck the card lost clearly more than the others
+        }
         return w > 0 ? Math.max(1, Math.min(99, w + learned(ai, c.getName()))) : w;
     }
 
@@ -3172,6 +3215,12 @@ public final class OswaldPilot {
                     continue;
                 }
                 int score = want(ai, g, opp) - k;
+                // approved 2026-12-25: Oswald does not fetch the Coat or the Scepter without a precise reason (the
+                // deck's priorities name the Coat, the imprint for the Scepter is in the hand)
+                if ("Mithril Coat".equals(g.getName()) && !priority(ai, 0).contains("Mithril Coat")
+                        || SCEPTER.equals(g.getName()) && inHand(ai, CHANT) == null && inHand(ai, SILENCE) == null) {
+                    score /= 2;
+                }
                 // a step toward the missing half of the kill
                 score += stepBonus(ai, g, library, opp);
                 final Object[] prev = perGoal.get(g.getName());
