@@ -100,6 +100,13 @@ public final class MetaThink {
         for (int i = 0; i < others.size() && choices.size() < OswaldBranch.MAX_CHOICES; i++) {
             choices.add(others.get(i).getName());
         }
+        final String decisive = OswaldBranch.decisive(p, choices);
+        if (decisive == null) {
+            return null; // Simone: a thought only when the action is decisive
+        }
+        if (!decisive.isEmpty()) {
+            System.out.println("[Meta] T" + ph.getTurn() + " THINK decisive cast: " + decisive);
+        }
         if (OswaldBranch.WAIT_OPTION) {
             choices.add(OswaldBranch.WAIT);
         }

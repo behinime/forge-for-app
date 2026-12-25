@@ -50,13 +50,32 @@ public final class OswaldBranch {
         if (o == null) {
             return null;
         }
-        if (OswaldPilot.killStep(ai)) {
-            return "kill one step away";
-        }
-        for (final String c : choices) {
-            if (OswaldPilot.SERVANT.equals(c) || OswaldPilot.GRINDSTONE.equals(c) || OswaldPilot.HELM.equals(c)
-                    || OswaldPilot.OSWALD.equals(c)) {
-                return "combo piece " + c + ", counter odds " + Math.round(100 * OppRead.counterOdds(o)) + "%";
+        if (OswaldPilot.active(ai)) {
+            if (OswaldPilot.killStep(ai)) {
+                return "kill one step away";
+            }
+            for (final String c : choices) {
+                if (OswaldPilot.SERVANT.equals(c) || OswaldPilot.GRINDSTONE.equals(c) || OswaldPilot.HELM.equals(c)
+                        || OswaldPilot.OSWALD.equals(c)) {
+                    return "combo piece " + c + ", counter odds " + Math.round(100 * OppRead.counterOdds(o)) + "%";
+                }
+            }
+        } else {
+            // any deck: a choice that is half of a known combo whose other half this player already holds or has
+            // on the table, or its own commander
+            for (final String c : choices) {
+                for (final Card k : ai.getCommanders()) {
+                    if (k.getName().equals(c)) {
+                        return "commander " + c;
+                    }
+                }
+                for (final String partner : OppRead.partners(c)) {
+                    for (final Card k : ai.getCardsIn(Arrays.asList(ZoneType.Battlefield, ZoneType.Hand, ZoneType.Command))) {
+                        if (k.getName().equals(partner)) {
+                            return "combo piece " + c + " with " + partner;
+                        }
+                    }
+                }
             }
         }
         int power = 0;
