@@ -640,7 +640,17 @@ public final class OswaldPilot {
                     others.add(h);
                 }
             }
-            if (!others.isEmpty()) {
+            others.sort((a, b) -> Integer.compare(want(ai, b, opp), want(ai, a, opp)));
+            final List<String> first = new ArrayList<>();
+            first.add(pick.getHostCard().getName());
+            for (int i = 0; i < others.size() && first.size() < OswaldBranch.MAX_CHOICES; i++) {
+                first.add(others.get(i).getName());
+            }
+            final String decisive = OswaldBranch.decisive(ai, first);
+            if (decisive != null && !decisive.isEmpty() && !others.isEmpty()) {
+                log(ai, "THINK decisive cast: " + decisive);
+            }
+            if (!others.isEmpty() && decisive != null) {
                 others.sort((a, b) -> Integer.compare(want(ai, b, opp), want(ai, a, opp)));
                 final List<String> choices = new ArrayList<>();
                 choices.add(pick.getHostCard().getName());
@@ -3163,7 +3173,8 @@ public final class OswaldPilot {
             bestScore = (Integer) x[0];
             bestFodder = (Card) x[1];
             bestGoal = (Card) x[2];
-        } else if (bestGoal != null && perGoal.size() >= 2 && OswaldBranch.active(ai.getGame())) {
+        } else if (bestGoal != null && perGoal.size() >= 2 && OswaldBranch.active(ai.getGame())
+                && OswaldBranch.decisive(ai, new ArrayList<>(perGoal.keySet())) != null) {
             final List<Map.Entry<String, Object[]>> ranked = new ArrayList<>(perGoal.entrySet());
             ranked.sort((a, b) -> Integer.compare((Integer) b.getValue()[0], (Integer) a.getValue()[0]));
             final List<String> choices = new ArrayList<>();

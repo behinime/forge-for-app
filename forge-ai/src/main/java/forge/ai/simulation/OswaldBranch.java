@@ -33,6 +33,47 @@ public final class OswaldBranch {
     static final int PLAY_POINTS = Integer.getInteger("oswald.branchPlays", 3);
     static final int MAX_CHOICES = 3;
     /**
+     * Simone: one thought every time an action is decisive, not at the first occasions of the game
+     * (-Doswald.decisive=true; give it a larger budget with branchPoints/branchPlays).
+     */
+    static final boolean DECISIVE = Boolean.getBoolean("oswald.decisive");
+
+    /**
+     * Why this choice is decisive, or null: the kill is one step away, a combo piece is among the choices (can it be
+     * played protected?), the opponent presses on the life total or has a threat on the table.
+     */
+    static String decisive(final Player ai, final List<String> choices) {
+        if (!DECISIVE) {
+            return "";
+        }
+        final Player o = OswaldPilot.opponent(ai);
+        if (o == null) {
+            return null;
+        }
+        if (OswaldPilot.killStep(ai)) {
+            return "kill one step away";
+        }
+        for (final String c : choices) {
+            if (OswaldPilot.SERVANT.equals(c) || OswaldPilot.GRINDSTONE.equals(c) || OswaldPilot.HELM.equals(c)
+                    || OswaldPilot.OSWALD.equals(c)) {
+                return "combo piece " + c + ", counter odds " + Math.round(100 * OppRead.counterOdds(o)) + "%";
+            }
+        }
+        int power = 0;
+        for (final Card c : o.getCreaturesInPlay()) {
+            power += Math.max(0, c.getNetPower());
+        }
+        if (power > 0 && power * 3 >= ai.getLife()) {
+            return "under pressure: power " + power + " against life " + ai.getLife();
+        }
+        for (final Card c : o.getCardsIn(ZoneType.Battlefield)) {
+            if (!c.isLand() && !c.isToken() && OppRead.threat(o, c.getName())) {
+                return "threat on the table: " + c.getName();
+            }
+        }
+        return null;
+    }
+    /**
      * Simone: the copy is exact, hidden cards included (the opponent's hand, the order of both libraries), so the study
      * says what would really have happened in this game. Study only: in a real game the pilot must not look at them.
      */
