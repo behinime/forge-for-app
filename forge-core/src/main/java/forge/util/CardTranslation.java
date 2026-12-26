@@ -51,6 +51,9 @@ public class CardTranslation {
                     String toracle = matches[3];
                     // Workaround to remove additional //Level_2// and //Level_3// lines from non-English Class cards
                     toracle = toracle.replace("//Level_2//\\n", "").replace("//Level_3//\\n", "");
+                    // Saga creatures (Summon: Bahamut) have a lone "//" line between chapters and abilities,
+                    // absent from the English oracle: it would shift every line after it
+                    toracle = toracle.replace("\\n//\\n", "\\n");
                     // Workaround for roll dice cards
                     toracle = toracle.replace("\\n", "\r\n\r\n").replace("VERT", "|");
                     translatedoracles.put(matches[0], toracle);
@@ -406,7 +409,7 @@ public class CardTranslation {
             // other line's entry and two abilities display the same text.
             int t = i - offset;
             String ttranslated = t >= 0 && t < splitTranslatedText.length
-                    ? replaceCardName(languageSelected, translatedName, splitTranslatedText[t])
+                    ? replaceCardName(languageSelected, translatedName, sameChapters(splitOracleText[i], splitTranslatedText[t]))
                     : null;
             mapping.add(Pair.of(toracle, ttranslated));
         }
@@ -472,6 +475,14 @@ public class CardTranslation {
 
     private static final Pattern MODAL_HEAD = Pattern.compile("^(Scegli (una|uno|una o entrambe|uno o entrambi|una o più|due)[^—:]*?(—|:|seguenti))\\s*");
 
+    private static final Pattern CHAPTERS = Pattern.compile("^([IVX]+(?:, [IVX]+)*)(?=\\s*\u2014)");
+
+    /** A few translations misprint a Saga's chapter numbers ("I, II, II"): the English ones are right. */
+    private static String sameChapters(String oracle, String translated) {
+        Matcher en = CHAPTERS.matcher(oracle), other = CHAPTERS.matcher(translated);
+        return en.find() && other.find() ? en.group(1) + translated.substring(other.end()) : translated;
+    }
+
     /**
      * Translated oracles routinely reach us a line short, having folded a leading keyword line
      * - "Enchant creature", "Flying", "Devoid (...)" - into the line below it, which leaves
@@ -482,6 +493,11 @@ public class CardTranslation {
      * @return how far the translated lines have slipped against the English ones, 0 or 1
      */
     private static int leadingLineOffset(String [] oracle, String [] translated) {
+        // the English opens with a reminder line the translation leaves out (some Sagas)
+        if (oracle.length - translated.length == 1 && oracle[0].trim().startsWith("(") && oracle[0].trim().endsWith(")")
+                && !translated[0].trim().startsWith("(")) {
+            return 1;
+        }
         if (oracle.length - translated.length != 1
                 || !(oracle[0].startsWith("Enchant ") || isKeywordLine(oracle[0]))) {
             return 0;

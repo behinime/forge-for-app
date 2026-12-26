@@ -7,6 +7,11 @@ import forge.game.card.Card;
 import forge.game.player.Player;
 import forge.game.zone.ZoneType;
 
+import com.google.common.eventbus.Subscribe;
+import forge.game.card.CardView;
+import forge.game.event.GameEventCardChangeZone;
+import forge.game.zone.ZoneView;
+
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -21,7 +26,7 @@ import java.util.zip.ZipOutputStream;
  */
 public final class GameRecorder {
     /** Bump when the layout of the file changes, so the reading tools can tell. */
-    static final int FORMAT = 2;
+    static final int FORMAT = 3;
     static final int KEEP = 400;
     private static File dir;
     private static PrintStream realOut;
@@ -149,11 +154,11 @@ public final class GameRecorder {
         GameRecorder r = new GameRecorder(new File(dir, "partita-" + stamp + (training ? "-training" : "") + ".txt"));
         try {
             r.out = new OutputStreamWriter(new FileOutputStream(r.file), StandardCharsets.UTF_8);
-            r.raw("# Taverna Arena, partita salvata\nformato=" + FORMAT + "\napp=" + version + "\ndata=" + stamp
+            r.raw("# DCTrainer, partita salvata\nformato=" + FORMAT + "\napp=" + version + "\ndata=" + stamp
                     + "\nprofilo=" + profile + "\npiloti=" + pilots + "\ntraining=" + training + "\ncomandante_umano=" + commander(myDeck)
                     + "\ncomandante_ia=" + commander(aiDeck) + "\n\n[MAZZO UMANO]\n" + myDeck.trim()
                     + "\n\n[MAZZO IA]\n" + aiDeck.trim()
-                    + "\n\n[EVENTI]\n# L = registro del motore, P = pensiero del pilota, S = stato a inizio turno\n");
+                    + "\n\n[EVENTI]\n# L = registro del motore, P = pensiero del pilota, S = stato a inizio turno e a fine partita, C = carte spostate (nomi inglesi)\n");
             r.flush();
             current = r;
         } catch (IOException e) { current = null; }
@@ -164,6 +169,8 @@ public final class GameRecorder {
         GameRecorder r = current;
         if (r == null || g == null) return;
         r.game = g;
+        r.opening();
+        g.subscribeToEvents(r);
         g.getGameLog().addObserver((o, arg) -> r.pump());
         r.pump();
     }
@@ -275,11 +282,58 @@ public final class GameRecorder {
             int fresh = all.size() - written;
             for (int i = fresh - 1; i >= 0; i--) {
                 GameLogEntry e = all.get(i);
-                line("L " + e.type() + " | " + String.valueOf(e.message()).replace('\n', ' '));
+                String l = "L " + e.type() + " | " + String.valueOf(e.message()).replace('\n', ' ');
+                // a step where nothing happens is not worth a line: it is written only when something follows
+                if (e.type() == GameLogEntryType.PHASE) { flushMoves(); phase = l; continue; }
+                if (e.type() == GameLogEntryType.TURN) { flushMoves(); phase = null; } else event();
+                line(l);
                 if (e.type() == GameLogEntryType.TURN) state();
             }
             written = all.size();
             if (fresh > 0) flush();
+        } catch (Throwable ignored) { }
+    }
+
+    private String phase, moveKey;
+    private final List<String> moved = new ArrayList<>();
+
+    /** Before writing something that happened: the step it happened in, then the cards that moved before it. */
+    private void event() {
+        if (phase != null) { line(phase); phase = null; }
+        flushMoves();
+    }
+
+    private void flushMoves() {
+        if (moved.isEmpty()) return;
+        if (phase != null) { line(phase); phase = null; }
+        line("C " + moveKey + ": " + String.join("; ", moved));
+        moved.clear();
+    }
+
+    /** The hands dealt before the recorder was listening. */
+    private synchronized void opening() {
+        for (Player p : game.getPlayers()) {
+            if (p.getCardsIn(ZoneType.Hand).isEmpty()) continue;
+            List<String> names = new ArrayList<>();
+            for (Card c : p.getCardsIn(ZoneType.Hand)) names.add(c.getName());
+            line("C " + p.getName() + " mano iniziale: " + String.join("; ", names));
+        }
+    }
+
+    /** Draws, searches, exiles, hands put back by a mulligan: the engine's log does not name those cards. */
+    @Subscribe
+    public synchronized void onMove(GameEventCardChangeZone ev) {
+        try {
+            if (closed || ev.card() == null || ev.to() == null) return;
+            ZoneType from = ev.from() == null ? null : ev.from().zoneType(), to = ev.to().zoneType();
+            if (from == to || from == ZoneType.Stack || to == ZoneType.Stack) return;
+            ZoneView owner = ev.from() == null ? ev.to() : ev.from();
+            String key = (owner.player() == null ? "?" : owner.player().getName()) + " " + (from == null ? "nuova" : from) + ">" + to;
+            pump();
+            if (!key.equals(moveKey)) flushMoves();
+            moveKey = key;
+            CardView c = ev.card();
+            moved.add(c.getOracleName());
         } catch (Throwable ignored) { }
     }
 
@@ -314,6 +368,8 @@ public final class GameRecorder {
     private synchronized void close(String how) {
         if (closed) return;
         pump();
+        flushMoves();
+        if (game != null) state();
         StringBuilder sb = new StringBuilder("\n[ESITO]\nfine=").append(how).append('\n');
         try {
             if (game != null) {

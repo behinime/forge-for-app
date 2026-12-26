@@ -206,7 +206,7 @@ function openSettings() {
     <div class="sec">Dati per allenare l'IA</div>
     <div class="note" style="padding:0 2px 8px" id="setUnsent">Conto le partite…</div>
     <button class="btn b-main sm" id="setSend" style="width:100%" disabled>Invia i dati non ancora inviati</button>
-    <div class="note" style="padding:8px 2px 0">Si apre la tua app di posta con il file già allegato e il destinatario già scritto: devi solo premere Invia. Una copia del file resta nella cartella Download/TavernaArena.</div>
+    <div class="note" style="padding:8px 2px 0">Si apre la tua app di posta con il file già allegato e il destinatario già scritto: devi solo premere Invia. Una copia del file resta nella cartella Download/DCTrainer.</div>
     <div style="height:10px"></div><button class="btn b-ghost sm" data-close style="width:100%">Chiudi</button></div>`, {tall: true});
   $$('#sheetBody .ttile').forEach(t => t.onclick = () => { TaTheme.apply(t.dataset.t); $$('#sheetBody .ttile').forEach(x => x.classList.toggle('on', x === t)); renderHome(); });
   $('#setTraining').onchange = e => { settings.training = e.target.checked; if (settings.training && settings.level !== 'Experimental') { settings.level = 'Experimental'; toast("Training attivo: ho scelto l'IA Esperta."); } saveSettings(); renderHome(); };
@@ -227,7 +227,7 @@ window.onDataSent = s => {
   if (/^(ok|nomail):/.test(s)) {
     const p = s.split(':'), n = +p[1], file = p.slice(2).join(':');
     const ask = () => {
-      openSheet(`<div class="sh-head"><h2>Hai inviato l'email?</h2><p>${s.startsWith('nomail') ? `Non ho trovato un'app di posta. Il file ${file} è nella cartella Download/TavernaArena: allegalo a mano a un'email.` : `Il file con ${n} ${n === 1 ? 'partita' : 'partite'} era allegato all'email. Lo trovi anche in Download/TavernaArena come ${file}.`}</p></div>
+      openSheet(`<div class="sh-head"><h2>Hai inviato l'email?</h2><p>${s.startsWith('nomail') ? `Non ho trovato un'app di posta. Il file ${file} è nella cartella Download/DCTrainer: allegalo a mano a un'email.` : `Il file con ${n} ${n === 1 ? 'partita' : 'partite'} era allegato all'email. Lo trovi anche in Download/DCTrainer come ${file}.`}</p></div>
         <div class="sh-body"><button class="btn b-main sm" id="sentYes" style="width:100%;margin-bottom:8px">Sì, inviata</button><button class="btn b-ghost sm" id="sentNo" style="width:100%">No, le rimando dopo</button></div>`, {locked: true});
       $('#sentYes').onclick = () => { Bridge.markSent(); closeSheet(); toast('Fatto: quelle partite non verranno più proposte.'); };
       $('#sentNo').onclick = () => { closeSheet(); toast('Va bene: restano da inviare.'); };

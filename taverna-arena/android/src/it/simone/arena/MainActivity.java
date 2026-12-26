@@ -140,11 +140,11 @@ public class MainActivity extends Activity {
             try {
                 if (android.os.Build.VERSION.SDK_INT < 29) { js("onDataSent", "vecchio"); return; }
                 String to = asset("invio.txt").trim();
-                String name = "taverna-arena-dati-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".zip";
+                String name = "dctrainer-dati-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".zip";
                 android.content.ContentValues v = new android.content.ContentValues();
                 v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
                 v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/zip");
-                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/TavernaArena");
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/DCTrainer");
                 final Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (uri == null) { js("onDataSent", "errore: non riesco a creare il file"); return; }
                 final int n;
@@ -155,8 +155,8 @@ public class MainActivity extends Activity {
                 final android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
                 i.setType("application/zip");
                 i.putExtra(android.content.Intent.EXTRA_EMAIL, new String[] {to});
-                i.putExtra(android.content.Intent.EXTRA_SUBJECT, "Taverna Arena: " + n + " partite");
-                i.putExtra(android.content.Intent.EXTRA_TEXT, "In allegato " + n + " partite giocate con Taverna Arena "
+                i.putExtra(android.content.Intent.EXTRA_SUBJECT, "DCTrainer: " + n + " partite");
+                i.putExtra(android.content.Intent.EXTRA_TEXT, "In allegato " + n + " partite giocate con DCTrainer "
                         + it.simone.forgearena.ArenaMatch.VERSION + " (" + android.os.Build.MODEL + ").");
                 i.putExtra(android.content.Intent.EXTRA_STREAM, uri);
                 i.setClipData(android.content.ClipData.newRawUri("partite", uri));
