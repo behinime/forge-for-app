@@ -10,6 +10,7 @@ import forge.game.card.Card;
 import forge.game.phase.PhaseHandler;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
+import forge.game.spellability.AbilitySub;
 import forge.game.spellability.SpellAbility;
 import forge.game.zone.ZoneType;
 
@@ -1431,6 +1432,14 @@ public final class MetaPilot {
         if (turbo != null) {
             return turbo;
         }
+        final SpellAbility jeska = jeskaFirst(ai, all);
+        if (jeska != null) {
+            return jeska;
+        }
+        final SpellAbility rock = manaTowardsMuxus(ai, all);
+        if (rock != null) {
+            return rock;
+        }
         final SpellAbility uro = uroEscape(ai, all);
         if (uro != null) {
             return uro;
@@ -1559,8 +1568,11 @@ public final class MetaPilot {
 
     // ------------------------------------------------------------------------------------ rituals for the commander
     /** Rituals: what they cost and what they add. Irencrag Feat last: after it only one more spell can be cast. */
+    static final String JESKA = "Jeska's Will";
+    static final String MUXUS = "Muxus, Goblin Grandee";
     private static final List<String> RITUALS = java.util.Arrays.asList("Seething Song", "Geosurge", "Rite of Flame",
-            "Pyretic Ritual", "Desperate Ritual", "Infernal Plunge", "Brightstone Ritual", "Battle Hymn", "Irencrag Feat");
+            "Pyretic Ritual", "Desperate Ritual", "Infernal Plunge", "Brightstone Ritual", "Battle Hymn", JESKA, "Irencrag Feat");
+
     private static final Map<String, int[]> RITUAL_MANA = new HashMap<>();
     static {
         RITUAL_MANA.put("Seething Song", new int[] {3, 5});
@@ -1590,11 +1602,206 @@ public final class MetaPilot {
         if ("Battle Hymn".equals(name)) {
             return ai.getCreaturesInPlay().size();
         }
+        if (JESKA.equals(name)) {
+            // as an accelerant: one red mana for each card in the opponent's hand
+            int most = 0;
+            for (final Player o : ai.getOpponents()) {
+                most = Math.max(most, o.getCardsIn(ZoneType.Hand).size());
+            }
+            return most;
+        }
         return RITUAL_MANA.get(name)[1];
     }
 
     private static int ritualCosts(final String name) {
-        return "Brightstone Ritual".equals(name) ? 1 : "Battle Hymn".equals(name) ? 2 : RITUAL_MANA.get(name)[0];
+        return "Brightstone Ritual".equals(name) ? 1 : "Battle Hymn".equals(name) ? 2 : JESKA.equals(name) ? 3 : RITUAL_MANA.get(name)[0];
+    }
+
+    // --------------------------------------------------------------------- Muxus: everything goes towards the commander
+    // Lessons from Simone's games against the app (2026-12-26), approved by him for Muxus: the mana piece comes down
+    // before the small Goblins, the rituals wait for the turn they reach the commander, Jeska's Will is an accelerant
+    // (both modes only with Muxus on the table), and a hand without red mana is never kept.
+
+    private static boolean muxusDeck(final Player ai) {
+        if (ai == null || !enabled) {
+            return false;
+        }
+        for (final Card c : ai.getCommanders()) {
+            if (MUXUS.equals(c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Muxus still to come: in the command zone and not yet taxed out of reach. */
+    private static Card muxusToCome(final Player ai) {
+        for (final Card c : ai.getCommanders()) {
+            if (MUXUS.equals(c.getName()) && c.isInZone(ZoneType.Command) && ai.getCommanderCast(c) < 2) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    /** The mana of the lands, of the pool and of every ritual in hand together: does it pay for the commander now? */
+    private static boolean reachesCommander(final Player ai, final Card commander) {
+        final int need = commander.getCMC() + 2 * ai.getCommanderCast(commander);
+        int have = ComputerUtilMana.getAvailableManaEstimate(ai, false) + ai.getManaPool().totalMana();
+        if (have >= need) {
+            return true;
+        }
+        for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
+            if (!RITUALS.contains(c.getName()) || ("Infernal Plunge".equals(c.getName()) && ai.getCreaturesInPlay().isEmpty())) {
+                continue;
+            }
+            have += ritualAdds(ai, c.getName()) - ritualCosts(c.getName());
+        }
+        return have >= need;
+    }
+
+    /** A ritual of the Muxus deck waits in hand until the turn it carries the commander onto the table. */
+    private static boolean ritualWaits(final Player ai, final SpellAbility sa) {
+        final Card h = sa.getHostCard();
+        if (!sa.isSpell() || !RITUALS.contains(h.getName()) || !h.isInZone(ZoneType.Hand) || !muxusDeck(ai)) {
+            return false;
+        }
+        final Card muxus = muxusToCome(ai);
+        if (muxus == null) {
+            // Jeska's Will with Muxus on the table takes both modes; cast last it would exile cards nobody can pay for
+            return false;
+        }
+        return ai.getManaPool().totalMana() == 0 && !reachesCommander(ai, muxus);
+    }
+
+    /**
+     * Mana first: while Muxus is still to come, a cheap permanent that makes mana or lowers costs comes down before
+     * the small Goblins, because it brings the commander forward by more than one turn.
+     */
+    private static SpellAbility manaTowardsMuxus(final Player ai, final List<SpellAbility> all) {
+        if (!muxusDeck(ai) || muxusToCome(ai) == null) {
+            return null;
+        }
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (ph.is(PhaseType.MAIN1) && ai.getLandsPlayedThisTurn() == 0 && hasLandInHand(ai)) {
+            return null; // the land first
+        }
+        SpellAbility best = null;
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !h.isInZone(ZoneType.Hand) || !h.isPermanent() || h.isLand() || h.getCMC() > 3
+                    || !OppRead.roles(h.getName()).contains("mana")) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()
+                    && (best == null || h.getCMC() < best.getHostCard().getCMC())) {
+                best = sa;
+            }
+        }
+        if (best != null && TURBO_TRIES.merge(ai.getGame().getId() + ":" + ph.getTurn() + ":rock:" + best.getHostCard().getId(), 1, Integer::sum) > 1) {
+            return null;
+        }
+        if (best != null) {
+            log(ai, best.getHostCard().getName() + " first: the mana piece brings Muxus forward");
+        }
+        return best;
+    }
+
+    /** With Muxus on the table Jeska's Will goes first, while the mana is still untapped to play what it exiles. */
+    private static SpellAbility jeskaFirst(final Player ai, final List<SpellAbility> all) {
+        if (!muxusDeck(ai) || !controlsCommander(ai)) {
+            return null;
+        }
+        for (final SpellAbility sa : all) {
+            final Card h = sa == null ? null : sa.getHostCard();
+            if (h == null || !sa.isSpell() || !JESKA.equals(h.getName()) || !h.isInZone(ZoneType.Hand)) {
+                continue;
+            }
+            sa.setActivatingPlayer(ai);
+            if (ComputerUtilMana.canPayManaCost(sa, ai, 0, false) && sa.canPlay()) {
+                // once a turn: a cast the engine refuses must not be asked for again and again
+                if (TURBO_TRIES.merge(ai.getGame().getId() + ":" + ai.getGame().getPhaseHandler().getTurn() + ":jeska", 1, Integer::sum) > 1) {
+                    return null;
+                }
+                log(ai, "Jeska's Will first, with Muxus on the table: both modes while the mana is still free");
+                return sa;
+            }
+        }
+        return null;
+    }
+
+    private static boolean controlsCommander(final Player ai) {
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (c.isCommander()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Jeska's Will in the Muxus deck: the mana mode alone as an accelerant, both modes with the commander down. */
+    public static List<AbilitySub> jeskaModes(final Player ai, final SpellAbility sa, final List<AbilitySub> possible) {
+        final Card h = sa == null ? null : sa.getHostCard();
+        if (h == null || possible == null || !JESKA.equals(h.getName()) || !muxusDeck(ai)) {
+            return null;
+        }
+        AbilitySub mana = null;
+        for (final AbilitySub sub : possible) {
+            if (sub.getApi() == forge.game.ability.ApiType.Mana) {
+                mana = sub;
+            }
+        }
+        if (mana == null) {
+            return null;
+        }
+        // the mana mode targets an opponent: the one with the fullest hand
+        Player full = null;
+        for (final Player o : ai.getOpponents()) {
+            if (full == null || o.getCardsIn(ZoneType.Hand).size() > full.getCardsIn(ZoneType.Hand).size()) {
+                full = o;
+            }
+        }
+        if (full != null && mana.usesTargeting() && mana.canTarget(full)) {
+            mana.resetTargets();
+            mana.getTargets().add(full);
+        }
+        if (controlsCommander(ai) && possible.size() > 1) {
+            return new java.util.ArrayList<>(possible);
+        }
+        return new java.util.ArrayList<>(java.util.Collections.singletonList(mana));
+    }
+
+    /**
+     * The opening hand of the Muxus deck: never one without red mana, never one land alone, never a hand of lands.
+     * Asked after the usual rule has said "keep"; a hand of five or fewer is kept as it is.
+     */
+    public static boolean mulligansHand(final Player ai, final forge.game.card.CardCollectionView hand, final int cardsToReturn) {
+        if (!muxusDeck(ai) || hand == null || hand.size() - cardsToReturn <= 5) {
+            return false;
+        }
+        int lands = 0;
+        int red = 0;
+        int fast = 0;
+        for (final Card c : hand) {
+            if (c.isLand()) {
+                lands++;
+                boolean makesRed = false;
+                for (final SpellAbility m : c.getManaAbilities()) {
+                    makesRed |= m.canProduce("R") || m.canProduce("Any");
+                }
+                red += makesRed || c.getType().hasSubtype("Mountain") ? 1 : 0;
+            } else if (RITUALS.contains(c.getName()) || (c.getCMC() <= 2 && OppRead.roles(c.getName()).contains("mana"))) {
+                fast++;
+            }
+        }
+        final int size = hand.size() - cardsToReturn;
+        final String why = red == 0 ? "no red mana" : lands < 2 && fast == 0 ? "one land and nothing to speed up"
+                : lands < 2 && size >= 7 ? "one land in seven cards" : lands >= size - 1 ? "almost only lands" : null;
+        if (why != null && System.getProperty("oswald.log") != null) {
+            System.out.println("[Meta] T0 " + ai.getName() + " mulligans (" + why + "): " + hand);
+        }
+        return why != null;
     }
 
     /**
@@ -2176,6 +2383,9 @@ public final class MetaPilot {
         // tried and dropped: Tifa 9/50 with the hold against 13/50 without, 12 answers in 53 removals
         if (System.getProperty("meta.shieldmana") != null && keepsShieldMana(ai, sa)) {
             return hold(ai, h, "the mana of the hexproof instant stays open for the commander");
+        }
+        if (ritualWaits(ai, sa)) {
+            return hold(ai, h, "the ritual waits for the turn it reaches the commander");
         }
         if (reanimationWaits(ai, sa)) {
             return hold(ai, h, "the reanimation waits for a creature worth it in the graveyard");

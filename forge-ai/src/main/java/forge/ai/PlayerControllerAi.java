@@ -914,6 +914,9 @@ public class PlayerControllerAi extends PlayerController {
         if (forge.ai.simulation.OswaldPilot.active(player)) {
             return forge.ai.simulation.OswaldPilot.keepHand(player, player.getCardsIn(ZoneType.Hand), cardsToReturn);
         }
+        if (forge.ai.simulation.MetaPilot.mulligansHand(player, player.getCardsIn(ZoneType.Hand), cardsToReturn)) {
+            return false;
+        }
         if (brains.useSmartMulligan()) {
             try {
                 return OpeningHand.keep(player, player.getCardsIn(ZoneType.Hand), cardsToReturn,
@@ -1284,6 +1287,10 @@ public class PlayerControllerAi extends PlayerController {
         final List<AbilitySub> piloted = forge.ai.simulation.OswaldPilot.pilotModes(player, sa);
         if (piloted != null) {
             return piloted;
+        }
+        final List<AbilitySub> jeska = forge.ai.simulation.MetaPilot.jeskaModes(player, sa, possible);
+        if (jeska != null) {
+            return jeska;
         }
         final List<AbilitySub> hate = forge.ai.simulation.MetaPilot.hateModes(player, sa, possible);
         if (hate != null) {
