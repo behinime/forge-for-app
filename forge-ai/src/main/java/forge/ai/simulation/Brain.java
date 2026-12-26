@@ -27,10 +27,10 @@ import java.util.Set;
  *                                                                        │2 Simone: what was recognised goes to the
  *         ┌──────────────────┬───────────────────┬─────────────────┬─────┴──────────────┐  areas below, in a row
  *         ▼                  ▼                   ▼                 ▼                    ▼
- *  Allarme (amygdala) ◄► Conto (parietal) ◄► Istinto (brainstem) ◄► Memoria (hippocampus) ◄► Automatismi (cerebellum)
- *         │                  │            rules, base AI           │   they work in parallel │ its own arrow:
- *         └──────────────────┴─────────┬─────────┴─────────────────┘   and talk to each other│ habits, sequences
- *                the four collected    ▼                                                     ▼
+ *  Memoria (hippocampus) ◄► Allarme (amygdala) ◄► Conto (parietal) ◄► Istinto (brainstem) ◄► Automatismi (cerebellum)
+ *         │   they work in parallel and talk to each other; the five answers are collected in one arrow   │
+ *         └─────────────────────────────────────────┬──────────────────────────────────────────────────────┘
+ *                                                   ▼
  *                    Penso e pianifico (prefrontal cortex)
  *                              ▲│3 the loop of the choice
  *                              │▼
