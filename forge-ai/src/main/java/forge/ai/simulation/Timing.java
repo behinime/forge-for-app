@@ -346,6 +346,25 @@ public final class Timing {
                 why = counters >= 2 ? "a second counterspell is in hand" : "their list has little left that is worse";
             }
         }
+        // the Aragorn guide: with more counterspells in hand, the most specific one goes first
+        if (why != null && counter != null && !counter.hasParam("UnlessCost") && generic(counter)) {
+            for (final Card h : me.getCardsIn(ZoneType.Hand)) {
+                if (h == counter.getHostCard() || !OppRead.is(h.getName(), "counter")) {
+                    continue;
+                }
+                for (final SpellAbility other : h.getSpellAbilities()) {
+                    if (other.getApi() == forge.game.ability.ApiType.Counter && !generic(other) && other.usesTargeting()
+                            && other.canTarget(target) && !other.getPayCosts().getTotalMana().isZero()
+                            && forge.ai.ComputerUtilMana.canPayManaCost(other, me, 0, false)) {
+                        if (!me.getGame().isSimulationCopy()) {
+                            System.out.println("[Timing] T" + s.turn + " counter on " + c.getName() + ": "
+                                    + h.getName() + " first, the general counterspell stays in hand");
+                        }
+                        return false;
+                    }
+                }
+            }
+        }
         // the trade of mana: two or three mana are not spent on a one drop, unless it is a key card
         if (why != null && !keySpell && !free && !soft && c.getCMC() <= 1 && counter != null
                 && counter.getHostCard().getCMC() >= 2 && !isStaxSpells(r)) {
@@ -378,6 +397,12 @@ public final class Timing {
             // Simone, 26 Dec: for the answers the copies say too little to decide; they stay as memory
         }
         return why != null;
+    }
+
+    /** A counterspell that takes any spell. */
+    private static boolean generic(final SpellAbility counter) {
+        final String v = counter.getParamOrDefault("ValidTgts", "Card");
+        return v.equals("Card") || v.equals("Card,Emblem") || v.startsWith("Card.inZone") || v.equals("Spell");
     }
 
     private static boolean isStaxSpells(final List<String> r) {

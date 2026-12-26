@@ -1412,6 +1412,10 @@ public final class MetaPilot {
         if (agent != null) {
             return agent;
         }
+        final SpellAbility guide = guideFirst(ai, all);
+        if (guide != null) {
+            return guide;
+        }
         if (of(ai) != null) {
             final SpellAbility pump = pumpUnblocked(ai, all);
             if (pump != null) {
@@ -1772,11 +1776,154 @@ public final class MetaPilot {
         return new java.util.ArrayList<>(java.util.Collections.singletonList(mana));
     }
 
+    public static final String ARAGORN = "Aragorn, King of Gondor";
+    public static final String ATRAXA = "Atraxa, Grand Unifier";
+    public static final String GEIST = "Geist of Saint Traft";
+    private static final String PHELIA = "Phelia, Exuberant Shepherd";
+
+    private static boolean guided(final Player ai, final String commander) {
+        return enabled && ai != null && !OswaldPilot.active(ai) && commands(ai, commander);
+    }
+
+    /**
+     * Mulligans from the online guides Simone approved (26 Dec). Aragorn: four lands are better than two, a hand of
+     * two lands goes back; three lands are kept "at the limit", only when they make at least two of his colours with
+     * blue among them (Simone). Atraxa: against a combo deck a hand without early interaction goes back.
+     */
+    private static String guideMulligan(final Player ai, final forge.game.card.CardCollectionView hand, final int size) {
+        if (commands(ai, ARAGORN)) {
+            int lands = 0;
+            final java.util.Set<String> colours = new java.util.HashSet<>();
+            for (final Card c : hand) {
+                if (!c.isLand()) {
+                    continue;
+                }
+                lands++;
+                for (final SpellAbility m : c.getManaAbilities()) {
+                    for (final String col : new String[] {"W", "U", "R"}) {
+                        if (m.canProduce(col) || m.canProduce("Any")) {
+                            colours.add(col);
+                        }
+                    }
+                }
+            }
+            if (lands <= 2) {
+                return "Aragorn wants four lands by turn four: two are too few";
+            }
+            if (lands == 3 && (colours.size() < 2 || !colours.contains("U"))) {
+                return "three lands, but not the colours";
+            }
+            if (lands >= size - 1) {
+                return "almost only lands";
+            }
+        }
+        if (commands(ai, ATRAXA) && size >= 7) {
+            final Player o = OswaldPilot.opponent(ai);
+            if (o != null && !o.getCommanders().isEmpty() && OppRead.group(o).startsWith("combo")) {
+                for (final Card c : hand) {
+                    final List<String> r = OppRead.roles(c.getName());
+                    if (c.getCMC() <= 2 && (r.contains("counter") || r.contains("rimozione") || r.contains("scarto"))) {
+                        return null;
+                    }
+                }
+                return "against a combo deck, no interaction for the first turns";
+            }
+        }
+        return null;
+    }
+
+    /** What the guides say waits (Aragorn on an empty table, Phelia in the first turns). */
+    private static String guideWaits(final Player ai, final SpellAbility sa) {
+        final Card h = sa.getHostCard();
+        if (!enabled || !sa.isSpell() || !commands(ai, ARAGORN)) {
+            return null;
+        }
+        final int turn = ai.getGame().getPhaseHandler().getTurn();
+        int lands = 0;
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            lands += c.isLand() ? 1 : 0;
+        }
+        if (ARAGORN.equals(h.getName()) && h.isInZone(ZoneType.Command) && lands <= 4) {
+            final Player o = OswaldPilot.opponent(ai);
+            final boolean shielded = inPlay(ai, "Lightning Greaves") != null;
+            boolean theirs = false;
+            if (o != null) {
+                for (final Card c : o.getCreaturesInPlay()) {
+                    theirs |= c.getNetPower() >= 2;
+                }
+            }
+            if (!shielded && ai.getCreaturesInPlay().isEmpty() && theirs) {
+                return "Aragorn comes down on a table already built, not alone in front of their creatures";
+            }
+        }
+        if (PHELIA.equals(h.getName()) && turn <= 4 && h.isInZone(ZoneType.Hand)) {
+            final Player o = OswaldPilot.opponent(ai);
+            if (o != null && !o.getCommanders().isEmpty() && OppRead.answersLeft(o)[1] >= 4
+                    && ai.getCreaturesInPlay().isEmpty()) {
+                return "Phelia is not shown early to their removal";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Atraxa: the sweeper first and Atraxa after it. Geist: with Geist ready to attack, the removal goes on a blocker
+     * before the fight.
+     */
+    private static SpellAbility guideFirst(final Player ai, final List<SpellAbility> all) {
+        final Player o = OswaldPilot.opponent(ai);
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        if (o == null || !enabled || !ph.isPlayerTurn(ai)) {
+            return null;
+        }
+        if (commands(ai, ATRAXA) && ph.getPhase().isMain() && ai.getGame().getStack().isEmpty()
+                && o.getCreaturesInPlay().size() >= 2 && ai.getCreaturesInPlay().isEmpty()) {
+            for (final SpellAbility sa : all) {
+                final Card h = sa == null ? null : sa.getHostCard();
+                if (h != null && sa.isSpell() && h.isInZone(ZoneType.Hand) && !h.isCreature()
+                        && OppRead.roles(h.getName()).contains("rimozione-di-massa")
+                        && once(ai, "sweep " + h.getName()) && ComputerUtilMana.canPayManaCost(sa, ai, 0, false)) {
+                    log(ai, "sweeps the table first (" + h.getName() + "), Atraxa comes after");
+                    return sa;
+                }
+            }
+        }
+        final Card geist = commands(ai, GEIST) ? inPlay(ai, GEIST) : null;
+        if (geist != null && ph.getPhase() == forge.game.phase.PhaseType.MAIN1 && ai.getGame().getStack().isEmpty()
+                && geist.isUntapped() && !geist.isSick()) {
+            int blockers = 0;
+            for (final Card c : o.getCreaturesInPlay()) {
+                blockers += c.isUntapped() ? 1 : 0;
+            }
+            if (blockers >= 1 && blockers <= 2) {
+                for (final SpellAbility sa : all) {
+                    final Card h = sa == null ? null : sa.getHostCard();
+                    if (h != null && sa.isSpell() && h.isInZone(ZoneType.Hand) && sa.usesTargeting()
+                            && OppRead.roles(h.getName()).contains("rimozione") && once(ai, "blocker " + h.getName())
+                            && ComputerUtilMana.canPayManaCost(sa, ai, 0, false)) {
+                        log(ai, "clears a blocker in front of Geist with " + h.getName());
+                        return sa;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     /**
      * The opening hand of the Muxus deck: never one without red mana, never one land alone, never a hand of lands.
      * Asked after the usual rule has said "keep"; a hand of five or fewer is kept as it is.
      */
     public static boolean mulligansHand(final Player ai, final forge.game.card.CardCollectionView hand, final int cardsToReturn) {
+        if (enabled && ai != null && hand != null && hand.size() - cardsToReturn > 5 && !OswaldPilot.active(ai)) {
+            final String guide = guideMulligan(ai, hand, hand.size() - cardsToReturn);
+            if (guide != null) {
+                if (System.getProperty("oswald.log") != null) {
+                    System.out.println("[Meta] T0 " + ai.getName() + " mulligans (" + guide + "): " + hand);
+                }
+                return true;
+            }
+        }
         if (!muxusDeck(ai) || hand == null || hand.size() - cardsToReturn <= 5) {
             return false;
         }
@@ -2174,8 +2321,22 @@ public final class MetaPilot {
      * block with, everything attacks (Muxus grows with every Goblin at his side).
      */
     public static int aggression(final Player ai) {
-        if (ai == null || OswaldPilot.active(ai) || ai.getCommanders().isEmpty()
-                || !GOBLIN_COMMANDERS.contains(ai.getCommanders().get(0).getName())) {
+        if (ai == null || OswaldPilot.active(ai) || ai.getCommanders().isEmpty()) {
+            return 0;
+        }
+        if (guided(ai, ARAGORN) || guided(ai, GEIST)) {
+            // the guides: against control attack early; against aggressive decks Geist defends first
+            final Player o = OswaldPilot.opponent(ai);
+            final String g = o == null || o.getCommanders().isEmpty() ? "" : OppRead.group(o);
+            if (g.startsWith("control")) {
+                return 3;
+            }
+            if (g.startsWith("aggro") && commands(ai, GEIST) && ai.getLife() <= 14) {
+                return -3;
+            }
+            return 0;
+        }
+        if (!GOBLIN_COMMANDERS.contains(ai.getCommanders().get(0).getName())) {
             return 0;
         }
         final int mine = ai.getCreaturesInPlay().size();
@@ -2383,6 +2544,10 @@ public final class MetaPilot {
         // tried and dropped: Tifa 9/50 with the hold against 13/50 without, 12 answers in 53 removals
         if (System.getProperty("meta.shieldmana") != null && keepsShieldMana(ai, sa)) {
             return hold(ai, h, "the mana of the hexproof instant stays open for the commander");
+        }
+        final String guide = guideWaits(ai, sa);
+        if (guide != null) {
+            return hold(ai, h, guide);
         }
         if (ritualWaits(ai, sa)) {
             return hold(ai, h, "the ritual waits for the turn it reaches the commander");
