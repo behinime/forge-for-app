@@ -69,6 +69,7 @@ public final class Timing {
         int turn;
         int theirHand;
         boolean pressure;
+        int theirOpen; // their untapped lands
 
         Sight(final Player me, final Player o) {
             this.me = me;
@@ -80,6 +81,7 @@ public final class Timing {
                     theirCreatures++;
                     theirPower += Math.max(0, c.getNetPower());
                 }
+                theirOpen += c.isLand() && !c.isTapped() ? 1 : 0;
                 if (c.isLand() || c.isToken()) {
                     continue;
                 }
@@ -145,7 +147,12 @@ public final class Timing {
         }
     }
 
-    /** How dangerous a permanent of the opponent is, as a player rates it at a glance (about its mana value). */
+    /**
+     * How dangerous a permanent of the opponent is, as a player rates it at a glance (about its mana value; 4 and
+     * more deserves a removal). Simone, 2026-12-26: small things can be threats too, so the card is crossed with the
+     * typical list of that deck: a small permanent that the lists of this commander usually play and that works as an
+     * engine there (draws, protects, brakes, feeds a combo, speeds a ramp or combo deck up early) counts as a threat.
+     */
     static int danger(final Player o, final Card c) {
         int v = 0;
         if (c.isCommander()) {
@@ -157,7 +164,36 @@ public final class Timing {
         if (c.isCreature()) {
             v = Math.max(v, Math.min(7, Math.max(0, c.getNetPower())));
         }
+        if (v < 4 && keyCard(o, c) != null) {
+            v = 4;
+        }
         return v;
+    }
+
+    /** Why a small permanent is a key card of that opponent's typical list, or null. */
+    static String keyCard(final Player o, final Card c) {
+        if (c.isLand() || c.isToken() || !OppRead.core(o).contains(c.getName())) {
+            return null;
+        }
+        final List<String> r = OppRead.roles(c.getName());
+        if (isStax(r)) {
+            return "their brake";
+        }
+        if (r.contains("pesca")) {
+            return "their card engine";
+        }
+        if (r.contains("protezione")) {
+            return "it protects their threats";
+        }
+        if (r.contains("sacrificio") || r.contains("ricorsione")) {
+            return "an engine of their deck";
+        }
+        final String type = OppRead.deckType(o);
+        if (r.contains("mana") && c.isCreature() && type != null && (type.startsWith("combo") || type.contains("ramp"))
+                && o.getGame().getPhaseHandler().getTurn() <= 10) {
+            return "early mana of a deck that lives on it";
+        }
+        return null;
     }
 
     /** The order in which the roles speak: the first one with an opinion decides. */
@@ -314,7 +350,9 @@ public final class Timing {
             return new Verdict(2, "removal now: we are under pressure");
         }
         if (s.worstValue >= 4 || s.worstValue >= s.worstToCome) {
-            return new Verdict(2, "removal now on " + s.worstOnTable.getName() + ": nothing worse is expected");
+            final String key = keyCard(s.o, s.worstOnTable);
+            return new Verdict(2, "removal now on " + s.worstOnTable.getName() + ": "
+                    + (key != null ? "a key card of their list (" + key + ")" : "nothing worse is expected"));
         }
         if (s.inHand("rimozione", card) || s.inHand("rimozione-di-massa", card)) {
             return new Verdict(1, "removal now: another one stays in hand for the worse threat");
@@ -344,7 +382,23 @@ public final class Timing {
         if (guarded) {
             return new Verdict(2, what + " now: protected by a card in hand with its mana");
         }
+        // Simone: also when the opponent cannot answer for some reason (our brake on its spells, no mana at all)
+        for (final Card c : s.me.getCardsIn(ZoneType.Battlefield)) {
+            if (OppRead.is(c.getName(), "stax-magie")) {
+                return new Verdict(2, what + " now: under " + c.getName() + " they cannot answer");
+            }
+        }
+        if (s.theirOpen == 0 && s.counterOdds < 0.2) {
+            return new Verdict(2, what + " now: they are tapped out");
+        }
         final double answers = s.removalLeft + s.countersLeft;
+        // Simone: or as a bait for their removal, when something better follows (this turn or later)
+        if (answers >= 2 && !commander) {
+            final Card better = better(s, card);
+            if (better != null) {
+                return new Verdict(2, what + " now as a bait: " + better.getName() + " follows");
+            }
+        }
         if (s.counterOdds < 0.2 && answers < 2) {
             return new Verdict(2, what + " now: they have few answers left");
         }
@@ -357,6 +411,17 @@ public final class Timing {
                     + Math.round(100 * s.counterOdds) + "%, removal left " + Math.round(s.removalLeft) + ")");
         }
         return new Verdict(1, what + " now: waiting gains nothing");
+    }
+
+    /** A threat of ours still to play that matters more than this one: the commander or a heavier threat in hand. */
+    private static Card better(final Sight s, final Card card) {
+        for (final Card c : s.me.getCardsIn(Arrays.asList(ZoneType.Hand, ZoneType.Command))) {
+            if (c != card && !c.isLand() && (c.isCommander() || OppRead.is(c.getName(), "minaccia"))
+                    && c.getCMC() > card.getCMC()) {
+                return c;
+            }
+        }
+        return null;
     }
 
     /** Stax: early and against the right kind of deck; a lock that hurts us as much waits until we are ahead. */

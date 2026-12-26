@@ -499,11 +499,40 @@ public class MetaPilotTest extends FlatMcTestBase {
         put("Island", 2, ai, ZoneType.Battlefield);
         final Card threat = put("Abhorrent Oculus", ai, ZoneType.Hand);
         put("Counterspell", ai, ZoneType.Hand);
+        put("Island", 2, opp, ZoneType.Battlefield);
+        put("Island", 3, opp, ZoneType.Hand);
         at(PhaseType.MAIN1, ai);
         final Timing.Verdict early = Timing.judge(ai, threat);
         put("Island", 5, ai, ZoneType.Battlefield);
         final Timing.Verdict late = Timing.judge(ai, threat);
         AssertJUnit.assertTrue(early + " / " + late, late.score == 2 && late.why.contains("protected"));
         AssertJUnit.assertTrue(early.toString(), early.score <= 1);
+    }
+
+    @Test
+    public void aSmallKeyCardOfTheirListDeservesTheRemovalAndABaitGoesFirst() {
+        commander("Phelia, Exuberant Shepherd");
+        theirCommander("Aragorn, King of Gondor");
+        put("Plains", 3, ai, ZoneType.Battlefield);
+        final Card swords = put("Swords to Plowshares", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        String key = null;
+        for (final String name : OppRead.core(opp)) {
+            if (OppRead.is(name, "creatura") && OppRead.is(name, "pesca") && !OppRead.is(name, "minaccia")) {
+                key = name;
+                break;
+            }
+        }
+        if (key != null) {
+            final Card small = put(key, opp, ZoneType.Battlefield);
+            AssertJUnit.assertNotNull(key, Timing.keyCard(opp, small));
+            AssertJUnit.assertTrue(Timing.judge(ai, swords).toString(), Timing.judge(ai, swords).score > 0);
+        }
+        put("Island", 2, opp, ZoneType.Battlefield);
+        put("Island", 3, opp, ZoneType.Hand);
+        final Card bait = put("Abhorrent Oculus", ai, ZoneType.Hand);
+        put("Atraxa, Grand Unifier", ai, ZoneType.Hand);
+        final Timing.Verdict v = Timing.judge(ai, bait);
+        AssertJUnit.assertTrue(v.toString(), v.score == 2);
     }
 }
