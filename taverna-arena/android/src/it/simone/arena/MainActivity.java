@@ -131,6 +131,46 @@ public class MainActivity extends Activity {
         }, "export").start();
     }
 
+    /**
+     * Zips the games not sent yet into the phone's Download folder and opens the mail app with the zip attached,
+     * addressed to who trains the pilots. The page then asks whether the mail went out before marking them sent.
+     */
+    void sendUnsent() {
+        new Thread(() -> {
+            try {
+                if (android.os.Build.VERSION.SDK_INT < 29) { js("onDataSent", "vecchio"); return; }
+                String to = asset("invio.txt").trim();
+                String name = "taverna-arena-dati-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".zip";
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/zip");
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/TavernaArena");
+                final Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) { js("onDataSent", "errore: non riesco a creare il file"); return; }
+                final int n;
+                try (OutputStream o = getContentResolver().openOutputStream(uri)) {
+                    n = it.simone.forgearena.GameRecorder.exportUnsent(o);
+                }
+                if (n == 0) { getContentResolver().delete(uri, null, null); js("onDataSent", "vuoto"); return; }
+                final android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                i.setType("application/zip");
+                i.putExtra(android.content.Intent.EXTRA_EMAIL, new String[] {to});
+                i.putExtra(android.content.Intent.EXTRA_SUBJECT, "Taverna Arena: " + n + " partite");
+                i.putExtra(android.content.Intent.EXTRA_TEXT, "In allegato " + n + " partite giocate con Taverna Arena "
+                        + it.simone.forgearena.ArenaMatch.VERSION + " (" + android.os.Build.MODEL + ").");
+                i.putExtra(android.content.Intent.EXTRA_STREAM, uri);
+                i.setClipData(android.content.ClipData.newRawUri("partite", uri));
+                i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                // only mail apps answer
+                i.setSelector(new android.content.Intent(android.content.Intent.ACTION_SENDTO, Uri.parse("mailto:")));
+                runOnUiThread(() -> {
+                    try { startActivity(i); js("onDataSent", "ok:" + n + ":" + name); }
+                    catch (Throwable t) { js("onDataSent", "nomail:" + n + ":" + name); }
+                });
+            } catch (Throwable t) { js("onDataSent", "errore: " + t); }
+        }, "send").start();
+    }
+
     @Override
     public void onBackPressed() {
         web.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack()", v -> {
@@ -156,6 +196,36 @@ public class MainActivity extends Activity {
                 String r = it.simone.forgearena.SimRunner.init(forgeDir());
                 js("onReady", r);
             });
+        }
+
+        /** Before prepare: how the expert level thinks (see SimRunner.pilot). */
+        @JavascriptInterface
+        public void options(final boolean deep) {
+            try { it.simone.forgearena.SimRunner.pilot(deep); } catch (Throwable ignored) { }
+        }
+
+        @JavascriptInterface
+        public void startTraining(final String myDeck, final String aiDeck, final String profile, final boolean training) {
+            bg(() -> it.simone.forgearena.ArenaMatch.start(myDeck, aiDeck, "Tu", profile, training, MainActivity.this::push));
+        }
+
+        @JavascriptInterface
+        public void training(final String text) {
+            try { it.simone.forgearena.GameRecorder.training(text); } catch (Throwable ignored) { }
+        }
+
+        /** "12,3": games not sent yet, and how many of them are training games. */
+        @JavascriptInterface
+        public String unsent() {
+            try { return it.simone.forgearena.GameRecorder.unsent(); } catch (Throwable t) { return "0,0"; }
+        }
+
+        @JavascriptInterface
+        public void sendUnsent() { MainActivity.this.sendUnsent(); }
+
+        @JavascriptInterface
+        public int markSent() {
+            try { return it.simone.forgearena.GameRecorder.markSent(); } catch (Throwable t) { return 0; }
         }
 
         @JavascriptInterface

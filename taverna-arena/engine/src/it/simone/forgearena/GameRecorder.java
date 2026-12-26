@@ -21,7 +21,7 @@ import java.util.zip.ZipOutputStream;
  */
 public final class GameRecorder {
     /** Bump when the layout of the file changes, so the reading tools can tell. */
-    static final int FORMAT = 1;
+    static final int FORMAT = 2;
     static final int KEEP = 400;
     private static File dir;
     private static PrintStream realOut;
@@ -47,14 +47,93 @@ public final class GameRecorder {
                     String s = new String(line.toByteArray(), StandardCharsets.UTF_8);
                     line.reset();
                     GameRecorder r = current;
-                    if (r != null && (s.startsWith("[Oswald]") || s.startsWith("[Meta]"))) r.line("P " + s);
+                    if (r != null && thought(s)) r.line("P " + s);
                     else realOut.println(s);
                 } else if (b != '\r') line.write(b);
             }
         }, true));
     }
 
+    /** The lines the pilots print while they decide: thoughts, the reading of the moment, what the memory keeps. */
+    private static boolean thought(String s) {
+        return s.startsWith("[Oswald]") || s.startsWith("[Meta]") || s.startsWith("[Timing]") || s.startsWith("[Memo]")
+                || s.startsWith("[Branch");
+    }
+
     public static File dir() { return dir; }
+
+    private static File[] games() {
+        File[] f = dir == null ? null : dir.listFiles((d, n) -> n.endsWith(".txt"));
+        if (f == null) return new File[0];
+        Arrays.sort(f);
+        return f;
+    }
+
+    /** The names of the games already sent to who trains the pilots. */
+    private static Set<String> sent() {
+        Set<String> names = new HashSet<>();
+        File f = new File(dir, "inviate.lst");
+        if (!f.exists()) return names;
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
+            String l;
+            while ((l = r.readLine()) != null) if (!l.trim().isEmpty()) names.add(l.trim());
+        } catch (IOException ignored) { }
+        return names;
+    }
+
+    /** The finished games not sent yet. */
+    private static List<File> unsentFiles() {
+        List<File> list = new ArrayList<>();
+        if (dir == null) return list;
+        Set<String> done = sent();
+        GameRecorder r = current;
+        for (File f : games()) {
+            if (r != null && r.file.equals(f)) continue;
+            if (!done.contains(f.getName())) list.add(f);
+        }
+        return list;
+    }
+
+    /** How many games wait to be sent, and how many of them were played in training mode: "12,3". */
+    public static synchronized String unsent() {
+        int n = 0, t = 0;
+        for (File f : unsentFiles()) { n++; if (f.getName().contains("-training")) t++; }
+        return n + "," + t;
+    }
+
+    private static List<String> batch = new ArrayList<>();
+
+    /** One zip with the games not sent yet; they are marked as sent only when {@link #markSent()} is called. */
+    public static synchronized int exportUnsent(OutputStream to) throws IOException {
+        List<File> files = unsentFiles();
+        List<String> names = new ArrayList<>();
+        try (ZipOutputStream z = new ZipOutputStream(to)) {
+            byte[] buf = new byte[1 << 15];
+            for (File f : files) {
+                z.putNextEntry(new ZipEntry(f.getName()));
+                try (InputStream in = new FileInputStream(f)) { int k; while ((k = in.read(buf)) > 0) z.write(buf, 0, k); }
+                z.closeEntry();
+                names.add(f.getName());
+            }
+        }
+        batch = names;
+        return names.size();
+    }
+
+    /** The person confirms the last zip went out: its games are not offered again. */
+    public static synchronized int markSent() {
+        if (dir == null || batch.isEmpty()) return 0;
+        Set<String> done = sent();
+        done.addAll(batch);
+        Set<String> alive = new TreeSet<>();
+        for (File f : games()) if (done.contains(f.getName())) alive.add(f.getName());
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(new File(dir, "inviate.lst")), StandardCharsets.UTF_8)) {
+            for (String n : alive) w.write(n + "\n");
+        } catch (IOException e) { return 0; }
+        int n = batch.size();
+        batch = new ArrayList<>();
+        return n;
+    }
 
     public static synchronized int count() {
         File[] f = dir == null ? null : dir.listFiles((d, n) -> n.endsWith(".txt"));
@@ -62,16 +141,16 @@ public final class GameRecorder {
     }
 
     /** Starts the file of a new game; the previous one, if still open, is closed as it stands. */
-    public static synchronized void begin(String myDeck, String aiDeck, String profile, boolean pilots, String version) {
+    public static synchronized void begin(String myDeck, String aiDeck, String profile, boolean pilots, String version, boolean training) {
         end("interrotta");
         if (dir == null) return;
         prune();
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date());
-        GameRecorder r = new GameRecorder(new File(dir, "partita-" + stamp + ".txt"));
+        GameRecorder r = new GameRecorder(new File(dir, "partita-" + stamp + (training ? "-training" : "") + ".txt"));
         try {
             r.out = new OutputStreamWriter(new FileOutputStream(r.file), StandardCharsets.UTF_8);
             r.raw("# Taverna Arena, partita salvata\nformato=" + FORMAT + "\napp=" + version + "\ndata=" + stamp
-                    + "\nprofilo=" + profile + "\npiloti=" + pilots + "\ncomandante_umano=" + commander(myDeck)
+                    + "\nprofilo=" + profile + "\npiloti=" + pilots + "\ntraining=" + training + "\ncomandante_umano=" + commander(myDeck)
                     + "\ncomandante_ia=" + commander(aiDeck) + "\n\n[MAZZO UMANO]\n" + myDeck.trim()
                     + "\n\n[MAZZO IA]\n" + aiDeck.trim()
                     + "\n\n[EVENTI]\n# L = registro del motore, P = pensiero del pilota, S = stato a inizio turno\n");
@@ -138,6 +217,17 @@ public final class GameRecorder {
         if (r != null) { r.line("N " + text.trim().replace('\n', ' ')); return; }
         try (Writer w = new OutputStreamWriter(new FileOutputStream(files[files.length - 1], true), StandardCharsets.UTF_8)) {
             w.write("\n[NOTA]\n" + text.trim() + "\n");
+        } catch (IOException ignored) { }
+    }
+
+    /** The person's answers to the training questions about the game just played: appended to the newest file. */
+    public static synchronized void training(String text) {
+        File[] files = games();
+        if (files.length == 0 || text == null || text.trim().isEmpty()) return;
+        GameRecorder r = current;
+        if (r != null) { r.raw("\n[TRAINING]\n" + text.trim() + "\n"); r.flush(); return; }
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(files[files.length - 1], true), StandardCharsets.UTF_8)) {
+            w.write("\n[TRAINING]\n" + text.trim() + "\n");
         } catch (IOException ignored) { }
     }
 

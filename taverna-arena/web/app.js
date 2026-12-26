@@ -14,7 +14,12 @@ const isAndroid = !!window.Arena;
 let engineReady = false;
 const Bridge = isAndroid ? {
   prepare() { Arena.prepare(); },
-  start(my, ai, prof) { Arena.start(my, ai, prof); },
+  start(my, ai, prof, training) { if (Arena.startTraining) Arena.startTraining(my, ai, prof, !!training); else Arena.start(my, ai, prof); },
+  options(deep) { try { if (Arena.options) Arena.options(!!deep); } catch (e) {} },
+  training(text) { try { if (Arena.training) Arena.training(text); } catch (e) {} },
+  unsent() { try { const p = String(Arena.unsent ? Arena.unsent() : '0,0').split(','); return Promise.resolve({n: +p[0] || 0, t: +p[1] || 0}); } catch (e) { return Promise.resolve({n: 0, t: 0}); } },
+  sendUnsent() { if (Arena.sendUnsent) Arena.sendUnsent(); },
+  markSent() { try { return Arena.markSent ? Arena.markSent() : 0; } catch (e) { return 0; } },
   action(o) { Arena.action(JSON.stringify(o)); },
   cardInfo(names) { return Promise.resolve(JSON.parse(Arena.cardInfo(JSON.stringify(names)))); },
   trained(deck) { try { return Promise.resolve(!!(Arena.trained && Arena.trained(deck))); } catch (e) { return Promise.resolve(false); } },
@@ -30,7 +35,11 @@ const Bridge = isAndroid ? {
   note(text) { this.post({fn: 'note', text}); },
   prepare() { setTimeout(() => window.onReady('motore di prova'), 50); this.poll(); },
   post(o) { return fetch('/api/call', {method: 'POST', body: JSON.stringify(o)}); },
-  start(my, ai, prof) { this.post({fn: 'start', my, ai, profile: prof}); },
+  start(my, ai, prof, training) { this.post({fn: 'start', my, ai, profile: prof, training: !!training}); },
+  options() {}, training(text) { this.post({fn: 'training', text}); },
+  unsent() { return this.post({fn: 'unsent'}).then(r => r.json()).then(v => { const p = String(v).split(','); return {n: +p[0] || 0, t: +p[1] || 0}; }).catch(() => ({n: 0, t: 0})); },
+  sendUnsent() { this.post({fn: 'sendUnsent'}).then(r => r.json()).then(v => window.onDataSent(String(v))).catch(() => window.onDataSent('errore')); },
+  markSent() { this.post({fn: 'markSent'}); return 0; },
   action(o) { this.post({fn: 'action', json: JSON.stringify(o)}); },
   cardInfo(names) { return this.post({fn: 'cardInfo', names: JSON.stringify(names)}).then(r => r.json()); },
   async poll() {
@@ -70,6 +79,7 @@ if (!decks) { decks = (window.SAMPLE_DECKS || []).map(d => ({...d, sample: true}
 // once: the decks the expert AI was trained on (Oswald and the metagame) join the list; they can be deleted like any other
 if (!LS.get('ta_meta_v1', false)) { (window.META_DECKS || []).forEach(d => { if (!decks.some(x => x.id === d.id)) decks.push(JSON.parse(JSON.stringify(d))); }); LS.set('ta_decks_v1', decks); LS.set('ta_meta_v1', true); }
 decks.forEach(d => { if (d.sample) d.cards.forEach(c => { if (c.q === 62 && /^(Mountain|Forest)$/.test(c.n)) c.q = 60; }); });
+if (!LS.get('ta_meta_v2', false)) { (window.META_DECKS || []).forEach(d => { const i = decks.findIndex(x => x.id === d.id); if (i < 0) decks.push(JSON.parse(JSON.stringify(d))); else if (d.id === 'meta_oswald') decks[i] = JSON.parse(JSON.stringify(d)); }); LS.set('ta_decks_v1', decks); LS.set('ta_meta_v2', true); }
 const settings = Object.assign({mine: decks[0] && decks[0].id, ai: decks[1] && decks[1].id, level: 'Default'}, LS.get('ta_settings_v1', {}));
 let history = LS.get('ta_hist_v1', []);
 { const run = LS.get('ta_running', null); if (run && run.ai) { history.unshift({r: 'l', ai: run.ai, turn: run.turn || 0, at: Date.now()}); history = history.slice(0, 50); LS.set('ta_hist_v1', history); } LS.set('ta_running', null); }
@@ -128,12 +138,13 @@ function renderAiNote() {
   const a = deckById(settings.ai), el = $('#aiNote'), seq = ++trainedSeq;
   if (!el) return;
   if (settings.level !== 'Experimental') { el.textContent = ''; return; }
-  el.textContent = "Esperta: l'IA cerca le mosse in profondità. È più lenta a pensare.";
+  const tr = settings.training ? ' Modalità training attiva: a fine partita ti faccio qualche domanda.' : '';
+  el.textContent = "Esperta: l'IA cerca le mosse in profondità. È più lenta a pensare." + tr;
   if (!engineReady || !a || !hasCmdr(a)) return;
   Bridge.trained(forgeDeckText(a)).then(t => {
     if (seq !== trainedSeq) return;
-    el.textContent = t ? `Esperta: l'IA conosce ${cmdrOf(a)} e lo gioca con il pilota allenato. È più lenta a pensare.`
-      : `Esperta: ${cmdrOf(a) || 'questo mazzo'} non è tra i mazzi allenati, l'IA usa la ricerca generica. È più lenta a pensare.`;
+    el.textContent = (t ? `Esperta: l'IA conosce ${cmdrOf(a)} e lo gioca con il pilota allenato. È più lenta a pensare.`
+      : `Esperta: ${cmdrOf(a) || 'questo mazzo'} non è tra i mazzi allenati, l'IA usa il pilota generale. È più lenta a pensare.`) + tr;
   });
 }
 function renderLogs() {
@@ -143,6 +154,53 @@ function renderLogs() {
 window.onLogsExported = s => {
   if (/^ok:/.test(s)) toast(`Esportate ${s.slice(3)} partite. Manda il file zip in chat.`, 4200);
   else if (s !== 'annullato') toast('Esportazione non riuscita: ' + s, 4200);
+};
+/* ------------------------------------------------------------------ settings, training, sending the data */
+const TRAIN_Q = [
+  ['come', 'Come hai giocato la partita?'],
+  ['strategia', 'Quale strategia hai usato?'],
+  ['carte', 'Quali sono state le carte decisive?'],
+  ['difficolta', 'Quali difficoltà hai incontrato?'],
+  ['ia', "Cosa non ti ha convinto delle azioni dell'IA avversaria?"]
+];
+function openSettings() {
+  const sw = (id, on, title, sub) => `<label class="opt" style="align-items:flex-start;margin-bottom:8px"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} style="width:22px;height:22px;margin-top:2px;flex-shrink:0;accent-color:var(--acc)"><span style="flex:1"><span>${title}</span><small style="display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px">${sub}</small></span></label>`;
+  openSheet(`<div class="sh-head"><h2>Impostazioni</h2></div><div class="sh-body">
+    <div class="sec">IA esperta</div>
+    ${sw('setTraining', settings.training, 'Modalità training', "Vale con l'IA Esperta. A fine partita ti chiedo come hai giocato, la strategia, le carte decisive, le difficoltà e cosa non ti ha convinto dell'IA. Le risposte vengono salvate insieme alla partita.")}
+    ${sw('setDeep', settings.deep, 'Pensiero profondo (sperimentale)', "Prima delle giocate decisive l'IA prova le scelte su copie della partita. Molto più lenta sul telefono. Vale dal prossimo avvio dell'app.")}
+    <div class="sec">Dati per allenare l'IA</div>
+    <div class="note" style="padding:0 2px 8px" id="setUnsent">Conto le partite…</div>
+    <button class="btn b-main sm" id="setSend" style="width:100%" disabled>Invia i dati non ancora inviati</button>
+    <div class="note" style="padding:8px 2px 0">Si apre la tua app di posta con il file già allegato e il destinatario già scritto: devi solo premere Invia. Una copia del file resta nella cartella Download/TavernaArena.</div>
+    <div style="height:10px"></div><button class="btn b-ghost sm" data-close style="width:100%">Chiudi</button></div>`, {tall: true});
+  $('#setTraining').onchange = e => { settings.training = e.target.checked; if (settings.training && settings.level !== 'Experimental') { settings.level = 'Experimental'; toast("Training attivo: ho scelto l'IA Esperta."); } saveSettings(); renderHome(); };
+  $('#setDeep').onchange = e => { settings.deep = e.target.checked; saveSettings(); toast("Vale dal prossimo avvio dell'app."); };
+  $('#setSend').onclick = () => { $('#setSend').disabled = true; toast('Preparo il file…'); Bridge.sendUnsent(); };
+  renderUnsent();
+}
+function renderUnsent() {
+  const el = $('#setUnsent'); if (!el) return;
+  if (!engineReady) { el.textContent = 'Il motore si sta ancora avviando, riprova tra poco.'; return; }
+  Bridge.unsent().then(u => {
+    if (!$('#setUnsent')) return;
+    el.textContent = u.n ? `${u.n} ${u.n === 1 ? 'partita' : 'partite'} da inviare${u.t ? `, di cui ${u.t} in modalità training` : ''}.` : 'Nessuna partita nuova da inviare.';
+    $('#setSend').disabled = !u.n;
+  });
+}
+window.onDataSent = s => {
+  if (/^(ok|nomail):/.test(s)) {
+    const p = s.split(':'), n = +p[1], file = p.slice(2).join(':');
+    const ask = () => {
+      openSheet(`<div class="sh-head"><h2>Hai inviato l'email?</h2><p>${s.startsWith('nomail') ? `Non ho trovato un'app di posta. Il file ${file} è nella cartella Download/TavernaArena: allegalo a mano a un'email.` : `Il file con ${n} ${n === 1 ? 'partita' : 'partite'} era allegato all'email. Lo trovi anche in Download/TavernaArena come ${file}.`}</p></div>
+        <div class="sh-body"><button class="btn b-main sm" id="sentYes" style="width:100%;margin-bottom:8px">Sì, inviata</button><button class="btn b-ghost sm" id="sentNo" style="width:100%">No, le rimando dopo</button></div>`, {locked: true});
+      $('#sentYes').onclick = () => { Bridge.markSent(); closeSheet(); toast('Fatto: quelle partite non verranno più proposte.'); };
+      $('#sentNo').onclick = () => { closeSheet(); toast('Va bene: restano da inviare.'); };
+    };
+    setTimeout(ask, 600);
+  } else if (s === 'vuoto') { toast('Nessuna partita nuova da inviare.'); renderUnsent(); }
+  else if (s === 'vecchio') toast('Su questo telefono usa "Esporta partite" e allega il file a mano.', 4500);
+  else { toast('Invio non riuscito: ' + s, 4500); renderUnsent(); }
 };
 function renderHome() {
   renderAiNote(); renderLogs();
@@ -163,6 +221,7 @@ function renderHome() {
   $('#recent').innerHTML = history.length ? history.slice(0, 5).map(h => `<div class="panel row"><span class="res ${h.r}">${h.r === 'w' ? 'Vinta' : h.r === 'l' ? 'Persa' : 'Pari'}</span><div style="flex:1;font-weight:700;font-size:14px">contro ${esc(h.ai)}</div><span style="color:var(--muted);font-size:12.5px">turno ${h.turn}</span></div>`).join('')
     : '<div class="note">Ancora nessuna partita. Scegli i mazzi e premi Gioca.</div>';
 }
+{ const b = $('#goSettings'); if (b) b.onclick = openSettings; }
 $$('#aiLevel .chip').forEach(c => c.onclick = () => { settings.level = c.dataset.v; saveSettings(); renderHome(); });
 $('#pickMine').onclick = () => pickDeck('Il tuo mazzo', id => { settings.mine = id; saveSettings(); renderHome(); });
 $('#pickAi').onclick = () => pickDeck("Mazzo dell'IA", id => { settings.ai = id; saveSettings(); renderHome(); });
@@ -763,7 +822,7 @@ function closeZoom() { $('#zoom').classList.remove('on'); }
 $('#zoom').onclick = closeZoom;
 
 /* ------------------------------------------------------------------ game */
-let lastLeave = 0; let modeSeq = {}; let G = null, myId = -1, pendingAsk = null, gameMeta = null, leaving = false, stopsSent = false;
+let trainingGame = false; let lastLeave = 0; let modeSeq = {}; let G = null, myId = -1, pendingAsk = null, gameMeta = null, leaving = false, stopsSent = false;
 function act(o) { if (pendingAsk && o.a !== 'answer') return; Bridge.action(o); }
 function startGame() {
   const m = deckById(settings.mine), a = deckById(settings.ai);
@@ -778,7 +837,8 @@ function startGame() {
   $('#pmsg').textContent = 'Mescolo i mazzi…'; $('#b1').classList.add('hide'); $('#b2').classList.add('hide');
   document.querySelectorAll('.over').forEach(x => x.remove());
   show('scrGame');
-  Bridge.start(forgeDeckText(m), forgeDeckText(a), settings.level);
+  trainingGame = !!settings.training && settings.level === 'Experimental';
+  Bridge.start(forgeDeckText(m), forgeDeckText(a), settings.level, trainingGame);
 }
 function recordLeave() {
   // the loss counts at once: the engine's own game-over message may never come (abandoned mid-search, quick restart)
@@ -1917,12 +1977,22 @@ function gameOver(m) {
   if (gameMeta) { history.unshift({r, ai: gameMeta.ai, turn: m.turn, at: Date.now()}); history = history.slice(0, 50); LS.set('ta_hist_v1', history); gameMeta = null; }
   if (leaving || cur !== 'scrGame') { leaving = false; if (cur === 'scrHome') renderHome(); return; }
   closeSheet();
+  const training = trainingGame; trainingGame = false;
+  const TA = 'width:100%;box-sizing:border-box;margin:0 0 12px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:inherit;font:inherit;font-size:13.5px;resize:none';
   const o = document.createElement('div'); o.className = 'over';
   o.innerHTML = `<div class="panel box"><span class="kicker">Turno ${m.turn}</span><h2>${r === 'w' ? 'Hai vinto!' : r === 'l' ? 'Hai perso' : 'Pareggio'}</h2><p class="note" style="padding:0 0 14px">${r === 'w' ? "L'IA è a terra. Un'altra?" : r === 'l' ? "L'IA ha avuto la meglio. Rivincita?" : 'Nessun vincitore. Rivincita?'}</p>
-    <textarea id="ovNote" rows="2" placeholder="Nota per allenare l'IA (facoltativa): cosa ha sbagliato, cosa ha fatto bene" style="width:100%;box-sizing:border-box;margin:0 0 12px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:inherit;font:inherit;font-size:13.5px;resize:none"></textarea>
+    ${training ? `<div style="text-align:left;max-height:46vh;overflow-y:auto;margin:0 0 12px"><div class="note" style="padding:0 0 8px">Modalità training: racconta la partita. Puoi lasciare vuote le domande che non ti servono.</div>${TRAIN_Q.map(q => `<label style="display:block;font-size:13.5px;font-weight:700;margin:0 0 4px">${q[1]}</label><textarea class="ovQ" data-k="${q[0]}" rows="2" style="${TA}"></textarea>`).join('')}</div>`
+      : `<textarea id="ovNote" rows="2" placeholder="Nota per allenare l'IA (facoltativa): cosa ha sbagliato, cosa ha fatto bene" style="${TA}"></textarea>`}
     <div class="grid2"><button class="btn b-ghost sm" id="ovHome">Home</button><button class="btn b-main sm" id="ovAgain">Rivincita</button></div></div>`;
   document.body.appendChild(o);
-  const saveNote = () => { const t = ($('#ovNote') || {}).value; if (t && t.trim()) Bridge.note(t.trim()); };
+  let saved = false;
+  const saveNote = () => {
+    if (saved) return; saved = true;
+    if (training) {
+      const txt = TRAIN_Q.map(q => { const e = o.querySelector(`.ovQ[data-k="${q[0]}"]`), v = e ? e.value.trim() : ''; return v ? `D: ${q[1]}\nR: ${v}` : ''; }).filter(Boolean).join('\n\n');
+      Bridge.training(`esito=${r === 'w' ? 'vittoria' : r === 'l' ? 'sconfitta' : 'pareggio'} turno=${m.turn}\n` + (txt || '(nessuna risposta)'));
+    } else { const t = ($('#ovNote') || {}).value; if (t && t.trim()) Bridge.note(t.trim()); }
+  };
   $('#ovHome').onclick = () => { saveNote(); o.remove(); show('scrHome', false); hist.length = 0; renderHome(); };
   $('#ovAgain').onclick = () => { saveNote(); o.remove(); startGame(); };
 }
@@ -1930,5 +2000,6 @@ function gameOver(m) {
 window.addEventListener('resize', () => { if (cur === 'scrGame' && G) renderGame(); });
 /* ------------------------------------------------------------------ boot */
 renderHome();
+Bridge.options(settings.deep);
 Bridge.prepare();
 })();

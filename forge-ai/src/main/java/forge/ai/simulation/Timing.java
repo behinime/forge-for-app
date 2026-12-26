@@ -293,7 +293,7 @@ public final class Timing {
      * Null: no opinion, the AI decides as it always did.
      */
     public static Boolean counterThis(final Player me, final SpellAbility counter, final SpellAbility target) {
-        if (!ON || me == null || target == null || target.getHostCard() == null) {
+        if (!ON || !MetaPilot.enabled || me == null || target == null || target.getHostCard() == null) {
             return null;
         }
         final Boolean forced = OswaldBranch.forcedResponse(me.getGame(), me);

@@ -162,7 +162,7 @@ public final class Brain {
         /** Takes the choice in: only a spell from the hand, in the first main phase of our turn, with an empty stack. */
         static Scelta receive(final Player p, final SpellAbility pick) {
             final Game g = p.getGame();
-            if (pick == null || g.isSimulationCopy() || OswaldPilot.active(p)) {
+            if (pick == null || g.isSimulationCopy() || OswaldPilot.active(p) || !MetaPilot.enabled) {
                 return null;
             }
             final Card host = pick.getHostCard();

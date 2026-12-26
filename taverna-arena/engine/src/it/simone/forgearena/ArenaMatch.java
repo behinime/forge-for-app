@@ -19,13 +19,18 @@ public final class ArenaMatch {
     public static HostedMatch getMatch() { return current; }
 
     /** aiProfile: "Cautious" (easy), "Default" (normal), "Hard" (hard)... */
-    public static synchronized void start(String myDeck, String aiDeck, String myName, String aiProfile, WebGuiGame.Transport transport) {
+    public static void start(String myDeck, String aiDeck, String myName, String aiProfile, WebGuiGame.Transport transport) {
+        start(myDeck, aiDeck, myName, aiProfile, false, transport);
+    }
+
+    /** training: the person will answer the questions about the game at its end; the file is marked. */
+    public static synchronized void start(String myDeck, String aiDeck, String myName, String aiProfile, boolean training, WebGuiGame.Transport transport) {
         if (gui != null) { try { gui.releasePending(); gui.concedeIfRunning(); gui.releasePending(); } catch (Throwable ignored) { } }
         if (current != null) { try { current.endCurrentGame(); } catch (Throwable ignored) { } }
         // "Experimental" is the expert level: Forge's search AI plus the pilots trained deck by deck
         final boolean expert = "Experimental".equals(aiProfile);
         forge.ai.simulation.MetaPilot.enabled = expert;
-        GameRecorder.begin(myDeck, aiDeck, aiProfile == null || aiProfile.isEmpty() ? "Default" : aiProfile, expert && trained(aiDeck), VERSION);
+        GameRecorder.begin(myDeck, aiDeck, aiProfile == null || aiProfile.isEmpty() ? "Default" : aiProfile, expert && trained(aiDeck), VERSION, training && expert);
         GameType type = GameType.DuelCommander;
         GameRules rules = new GameRules(type);
         rules.setAppliedVariants(EnumSet.of(type));
@@ -50,7 +55,7 @@ public final class ArenaMatch {
         GameRecorder.attach(m.getGame());
     }
 
-    public static final String VERSION = "2.11";
+    public static final String VERSION = "2.12";
 
     /** True when the deck's commander is one the pilots were trained on (Oswald and the metagame decks). */
     public static boolean trained(String deckText) {

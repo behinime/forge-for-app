@@ -19,6 +19,27 @@ import java.util.*;
 public final class SimRunner {
     private static boolean initialized = false;
 
+    /**
+     * How the expert level thinks. The pilots read these once, when their classes load, so this must come before
+     * {@link #init}: a change is taken at the next start of the app. Always on: reading the opponent from the
+     * typical lists of their commander, card roles, the thoughts on the right moment. deep: before a decisive
+     * play the pilot also tries the choices on copies of the game (slow on a phone).
+     */
+    public static synchronized void pilot(boolean deep) {
+        if (initialized) return;
+        for (String k : new String[] {"oswald.read", "oswald.tags", "meta.read", "pilot.timing"}) System.setProperty(k, "true");
+        if (deep) {
+            System.setProperty("meta.think", "true");
+            System.setProperty("oswald.think", "true");
+            System.setProperty("oswald.decisive", "true");
+            System.setProperty("meta.branch", "2");
+            System.setProperty("oswald.branch", "2");
+            System.setProperty("oswald.branchTurns", "8");
+            System.setProperty("oswald.branchPoints", "1");
+            System.setProperty("oswald.branchPlays", "2");
+        }
+    }
+
     public static synchronized String init(String assetsDir) {
         if (initialized) return "già pronto";
         long t = System.currentTimeMillis();

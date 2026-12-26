@@ -12,6 +12,7 @@ public class DevServer {
     static final BlockingQueue<String> outbox = new LinkedBlockingQueue<>();
     public static void main(String[] a) throws Exception {
         Path web = Paths.get(a[1]);
+        SimRunner.pilot(Boolean.getBoolean("arena.deep"));
         System.out.println(SimRunner.init(a[0]));
         HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", Integer.parseInt(a[2])), 0);
         s.setExecutor(Executors.newCachedThreadPool());
@@ -29,7 +30,8 @@ public class DevServer {
                 String fn = o.get("fn").getAsString();
                 if (fn.equals("start")) {
                     final String d1 = o.get("my").getAsString(), d2 = o.get("ai").getAsString(), prof = o.has("profile") ? o.get("profile").getAsString() : "Default";
-                    new Thread(null, () -> ArenaMatch.start(d1, d2, "Tu", prof, outbox::add), "starter", 64L << 20).start();
+                    final boolean tr = o.has("training") && o.get("training").getAsBoolean();
+                    new Thread(null, () -> ArenaMatch.start(d1, d2, "Tu", prof, tr, outbox::add), "starter", 64L << 20).start();
                 } else if (fn.equals("action")) {
                     ArenaMatch.action(o.get("json").getAsString());
                 } else if (fn.equals("state")) {
@@ -47,6 +49,15 @@ public class DevServer {
                     res = String.valueOf(GameRecorder.clear());
                 } else if (fn.equals("note")) {
                     GameRecorder.note(o.get("text").getAsString());
+                } else if (fn.equals("training")) {
+                    GameRecorder.training(o.get("text").getAsString());
+                } else if (fn.equals("unsent")) {
+                    res = "\"" + GameRecorder.unsent() + "\"";
+                } else if (fn.equals("sendUnsent")) {
+                    java.io.File z = new java.io.File(GameRecorder.dir(), "../da-inviare.zip");
+                    try (java.io.OutputStream os = new java.io.FileOutputStream(z)) { res = "\"ok:" + GameRecorder.exportUnsent(os) + ":da-inviare.zip\""; }
+                } else if (fn.equals("markSent")) {
+                    res = String.valueOf(GameRecorder.markSent());
                 } else if (fn.equals("exportLogs")) {
                     java.io.File z = new java.io.File(GameRecorder.dir(), "../partite.zip");
                     try (java.io.OutputStream os = new java.io.FileOutputStream(z)) { res = "\"ok:" + GameRecorder.export(os) + "\""; }

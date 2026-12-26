@@ -263,6 +263,11 @@ def main():
         for fn in sorted(fns):
             p = os.path.join(dp, fn)
             files.append(("assets/" + os.path.relpath(p, adir), open(p, "rb").read(), False))
+    # what the AI pilots read through Class.getResourceAsStream: on Android that is the root of the APK
+    jdir = os.path.join(root, "javares")
+    if os.path.isdir(jdir):
+        for fn in sorted(os.listdir(jdir)):
+            files.append((fn, open(os.path.join(jdir, fn), "rb").read(), False))
     write_apk(out, files)
     # verify alignment of stored entries
     with zipfile.ZipFile(out) as z:
