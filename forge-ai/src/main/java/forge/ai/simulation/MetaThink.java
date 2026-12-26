@@ -105,6 +105,10 @@ public final class MetaThink {
                 others.add(h);
             }
         }
+        // what is done without a thought: the AI's pick, or what the thoughts on the right moment say instead
+        String habit = host.getName();
+        String habitWhy = "ai";
+        String situation = null;
         if (Timing.ON && !OppRead.BLIND) {
             // the right moment by role: a card that should be kept gives way to one whose moment is now
             final Player opp = OswaldPilot.opponent(p);
@@ -124,6 +128,16 @@ public final class MetaThink {
                 }
                 others.sort((a, b) -> Integer.compare(score.get(b), score.get(a)));
                 final boolean thinks = OswaldBranch.META_THINK && OswaldBranch.activePlay(g, p);
+                situation = mine.toString();
+                if (thinks && bestCard != null && (mine.score < 0 || best.score - mine.score >= 2)) {
+                    // Simone: thought and right moment work together. The moment proposes, the copies test it
+                    habit = bestCard.getName();
+                    habitWhy = "timing: " + best + " before " + host.getName() + " " + mine;
+                    situation = best.toString();
+                } else if (thinks && bestCard == null && mine.score < 0) {
+                    habit = OswaldBranch.WAIT;
+                    habitWhy = "timing: " + host.getName() + " " + mine;
+                }
                 if (!thinks && bestCard != null && (mine.score < 0 || best.score - mine.score >= 2)) {
                     final SpellAbility now = OswaldPilot.spellOf(all, bestCard.getName());
                     // once a turn per card: a cast the AI then could not make must not be asked for again
@@ -167,23 +181,38 @@ public final class MetaThink {
                 others.sort((a, b) -> Integer.compare(OppRead.weight(o, b.getName()), OppRead.weight(o, a.getName())));
             }
         }
+        final boolean doubt = !habit.equals(host.getName());
         final List<String> choices = new ArrayList<>();
         choices.add(host.getName());
         for (int i = 0; i < others.size() && choices.size() < OswaldBranch.MAX_CHOICES; i++) {
             choices.add(others.get(i).getName());
         }
-        final String decisive = OswaldBranch.decisive(p, choices);
+        if (doubt && !OswaldBranch.WAIT.equals(habit) && !choices.contains(habit)) {
+            choices.set(choices.size() - 1, habit);
+        }
+        // the moment in doubt is decisive by itself: now or keep it is the choice the copies are for
+        final String decisive = doubt ? "the right moment is in doubt" : OswaldBranch.decisive(p, choices);
         if (decisive == null) {
             return null; // Simone: a thought only when the action is decisive
         }
         if (!decisive.isEmpty()) {
             System.out.println("[Meta] T" + ph.getTurn() + " THINK decisive cast: " + decisive);
         }
-        if (OswaldBranch.WAIT_OPTION) {
+        if (OswaldBranch.WAIT_OPTION || Timing.ON) {
             choices.add(OswaldBranch.WAIT);
         }
-        final String better = OswaldBranch.decide(OswaldBranch.study(p, choices, host.getName(), "ai", true), host.getName());
+        final java.util.Map<String, OswaldBranch.Tally> out = OswaldBranch.study(p, choices, habit, habitWhy, true);
+        final String better = OswaldBranch.decide(out, habit);
         pick.setActivatingPlayer(p);
+        if (situation != null) {
+            // the memory by situation: what the copies said of this kind of card in this moment against this deck
+            final Card subject = OswaldBranch.WAIT.equals(habit) || !doubt ? host : OswaldPilot.spellOf(all, habit).getHostCard();
+            Timing.remember(p, subject, situation, habit, better, out);
+        }
+        if (doubt) {
+            System.out.println("[Meta] T" + ph.getTurn() + " THINK on the right moment: " + habitWhy + ", the copies "
+                    + (better.equals(habit) ? "agree" : "prefer " + better));
+        }
         if (better.equals(host.getName())) {
             return null;
         }

@@ -15,23 +15,25 @@ import java.util.Set;
  * the identity card of a deck, which shows how far each area is filled).
  *
  * <pre>
- *  the game ──► Centralina (thalamus) ──1──► Allarme (amygdala) ──1──► wakes Penso, tells Memoria to keep this moment
- *                    │2
- *                    ▼
- *  Vedo (occipital) ──► Riconosco (temporal) ──► Conto (parietal)          Memoria (hippocampus) ◄──► Riconosco
- *                              │                     │                          │5 consolidates, once approved,
- *                              ▼                     ▼                          ▼  into Riconosco and Automatismi
- *                    Penso e pianifico (prefrontal cortex) ◄──► Dubbio (anterior cingulate): change the habit?
- *                              ▲│3 the loop of the choice, back through the thalamus
+ *  the game ──► Centralina (thalamus) ──1──► Vedo (occipital) ──► Riconosco (temporal)
+ *                                                                        │2 Simone: what was recognised goes to the
+ *         ┌──────────────────┬───────────────────┬─────────────────┬─────┴──────────────┐  areas below, in a row
+ *         ▼                  ▼                   ▼                 ▼                    ▼
+ *  Allarme (amygdala) ◄► Conto (parietal) ◄► Istinto (brainstem) ◄► Memoria (hippocampus) ◄► Automatismi (cerebellum)
+ *         │                  │            rules, base AI           │   they work in parallel │ its own arrow:
+ *         └──────────────────┴─────────┬─────────┴─────────────────┘   and talk to each other│ habits, sequences
+ *                the four collected    ▼                                                     ▼
+ *                    Penso e pianifico (prefrontal cortex)
+ *                              ▲│3 the loop of the choice
  *                              │▼
- *  Ricompensa (dopamine) ─4─► Adesso o la tengo? (basal ganglia) ◄── Automatismi (cerebellum): habits and sequences
+ *  Ricompensa (dopamine) ─4─► Decido (anterior cingulate): now or keep it, habit or thought
  *        ▲                     │
  *        │4                    ▼
- *     the outcome ◄── Agisco (motor cortex) ◄── Istinto (brainstem): the engine, always on
+ *     the outcome ◄── Agisco (motor cortex)
  * </pre>
  *
- * Circuits: 1 the fast road of the alarm, 2 the road of understanding, 3 the loop of the choice, 4 learning from the
- * outcome, 5 consolidation. The methods delegate to the code that already does the job (OppRead, OswaldPilot,
+ * Circuits (Simone's order, 2026-12-26): 1 the road of understanding, 2 the five areas in parallel, 3 the loop of the
+ * choice, 4 learning from the outcome. The methods delegate to the code that already does the job (OppRead, OswaldPilot,
  * MetaPilot, OswaldBranch, MetaThink, Timing): this class is the map, the behaviour is unchanged.
  */
 public final class Brain {
@@ -129,19 +131,16 @@ public final class Brain {
         }
     }
 
-    /** Anterior cingulate: habit and thought disagree; the habit changes only when the thought wins by this margin. */
-    public static final class Dubbio {
-        private Dubbio() {
+    /**
+     * Anterior cingulate: weighs the options in conflict and lets one pass. Now or keep it (the right moment of a
+     * card by its role), and habit or thought (the habit changes only when the thought wins by this margin).
+     */
+    public static final class Decido {
+        private Decido() {
         }
 
         public static double margin() {
             return OswaldBranch.MARGIN;
-        }
-    }
-
-    /** Basal ganglia: of the plays proposed one passes, the others are held. The right moment of a card by its role. */
-    public static final class Tempo {
-        private Tempo() {
         }
 
         public static Timing.Verdict moment(final Player me, final Card card) {
@@ -169,7 +168,11 @@ public final class Brain {
         }
     }
 
-    /** Hippocampus: what the thoughts learned and Simone approved. */
+    /**
+     * Hippocampus: the memory, in two branches. By card: the casts a deck learned to put first or to avoid, fixed once
+     * Simone approved them. By situation: what the copies said of a kind of card in a given moment against a given
+     * deck (the [Memo] lines of {@link Timing#remember}); collected, and read by a person before anything is fixed.
+     */
     public static final class Memoria {
         private Memoria() {
         }

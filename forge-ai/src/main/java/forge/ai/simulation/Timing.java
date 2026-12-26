@@ -296,6 +296,10 @@ public final class Timing {
         if (!ON || me == null || target == null || target.getHostCard() == null) {
             return null;
         }
+        final Boolean forced = OswaldBranch.forcedResponse(me.getGame(), me);
+        if (forced != null) {
+            return forced; // a copy of a thought: the answer under test
+        }
         final Player o = target.getActivatingPlayer();
         if (o == null || o == me || OswaldPilot.active(me)) {
             return null;
@@ -330,7 +334,72 @@ public final class Timing {
             System.out.println("[Timing] T" + s.turn + " counter on " + c.getName() + ": "
                     + (why == null ? "kept, threats still to come " + String.format("%.1f", s.threatsToCome) : why));
         }
+        if (why2(me, o, c, s, counters, why != null)) {
+            // Simone: thought and right moment together, also for the answers in the opponent's turn
+            final String key = s.turn + ":" + target.getId();
+            final java.util.Map<String, Boolean> done = THOUGHT.computeIfAbsent(me.getGame(), k -> new java.util.HashMap<>());
+            if (!done.containsKey(key)) {
+                final String habit = why != null ? OswaldBranch.COUNTER : OswaldBranch.PASS;
+                final List<String> choices = Arrays.asList(habit, why != null ? OswaldBranch.PASS : OswaldBranch.COUNTER);
+                final String sit = why != null ? "counter now: " + why : "counter kept: threats still to come";
+                final java.util.Map<String, OswaldBranch.Tally> out = OswaldBranch.study(me, choices, habit,
+                        "timing: " + sit + " on " + c.getName(), true);
+                final String better = OswaldBranch.decide(out, habit);
+                remember(me, counter.getHostCard(), sit, habit, better, out);
+                System.out.println("[Meta] T" + s.turn + " THINK on the answer to " + c.getName() + ": " + sit
+                        + ", the copies " + (better.equals(habit) ? "agree" : "prefer " + better));
+                done.put(key, OswaldBranch.COUNTER.equals(better));
+            }
+            return done.get(key);
+        }
         return why != null;
+    }
+
+    private static final java.util.Map<forge.game.Game, java.util.Map<String, Boolean>> THOUGHT =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** An answer worth a thought: a heavy spell let through, or the only counterspell spent with worse still to come. */
+    private static boolean why2(final Player me, final Player o, final Card c, final Sight s, final int counters,
+                                final boolean counterIt) {
+        if (me.getGame().isSimulationCopy() || !OswaldBranch.activePlay(me.getGame(), me)) {
+            return false;
+        }
+        return counterIt ? counters <= 1 && s.threatsToCome >= 1 : c.getCMC() >= 3;
+    }
+
+    /**
+     * The memory by situation (the second branch of the memory, beside the one by card): one line for each thought
+     * on the right moment, with the kind of card, the moment, the deck in front and what the copies said. The lines
+     * are only collected; nothing changes in the pilot until Simone approves what they show.
+     */
+    static void remember(final Player me, final Card card, final String situation, final String habit,
+                         final String chosen, final java.util.Map<String, OswaldBranch.Tally> out) {
+        final Player o = OswaldPilot.opponent(me);
+        if (o == null || card == null || me.getGame().isSimulationCopy()) {
+            return;
+        }
+        final List<String> roles = OppRead.roles(card.getName());
+        final StringBuilder line = new StringBuilder("[Memo] T").append(me.getGame().getPhaseHandler().getTurn());
+        String role = card.isCommander() ? "comandante" : "nessuno";
+        for (final String r : ORDER) {
+            if (!card.isCommander() && (roles.contains(r) || r.equals("stax") && isStax(roles))) {
+                role = r; // the same role the thought judged the card by
+                break;
+            }
+        }
+        line.append(" role=").append(role);
+        for (final Card k : me.getCommanders()) {
+            line.append(" | me=").append(k.getName());
+        }
+        for (final Card k : o.getCommanders()) {
+            line.append(" | vs=").append(k.getName());
+        }
+        line.append(" | group=").append(OppRead.group(o)).append(" | card=").append(card.getName());
+        line.append(" | situation=").append(situation).append(" | habit=").append(habit).append(" | chosen=").append(chosen);
+        for (final java.util.Map.Entry<String, OswaldBranch.Tally> e : out.entrySet()) {
+            line.append(" | ").append(e.getKey()).append(": ").append(e.getValue());
+        }
+        System.out.println(line);
     }
 
     /** Sweeper: when it takes more from them than from us, or when we are dying on the table. */

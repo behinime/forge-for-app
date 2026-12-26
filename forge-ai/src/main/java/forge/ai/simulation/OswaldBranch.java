@@ -183,6 +183,20 @@ public final class OswaldBranch {
     private static final Map<Game, Integer> WAIT_TURN = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Game, int[]> REAL_WAIT = Collections.synchronizedMap(new WeakHashMap<>());
 
+    /** The two choices of a thought on an answer in the opponent's turn: the spell on the stack is copied too. */
+    static final String COUNTER = "(neutralizzo)";
+    static final String PASS = "(lascio passare)";
+    private static final Map<Game, int[]> FORCED_RESPONSE = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** In a copy of a thought on an answer: counter it or not, for the player who is thinking; null elsewhere. */
+    static Boolean forcedResponse(final Game g, final Player p) {
+        if (!g.isSimulationCopy()) {
+            return null;
+        }
+        final int[] f = FORCED_RESPONSE.get(g);
+        return f == null || f[0] != p.getId() ? null : f[1] == 1;
+    }
+
     /** The card this copy must cast with its first decision (taken once, by the player who is thinking). */
     static String takeForcedPlay(final Game g, final Player p) {
         if (!g.isSimulationCopy()) {
@@ -350,7 +364,8 @@ public final class OswaldBranch {
         try {
             ROLLING = true;
             MyRandom.setRandom(new Random(seed));
-            final GameSimulator sim = GameSimulator.forRollout(ai.getGame(), ai, false);
+            final boolean response = COUNTER.equals(choice) || PASS.equals(choice);
+            final GameSimulator sim = GameSimulator.forRollout(ai.getGame(), ai, response);
             final Game g = sim.getSimulatedGameState();
             final Player me = sim.getSimulatedAiPlayer();
             g.AI_TIMEOUT = Math.min(g.AI_TIMEOUT, 2);
@@ -363,8 +378,34 @@ public final class OswaldBranch {
                     OppRead.dealImagined(g, sim.getGameCopier(), ai, new Random(seed ^ 0x2545F491L));
                 }
             }
-            (play ? FORCED_PLAY : FORCED).put(g, choice);
-            if (play) {
+            if (response) {
+                // the answer under test, then the spell on the stack resolves (or not) and the game goes on
+                final Player other = me.getWeakestOpponent();
+                if (COUNTER.equals(choice) && me.getController() instanceof PlayerControllerAi pc) {
+                    FORCED_RESPONSE.put(g, new int[] {me.getId(), 1});
+                    g.getPhaseHandler().setPriority(me); // the copy starts with the caster's priority: the answer is ours
+                    final List<SpellAbility> next = pc.chooseSpellAbilityToPlay();
+                    if (Boolean.getBoolean("pilot.debug")) {
+                        System.out.println("[BranchDbg] stack=" + g.getStack().size() + " top=" + g.getStack().peekAbility()
+                                + " priority=" + g.getPhaseHandler().getPriorityPlayer() + " phase=" + g.getPhaseHandler().getPhase()
+                                + " next=" + next + " hand=" + me.getCardsIn(ZoneType.Hand)
+                                + " mana=" + forge.ai.ComputerUtilMana.getAvailableManaEstimate(me, false));
+                    }
+                    if (next != null && !next.isEmpty() && next.get(0).getApi() == forge.game.ability.ApiType.Counter) {
+                        pc.playChosenSpellAbility(next.get(0));
+                        USED.add(g);
+                    }
+                } else if (PASS.equals(choice)) {
+                    USED.add(g);
+                }
+                FORCED_RESPONSE.remove(g);
+                if (USED.contains(g) && other != null) {
+                    GameSimulator.resolveStack(g, other);
+                }
+            } else {
+                (play ? FORCED_PLAY : FORCED).put(g, choice);
+            }
+            if (play && !response) {
                 FORCED_WHO.put(g, me.getId());
                 if (WAIT.equals(choice)) {
                     WAIT_TURN.put(g, g.getPhaseHandler().getTurn());
@@ -390,6 +431,10 @@ public final class OswaldBranch {
             sim.releaseCopier();
         } catch (final RuntimeException | StackOverflowError e) {
             // a copy that cannot be played on says nothing: it is left out
+            if (Boolean.getBoolean("pilot.debug")) {
+                System.out.println("[BranchDbg] copy dropped for " + choice + ": " + e);
+                e.printStackTrace(System.out);
+            }
         } finally {
             ROLLING = false;
             MyRandom.setRandom(saved);
