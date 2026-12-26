@@ -296,3 +296,93 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .tapw>.pt{position:absolute;right:-3px;bottom:-3px;background:#efe6d6;color:#111;font-weight:900;font-size:calc(var(--w)*.17);padding:0 5px;border-radius:6px;border:1px solid #8a7f70;z-index:4;line-height:1.3}
 .tapw>.pt.up{background:#c9f2c9}.tapw>.pt.down{background:#ffd0c4}
 .tapw>.badges,.tapw>.pt{pointer-events:none}
+
+/* ============ v2.14: race themes, sober look, bigger UI ============ */
+:root{--r:14px;--m1:#f2cf73;--m2:#c99a2e;--mInk:#2a1a06;--accInk:#fff;--tex:none;--accSoft:rgba(224,86,47,.45)}
+html,body{font-size:17px}
+#app{background:var(--tex),radial-gradient(120% 45% at 50% 0%,var(--bg2),transparent 70%),var(--bg)}
+#wm{position:fixed;left:50%;top:52%;width:min(78vw,420px);aspect-ratio:1;transform:translate(-50%,-50%);opacity:.045;pointer-events:none;z-index:0}
+#wm svg{width:100%;height:100%}
+.screen{z-index:1}
+/* sober buttons: no thick cartoon bottom edge */
+.btn{border-radius:var(--r);box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 -1px 0 rgba(0,0,0,.25) inset,0 3px 10px rgba(0,0,0,.35);border:1px solid rgba(0,0,0,.35);letter-spacing:.01em;font-weight:700;min-height:56px}
+.btn:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 1px 4px rgba(0,0,0,.35)}
+.b-main{--a:var(--m1);--b:var(--m2);--t:var(--mInk);--d:rgba(0,0,0,.4);background:linear-gradient(180deg,var(--m1),var(--m2));text-shadow:0 1px 0 rgba(255,255,255,.25)}
+.b-ghost{--a:var(--panel2);--b:var(--panel);--t:var(--ink);background:linear-gradient(180deg,var(--panel2),var(--panel));border-color:var(--line)}
+.b-keep{background:linear-gradient(180deg,#5fbf6c,#2e8a43)}
+.b-mull{background:linear-gradient(180deg,#e07a64,#b8402c)}
+.bi{background:rgba(0,0,0,.16);box-shadow:0 0 0 1px rgba(255,255,255,.18) inset;width:40px;height:40px}
+.bi svg,.ib svg{width:60%;height:60%}
+.ib{border-radius:calc(var(--r) * .8);background:var(--panel)}
+.ib svg{width:26px;height:26px}
+.panel{border-radius:calc(var(--r) + 4px);box-shadow:0 0 0 1px rgba(255,255,255,.025) inset,0 8px 22px rgba(0,0,0,.4)}
+.chip{border-radius:calc(var(--r) * .7);font-size:15px;font-weight:700;padding:8px 14px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.seg button.on{background:var(--acc);color:var(--accInk)}
+.phases .pill.on{color:var(--accInk)}
+.kicker{font-size:13px;letter-spacing:.1em}
+.note{font-size:14.5px}
+.top h1{font-size:25px}.top h1.big{font-size:27px}
+.sec{font-size:19px;color:var(--ink)}
+.sec::before{content:'';width:18px;height:18px;flex-shrink:0;align-self:center;background:var(--acc);-webkit-mask:var(--glyph) center/contain no-repeat;mask:var(--glyph) center/contain no-repeat;opacity:.9}
+.sec{justify-content:flex-start;gap:9px}
+.sec small{margin-left:auto}
+.sec::after{content:'';flex:1;height:1px;align-self:center;background:linear-gradient(90deg,var(--line),transparent);order:1;min-width:20px}
+.sec small{order:2}
+.glyphav{display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,var(--panel2),var(--bg));color:var(--acc)}
+.glyphav svg{width:58%;height:58%}
+.av{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--acc),0 6px 14px rgba(0,0,0,.5)}
+.hero .art{height:132px}
+.hero .art.mtn::after{display:none}
+.hero .art.art-r{background:radial-gradient(90% 90% at 80% 10%,var(--accSoft),transparent 60%),linear-gradient(180deg,var(--panel2),var(--bg))}
+.hero .ttl{font-size:25px}.hero .sub{font-size:12.5px;color:var(--muted)}
+.vs b{font-size:17.5px}.vs small{font-size:13.5px}
+.deck{border-radius:calc(var(--r) + 2px)}
+.deck .art{height:100px}
+.deck b{font-size:15.5px}.deck small{font-size:13px}
+.deck .art.art-r.mtn::after{display:none}
+.deck .art.art-r{background:radial-gradient(80% 80% at 70% 20%,var(--accSoft),transparent 65%),var(--panel2)}
+.crow{border-radius:var(--r)}.crow .nm{font-size:15.5px}.crow .nm small{font-size:13px}
+.crow .th{width:54px;height:40px}
+.opt{border-radius:var(--r);font-size:16px;padding:13px 13px}
+.sheet{border-radius:calc(var(--r) + 12px) calc(var(--r) + 12px) 0 0;background:var(--tex),var(--panel2)}
+.sh-head h2{font-size:23px}.sh-head p{font-size:15px}
+.add{border-radius:var(--r);border-color:var(--accSoft)}
+.add i{color:var(--accInk)}
+.lbl{font-size:14px}
+.field{border-radius:var(--r);font-size:16px}
+.toast{font-size:15px;border-radius:var(--r)}
+/* theme picker */
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.ttile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px 8px;border-radius:var(--r);background:linear-gradient(180deg,var(--tbase),#000);border:1px solid rgba(255,255,255,.08);text-align:center;min-width:0}
+.ttile.on{border-color:var(--tacc);box-shadow:0 0 0 2px var(--tacc) inset,0 0 14px var(--tacc)}
+.ttile .tav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.05);box-shadow:0 0 0 1.5px var(--tacc)}
+.ttile .tav svg{width:62%;height:62%}
+.ttile b{font-family:var(--tfont);font-size:16px;line-height:1.1;color:#f2eadf}
+.ttile small{font-size:11px;color:#b9ada0;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* game table */
+.game{background:var(--tex),radial-gradient(90% 40% at 50% 50%,var(--accL),transparent 75%),var(--bg)}
+.pbar .pav{width:46px;height:46px}
+.pbar .pn{font-size:16px}
+.pbar .z{font-size:13.5px;padding:2px 8px}
+.pbar .z.btnz{min-height:30px;padding:5px 10px}
+.pbar .life{font-size:34px;min-width:52px}
+.pbar .mana button{font-size:13.5px;padding:2px 8px;min-height:28px}
+.phases .pill{font-size:12px;padding:3px 5px}
+.phases .tn{font-size:12.5px;margin-left:2px}
+.phases{gap:2px}
+.sitem{font-size:14.5px;border-radius:var(--r);background:var(--accL);border-color:var(--line)}
+.sitem .sth{width:36px;height:26px}
+.prompt{border-radius:calc(var(--r) + 4px);background:var(--panel2)}
+.pmsg{font-size:15px;max-height:64px}
+.pbtns .btn{min-height:50px;font-size:16.5px;border-radius:var(--r)}
+.hand{height:132px}
+.pbtns .btn{min-width:0}
+.cd .bd,.tapw>.badges .bd{font-size:12.5px;padding:1px 7px}
+.bfrow{gap:8px}
+.zoom .txt{font-size:15.5px;max-width:380px;border-radius:var(--r)}
+.zoom .big{width:min(84vw,380px)}
+.over h2{font-size:34px}
+@media (max-height:700px){.hand{height:112px}}
+@media (max-height:560px){.hand{height:70px}}
+@media (max-width:380px){.phases .pill{font-size:11px;padding:2px 5px}.pbar .life{font-size:30px}}

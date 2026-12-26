@@ -81,7 +81,7 @@ humanlibrary=Island;Island;Island;Island;Island`),
     if (name === 'duress') {
       await click('#hand .cd', /Costrizione|Duress/); await W(1200);
       await st('target');
-      if (!(await p.$('#sheet.on'))) { await click('#oppBar'); }
+      if (!(await p.$('#sheet.on'))) { await p.click('#oppBar .pav'); }
       await W(800);
       for (let i = 0; i < 3 && /Auto/.test(await p.textContent('#b1')); i++) { await p.click('#b1'); await W(1200); }
       await resolve(); await st('reveal');

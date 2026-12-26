@@ -105,17 +105,37 @@ async function sfCollection(cards) {
     const chunk = cards.slice(i, i + 75);
     const ids = chunk.map(c => c.set && c.num ? {set: c.set.toLowerCase(), collector_number: c.num} : {name: c.n.split(' // ')[0]});
     try {
-      const r = await fetch(SF + '/cards/collection', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({identifiers: ids})});
+      let r = null;
+      for (let t = 0; t < 4; t++) { r = await fetch(SF + '/cards/collection', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({identifiers: ids})}); if (r.status !== 429) break; await sleep(1200 * (t + 1)); }
+      if (!r.ok) throw new Error('scryfall ' + r.status);
       const j = await r.json();
       const byName = {}; (j.data || []).forEach(c => { byName[c.name.toLowerCase()] = c; byName[c.name.split(' // ')[0].toLowerCase()] = c; if (c.set) byName[c.set + '/' + c.collector_number] = c; });
       for (const c of chunk) {
         const hit = (c.set && c.num && byName[c.set.toLowerCase() + '/' + c.num]) || byName[c.n.toLowerCase()] || byName[c.n.split(' // ')[0].toLowerCase()];
-        if (hit) { Object.assign(c, sfImages(hit)); c.type = hit.type_line || (hit.card_faces && hit.card_faces[0].type_line) || ''; c.ci = (hit.color_identity || []).join(''); if (!c.set) { c.dset = hit.set.toUpperCase(); c.dnum = hit.collector_number; } }
+        if (!hit) c.sfMiss = true;
+        if (hit) { delete c.sfMiss; Object.assign(c, sfImages(hit)); c.type = hit.type_line || (hit.card_faces && hit.card_faces[0].type_line) || ''; c.ci = (hit.color_identity || []).join(''); if (!c.set) { c.dset = hit.set.toUpperCase(); c.dnum = hit.collector_number; } }
       }
     } catch (e) { console.warn('scryfall', e); ok = false; }
     await sleep(120);
   }
   return ok;
+}
+// card images for the decks, one deck at a time (all at once Scryfall answers "too many requests" and the decks stayed without images)
+const sfNeed = d => d.cards.filter(c => !c.img && !c.sfMiss && !c.bad);
+let sfBusy = false;
+async function sfQueueDecks() {
+  if (sfBusy) return; sfBusy = true;
+  try {
+    for (;;) {
+      const d = decks.find(x => (!x.imgsDone || sfNeed(x).length) && (!x.sfFail || Date.now() - x.sfFail > 60000));
+      if (!d) break;
+      const need = sfNeed(d);
+      const ok = need.length ? await sfCollection(need) : true;
+      if (!ok) d.sfFail = Date.now(); else { delete d.sfFail; d.imgsDone = true; }
+      saveDecks();
+      if (cur === 'scrDecks') renderDecks(); else if (cur === 'scrHome') renderHome(); else if (cur === 'scrDeck' && openDeckId === d.id) renderDeck();
+    }
+  } finally { sfBusy = false; }
 }
 async function sfPrints(name) {
   let url = SF + '/cards/search?unique=prints&order=released&dir=desc&q=' + encodeURIComponent((n => /"/.test(n) ? "!'" + n + "'" : '!"' + n + '"')(name.split(' // ')[0]));
@@ -177,6 +197,9 @@ const TRAIN_Q = [
 function openSettings() {
   const sw = (id, on, title, sub) => `<label class="opt" style="align-items:flex-start;margin-bottom:8px"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} style="width:22px;height:22px;margin-top:2px;flex-shrink:0;accent-color:var(--acc)"><span style="flex:1"><span>${title}</span><small style="display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px">${sub}</small></span></label>`;
   openSheet(`<div class="sh-head"><h2>Impostazioni</h2></div><div class="sh-body">
+    <div class="sec">Tema</div>
+    <div class="note" style="padding:0 2px 8px">Cambia colori, caratteri, forme, tavolo e icone secondo la razza scelta.</div>
+    ${window.TaTheme ? TaTheme.grid() : ''}
     <div class="sec">IA esperta</div>
     ${sw('setTraining', settings.training, 'Modalità training', "Vale con l'IA Esperta. A fine partita ti faccio alcune domande: come hai giocato, la strategia, le carte decisive, le difficoltà, cosa non ti ha convinto dell'IA e altro ancora. Le risposte vengono salvate insieme alla partita.")}
     ${sw('setDeep', settings.deep, 'Pensiero profondo (sperimentale)', "Prima delle giocate decisive l'IA prova le scelte su copie della partita. Molto più lenta sul telefono. Vale dal prossimo avvio dell'app.")}
@@ -185,6 +208,7 @@ function openSettings() {
     <button class="btn b-main sm" id="setSend" style="width:100%" disabled>Invia i dati non ancora inviati</button>
     <div class="note" style="padding:8px 2px 0">Si apre la tua app di posta con il file già allegato e il destinatario già scritto: devi solo premere Invia. Una copia del file resta nella cartella Download/TavernaArena.</div>
     <div style="height:10px"></div><button class="btn b-ghost sm" data-close style="width:100%">Chiudi</button></div>`, {tall: true});
+  $$('#sheetBody .ttile').forEach(t => t.onclick = () => { TaTheme.apply(t.dataset.t); $$('#sheetBody .ttile').forEach(x => x.classList.toggle('on', x === t)); renderHome(); });
   $('#setTraining').onchange = e => { settings.training = e.target.checked; if (settings.training && settings.level !== 'Experimental') { settings.level = 'Experimental'; toast("Training attivo: ho scelto l'IA Esperta."); } saveSettings(); renderHome(); };
   $('#setDeep').onchange = e => { settings.deep = e.target.checked; saveSettings(); toast("Vale dal prossimo avvio dell'app."); };
   $('#setSend').onclick = () => { $('#setSend').disabled = true; toast('Preparo il file…'); Bridge.sendUnsent(); };
@@ -298,7 +322,7 @@ function renderDecks() {
   $$('#deckList .deck').forEach(b => b.onclick = e => { if (e.target.closest('.dm')) return; openDeck(b.dataset.id); });
   $$('#deckList .dm').forEach(b => b.onclick = e => { e.stopPropagation(); deckMenu(deckById(b.dataset.m), 'list'); });
   const sfRetry = d => !d.sfFail || Date.now() - d.sfFail > 60000;
-  decks.filter(d => !d.imgsDone && sfRetry(d)).forEach(d => { d.imgsDone = true; sfCollection(d.cards).then(ok => { if (!ok) { d.imgsDone = false; d.sfFail = Date.now(); } else delete d.sfFail; saveDecks(); if (cur === 'scrDecks') renderDecks(); if (cur === 'scrHome') renderHome(); }); });
+  sfQueueDecks();
   // color identity for decks imported before v0.3
   const miss = decks.filter(d => !d.ciTried && ciOf(d) == null && sfRetry(d));
   if (miss.length) {
@@ -927,7 +951,8 @@ function renderGame() {
   // hand
   const hand = $('#hand'); hand.innerHTML = '';
   const ctlP = G.ctl >= 0 && G.ctl !== myId ? G.players.find(p => p.id === G.ctl) : null, handP = ctlP || me;
-  const n = handP.hand.length, W = Math.min(innerWidth, 520) - 24, cw = innerHeight <= 560 ? 42 : 66;
+  const n = handP.hand.length, W = Math.min(innerWidth, 520) - 24, cw = innerHeight <= 560 ? 46 : innerHeight <= 700 ? 74 : 88;
+  hand.style.height = Math.round(cw * 88 / 63 + 16) + 'px';
   const step = n > 1 ? Math.min(cw + 4, (W - cw) / (n - 1)) : 0;
   const start = (W - (cw + step * (n - 1))) / 2;
   handP.hand.forEach((c, i) => {
@@ -1793,6 +1818,30 @@ function refreshZoneSheet() {
 function groupKey(c) {
   return [c.name, c.tapped, c.sick, c.token, c.pow, c.tou, c.phased, (attachMap[c.id] || []).join(','), c.facedown, c.att, c.blk, c.attTo, JSON.stringify(c.blocks || []), (c.att && c.sel) || (c.blk) ? c.id : '', c.dmg, JSON.stringify(c.counters), c.attachedTo, c.hi].join('|');
 }
+function fieldScale(el, built) {
+  // available room: the field's own box (it is a flex child that shares the table with the other side)
+  const H = el.clientHeight - 8, W = el.clientWidth - 16, gap = 8;
+  if (H <= 0 || W <= 0) return 1;
+  const fits = k => {
+    let h = 0;
+    for (const [groups, w0] of built) {
+      const w = w0 * k, ch = w * 88 / 63;
+      let lines = 1, x = 0, lineH = 0, tot = 0;
+      for (const g of groups) {
+        const c = g.cards[0], tapped = c.tapped;
+        const cw = tapped ? ch : w, hh = tapped ? w : ch;
+        if (x > 0 && x + gap + cw > W) { lines++; tot += lineH + gap; x = 0; lineH = 0; }
+        x += (x > 0 ? gap : 0) + cw; lineH = Math.max(lineH, hh + 4);
+      }
+      tot += lineH; h += tot;
+      if (lines > 2) return false;
+    }
+    return h + gap * (built.length - 1) <= H;
+  };
+  const max = innerWidth >= 600 ? 2.1 : 1.85;
+  for (let k = max; k > 1.0; k -= 0.05) if (fits(k)) return k;
+  return 1;
+}
 function renderField(el, p, mine) {
   el.innerHTML = '';
   const bf = p.battlefield;
@@ -1802,15 +1851,27 @@ function renderField(el, p, mine) {
   const lands = free.filter(c => c.land && !c.creature);
   const other = free.filter(c => !c.land && !c.creature && !c.pw);
   const rows = mine ? [[other.concat(attached), 46], [crea, 58], [lands, 44]] : [[lands, 44], [other.concat(attached), 46], [crea, 58]];
-  for (const [list, w] of rows) {
-    if (!list.length) continue;
-    const row = document.createElement('div'); row.className = 'bfrow';
+  // group first, then pick the biggest card size that lets every row fit the space of this side of the table
+  const built = rows.filter(r => r[0].length).map(([list, w]) => {
     const groups = [];
     for (const c of list) {
       const k = groupKey(c);
       const g = (c.creature && !c.token) ? null : groups.find(x => x.k === k);
       if (g) g.cards.push(c); else groups.push({k, cards: [c]});
     }
+    return [groups, w];
+  });
+  let k = fieldScale(el, built);
+  // short of room: non-creature permanents and lands share one row, so the cards can be bigger
+  if (k < 1.45 && built.length === 3) {
+    const crI = mine ? 1 : 2, nc = built.filter((r, i) => i !== crI), merged = [[mine ? nc[0][0].concat(nc[1][0]) : nc[1][0].concat(nc[0][0]), 46]];
+    const alt = mine ? [built[crI], ...merged] : [...merged, built[crI]];
+    const k2 = fieldScale(el, alt);
+    if (k2 > k + 0.1) { built.length = 0; built.push(...alt); k = k2; }
+  }
+  for (const [groups, w0] of built) {
+    const w = Math.round(w0 * k);
+    const row = document.createElement('div'); row.className = 'bfrow';
     for (const g of groups) {
       const c = g.cards.find(x => x.sel) || g.cards.find(x => x.act) || g.cards[0];
       const shown = Object.assign({}, c, {sel: g.cards.some(x => x.sel), act: g.cards.some(x => x.act)});
@@ -2012,6 +2073,7 @@ function gameOver(m) {
 window.addEventListener('resize', () => { if (cur === 'scrGame' && G) renderGame(); });
 /* ------------------------------------------------------------------ boot */
 renderHome();
+setTimeout(sfQueueDecks, 1500);
 Bridge.options(settings.deep);
 Bridge.prepare();
 })();
