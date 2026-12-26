@@ -70,6 +70,7 @@ public final class Timing {
         int theirHand;
         boolean pressure;
         int theirOpen; // their untapped lands
+        int theirLands;
 
         Sight(final Player me, final Player o) {
             this.me = me;
@@ -82,6 +83,7 @@ public final class Timing {
                     theirPower += Math.max(0, c.getNetPower());
                 }
                 theirOpen += c.isLand() && !c.isTapped() ? 1 : 0;
+                theirLands += c.isLand() ? 1 : 0;
                 if (c.isLand() || c.isToken()) {
                     continue;
                 }
@@ -307,8 +309,9 @@ public final class Timing {
         final Card c = target.getHostCard();
         final List<String> r = OppRead.roles(o, c.getName());
         String why = null;
+        final Sight s = new Sight(me, o);
         if (c.isCommander() && target.isSpell()) {
-            why = "their commander";
+            why = commanderWorthIt(o, c, s);
         } else if (r.contains("minaccia")) {
             why = "a threat of their deck";
         } else if (r.contains("rimozione-di-massa") && me.getCreaturesInPlay().size() >= 2) {
@@ -322,13 +325,35 @@ public final class Timing {
                 }
             }
         }
+        // Simone, 26 Dec: the right spell is wider than commander and threats
+        final boolean keySpell = why != null;
+        if (why == null && target.isSpell()) {
+            why = widerReason(me, o, c, r, target, s);
+        }
         int counters = 0;
         for (final Card h : me.getCardsIn(ZoneType.Hand)) {
             counters += OppRead.is(h.getName(), "counter") ? 1 : 0;
         }
-        final Sight s = new Sight(me, o);
-        if (why == null && (counters >= 2 && c.getCMC() >= 3 || s.threatsToCome < 0.8 && c.getCMC() >= 2)) {
-            why = counters >= 2 ? "a second counterspell is in hand" : "their list has little left that is worse";
+        final boolean free = counter != null && counter.isSpell() && counter.getPayCosts() != null
+                && counter.getPayCosts().getTotalMana().isZero() && counter.getHostCard().getCMC() >= 2;
+        final boolean soft = counter != null && counter.hasParam("UnlessCost");
+        if (why == null && !free && target.isSpell()) {
+            if (soft && s.turn <= 6 && c.getCMC() >= 2) {
+                why = "a soft counterspell bites only early";
+            } else if (s.theirHand == 0 && c.getCMC() >= 2) {
+                why = "they play off the top: this spell is their whole turn";
+            } else if (counters >= 2 && c.getCMC() >= 3 || s.threatsToCome < 0.8 && c.getCMC() >= 2) {
+                why = counters >= 2 ? "a second counterspell is in hand" : "their list has little left that is worse";
+            }
+        }
+        // the trade of mana: two or three mana are not spent on a one drop, unless it is a key card
+        if (why != null && !keySpell && !free && !soft && c.getCMC() <= 1 && counter != null
+                && counter.getHostCard().getCMC() >= 2 && !isStaxSpells(r)) {
+            if (!me.getGame().isSimulationCopy()) {
+                System.out.println("[Timing] T" + s.turn + " counter on " + c.getName() + ": kept, a bad trade of mana (" + why + ")");
+            }
+            why = null;
+            return false;
         }
         if (!me.getGame().isSimulationCopy()) {
             System.out.println("[Timing] T" + s.turn + " counter on " + c.getName() + ": "
@@ -350,9 +375,58 @@ public final class Timing {
                         + ", the copies " + (better.equals(habit) ? "agree" : "prefer " + better));
                 done.put(key, OswaldBranch.COUNTER.equals(better));
             }
-            return done.get(key);
+            // Simone, 26 Dec: for the answers the copies say too little to decide; they stay as memory
         }
         return why != null;
+    }
+
+    private static boolean isStaxSpells(final List<String> r) {
+        return r.contains("stax-magie");
+    }
+
+    /**
+     * Simone: a commander is countered by how dangerous it is and by how much the counterspell slows them down.
+     * An expensive one always; a cheap one (two mana or less) only when it is a threat of that deck or when casting it
+     * again would eat their whole next turn.
+     */
+    private static String commanderWorthIt(final Player o, final Card c, final Sight s) {
+        if (c.getCMC() >= 3) {
+            return "their commander";
+        }
+        if (OppRead.threat(o, c.getName()) || keyCard(o, c) != null) {
+            return "their commander, cheap but a threat";
+        }
+        final int again = c.getCMC() + 2 * (o.getCommanderCast(c) + 1);
+        if (again >= s.theirLands + 1) {
+            return "their commander: casting it again costs them the next turn";
+        }
+        return null;
+    }
+
+    /** The spells that are worth a counterspell beside commander and threats, read on the typical list. */
+    private static String widerReason(final Player me, final Player o, final Card c, final List<String> r,
+                                      final SpellAbility target, final Sight s) {
+        if (r.contains("stax-magie")) {
+            return "it would switch our counterspells off";
+        }
+        if (r.contains("equip") && (s.theirCreatures >= 1 || s.theirGroup.startsWith("aggro"))
+                && (r.contains("rimozione") || r.contains("pesca") || r.contains("minaccia"))) {
+            return "an equipment that wins the fights";
+        }
+        if (target.usesTargeting() && target.getTargets() != null) {
+            for (final Card t : target.getTargets().getTargetCards()) {
+                if (t.isInZone(ZoneType.Graveyard) && t.isCreature() && (t.getCMC() >= 4 || danger(o, t) >= 4)) {
+                    return "it brings " + t.getName() + " back from the graveyard";
+                }
+            }
+        }
+        if (r.contains("tutore") && !c.isLand() && s.theirGroup.startsWith("combo")) {
+            return "a tutor of a combo deck";
+        }
+        if (keyCard(o, c) != null && c.getCMC() >= 2) {
+            return "a key card of their list: " + keyCard(o, c);
+        }
+        return null;
     }
 
     private static final java.util.Map<forge.game.Game, java.util.Map<String, Boolean>> THOUGHT =
