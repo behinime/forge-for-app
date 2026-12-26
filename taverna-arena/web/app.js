@@ -159,15 +159,26 @@ window.onLogsExported = s => {
 const TRAIN_Q = [
   ['come', 'Come hai giocato la partita?'],
   ['strategia', 'Quale strategia hai usato?'],
+  ['mano', 'Perché hai tenuto o cambiato la mano iniziale?'],
   ['carte', 'Quali sono state le carte decisive?'],
+  ['momento', 'Qual è stato il momento che ha deciso la partita?'],
+  ['attese', "Cosa ti aspettavi dal mazzo dell'IA? Attorno a quali carte hai giocato?"],
+  ['risposte', 'Hai tenuto risposte in mano? Per cosa, e quando le hai usate?'],
   ['difficolta', 'Quali difficoltà hai incontrato?'],
-  ['ia', "Cosa non ti ha convinto delle azioni dell'IA avversaria?"]
+  ['ia', "Cosa non ti ha convinto delle azioni dell'IA avversaria?"],
+  ['ia_migliore', "Qual è stata la giocata migliore dell'IA?"],
+  ['ia_tempi', "L'IA ha usato bene comandante, rimozioni e counter, nel momento giusto?"],
+  ['vero', 'Cosa avrebbe fatto un giocatore vero al suo posto?'],
+  ['sinergie', "Quali giocate forti o combinazioni del tuo mazzo dovrebbe conoscere l'IA?"],
+  ['umana', "Quanto ti è sembrata umana l'IA? (1 per niente, 5 come un giocatore vero)", 5],
+  ['difficile', 'Quanto è stata difficile da battere? (1 facilissima, 5 durissima)', 5],
+  ['problemi', "Errori dell'app o carte che non funzionano?"]
 ];
 function openSettings() {
   const sw = (id, on, title, sub) => `<label class="opt" style="align-items:flex-start;margin-bottom:8px"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} style="width:22px;height:22px;margin-top:2px;flex-shrink:0;accent-color:var(--acc)"><span style="flex:1"><span>${title}</span><small style="display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px">${sub}</small></span></label>`;
   openSheet(`<div class="sh-head"><h2>Impostazioni</h2></div><div class="sh-body">
     <div class="sec">IA esperta</div>
-    ${sw('setTraining', settings.training, 'Modalità training', "Vale con l'IA Esperta. A fine partita ti chiedo come hai giocato, la strategia, le carte decisive, le difficoltà e cosa non ti ha convinto dell'IA. Le risposte vengono salvate insieme alla partita.")}
+    ${sw('setTraining', settings.training, 'Modalità training', "Vale con l'IA Esperta. A fine partita ti faccio alcune domande: come hai giocato, la strategia, le carte decisive, le difficoltà, cosa non ti ha convinto dell'IA e altro ancora. Le risposte vengono salvate insieme alla partita.")}
     ${sw('setDeep', settings.deep, 'Pensiero profondo (sperimentale)', "Prima delle giocate decisive l'IA prova le scelte su copie della partita. Molto più lenta sul telefono. Vale dal prossimo avvio dell'app.")}
     <div class="sec">Dati per allenare l'IA</div>
     <div class="note" style="padding:0 2px 8px" id="setUnsent">Conto le partite…</div>
@@ -1981,15 +1992,16 @@ function gameOver(m) {
   const TA = 'width:100%;box-sizing:border-box;margin:0 0 12px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:inherit;font:inherit;font-size:13.5px;resize:none';
   const o = document.createElement('div'); o.className = 'over';
   o.innerHTML = `<div class="panel box"><span class="kicker">Turno ${m.turn}</span><h2>${r === 'w' ? 'Hai vinto!' : r === 'l' ? 'Hai perso' : 'Pareggio'}</h2><p class="note" style="padding:0 0 14px">${r === 'w' ? "L'IA è a terra. Un'altra?" : r === 'l' ? "L'IA ha avuto la meglio. Rivincita?" : 'Nessun vincitore. Rivincita?'}</p>
-    ${training ? `<div style="text-align:left;max-height:46vh;overflow-y:auto;margin:0 0 12px"><div class="note" style="padding:0 0 8px">Modalità training: racconta la partita. Puoi lasciare vuote le domande che non ti servono.</div>${TRAIN_Q.map(q => `<label style="display:block;font-size:13.5px;font-weight:700;margin:0 0 4px">${q[1]}</label><textarea class="ovQ" data-k="${q[0]}" rows="2" style="${TA}"></textarea>`).join('')}</div>`
+    ${training ? `<div style="text-align:left;max-height:46vh;overflow-y:auto;margin:0 0 12px"><div class="note" style="padding:0 0 8px">Modalità training: racconta la partita. Scorri le domande e rispondi a quelle che vuoi: puoi lasciare vuote le altre.</div>${TRAIN_Q.map((q, i) => `<label style="display:block;font-size:13.5px;font-weight:700;margin:0 0 4px">${i + 1}. ${q[1]}</label>` + (q[2] ? `<div class="chips ovR" data-k="${q[0]}" style="padding:0 0 12px;justify-content:flex-start">${[1, 2, 3, 4, 5].map(v => `<button class="chip" data-v="${v}" style="min-width:42px">${v}</button>`).join('')}</div>` : `<textarea class="ovQ" data-k="${q[0]}" rows="2" style="${TA}"></textarea>`)).join('')}</div>`
       : `<textarea id="ovNote" rows="2" placeholder="Nota per allenare l'IA (facoltativa): cosa ha sbagliato, cosa ha fatto bene" style="${TA}"></textarea>`}
     <div class="grid2"><button class="btn b-ghost sm" id="ovHome">Home</button><button class="btn b-main sm" id="ovAgain">Rivincita</button></div></div>`;
   document.body.appendChild(o);
+  o.querySelectorAll('.ovR .chip').forEach(c => c.onclick = () => { const was = c.classList.contains('on'); c.parentNode.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); if (!was) c.classList.add('on'); });
   let saved = false;
   const saveNote = () => {
     if (saved) return; saved = true;
     if (training) {
-      const txt = TRAIN_Q.map(q => { const e = o.querySelector(`.ovQ[data-k="${q[0]}"]`), v = e ? e.value.trim() : ''; return v ? `D: ${q[1]}\nR: ${v}` : ''; }).filter(Boolean).join('\n\n');
+      const txt = TRAIN_Q.map(q => { const e = o.querySelector(`.ovQ[data-k="${q[0]}"]`), c = o.querySelector(`.ovR[data-k="${q[0]}"] .chip.on`), v = q[2] ? (c ? c.dataset.v : '') : e ? e.value.trim() : ''; return v ? `D: ${q[1]}\nR: ${v}` : ''; }).filter(Boolean).join('\n\n');
       Bridge.training(`esito=${r === 'w' ? 'vittoria' : r === 'l' ? 'sconfitta' : 'pareggio'} turno=${m.turn}\n` + (txt || '(nessuna risposta)'));
     } else { const t = ($('#ovNote') || {}).value; if (t && t.trim()) Bridge.note(t.trim()); }
   };
