@@ -396,6 +396,24 @@ public final class Timing {
         }
         line.append(" | group=").append(OppRead.group(o)).append(" | card=").append(card.getName());
         line.append(" | situation=").append(situation).append(" | habit=").append(habit).append(" | chosen=").append(chosen);
+        // Simone: keep as much as possible, the situation and the cards
+        final Sight v = new Sight(me, o);
+        line.append(" | myGroup=").append(v.myGroup).append(" | life=").append(me.getLife()).append("/").append(o.getLife());
+        line.append(" | lands=").append(v.lands).append(" | mana=").append(v.mana).append(" | theirOpen=").append(v.theirOpen);
+        line.append(" | myHand=").append(me.getCardsIn(ZoneType.Hand).size()).append(" | theirHand=").append(v.theirHand);
+        line.append(" | creatures=").append(v.myCreatures).append("/").append(v.theirCreatures);
+        line.append(" | theirPower=").append(v.theirPower).append(" | pressure=").append(v.pressure);
+        line.append(" | worst=").append(v.worstOnTable == null ? "-" : v.worstOnTable.getName());
+        line.append(String.format(java.util.Locale.ROOT,
+                " | threatsToCome=%.1f | removalLeft=%.1f | countersLeft=%.1f | counterOdds=%.2f | sweepersToCome=%.1f",
+                v.threatsToCome, v.removalLeft, v.countersLeft, v.counterOdds, v.sweepersToCome));
+        line.append(" | stack=").append(me.getGame().getStack().isEmpty() ? "-"
+                : String.valueOf(me.getGame().getStack().peekAbility().getHostCard()));
+        line.append(" | hand=").append(OswaldBranch.names(me.getCardsIn(ZoneType.Hand), true));
+        line.append(" | board=").append(OswaldBranch.names(me.getCardsIn(ZoneType.Battlefield), false));
+        line.append(" | theirs=").append(OswaldBranch.names(o.getCardsIn(ZoneType.Battlefield), false));
+        line.append(" | theirSeen=[").append(String.join("; ", OppRead.seen(o))).append("]");
+        line.append(" | results");
         for (final java.util.Map.Entry<String, OswaldBranch.Tally> e : out.entrySet()) {
             line.append(" | ").append(e.getKey()).append(": ").append(e.getValue());
         }

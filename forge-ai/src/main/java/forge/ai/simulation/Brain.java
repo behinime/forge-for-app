@@ -1,8 +1,16 @@
 package forge.ai.simulation;
 
+import forge.game.Game;
 import forge.game.card.Card;
+import forge.game.phase.PhaseHandler;
+import forge.game.phase.PhaseType;
 import forge.game.player.Player;
+import forge.game.spellability.SpellAbility;
+import forge.game.zone.ZoneType;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -26,10 +34,13 @@ import java.util.Set;
  *                    Penso e pianifico (prefrontal cortex)
  *                              ▲│3 the loop of the choice
  *                              │▼
- *  Ricompensa (dopamine) ─4─► Decido (anterior cingulate): now or keep it, habit or thought
- *        ▲                     │
- *        │4                    ▼
- *     the outcome ◄── Agisco (motor cortex)
+ *                    Decido (anterior cingulate): now or keep it, habit or thought
+ *                              │
+ *                              ▼
+ *                    Agisco (motor cortex) ──► the outcome ──4──► Ricompensa (dopamine): better or worse than expected?
+ *                                                                      │4 Simone: no direct road to Decido; the signal
+ *                                                                      ▼  goes through the memory
+ *                                                                 Memoria (hippocampus), by card and by situation
  * </pre>
  *
  * Circuits (Simone's order, 2026-12-26): 1 the road of understanding, 2 the five areas in parallel, 3 the loop of the
@@ -40,9 +51,129 @@ public final class Brain {
     private Brain() {
     }
 
+    /** One choice (which spell to cast from the hand, or none) on its way through the areas. */
+    public static final class Scelta {
+        final Player me;
+        final Game game;
+        final int turn;
+        final SpellAbility pick; // what the base AI would cast
+        final Card host;
+        Player opp;
+        List<SpellAbility> all;
+        final List<Card> others = new ArrayList<>(); // the other spells of the hand that can be cast now
+        Timing.Sight sight;
+        Timing.Verdict mine;
+        Timing.Verdict best;
+        Card bestCard;
+        boolean thinks; // a thought on copies is allowed here
+        String habit; // what is done without a thought
+        String habitWhy = "ai";
+        String situation; // the moment as the thought on the right moment named it
+        SpellAbility learned; // a cast the memory by card puts first
+        final List<String> choices = new ArrayList<>();
+        String alarm; // why the choice is decisive; null when it is not
+        Map<String, OswaldBranch.Tally> out; // what the copies said
+        String chosen;
+        boolean done; // an area settled the choice: act is the answer
+        SpellAbility act;
+
+        Scelta(final Player me, final SpellAbility pick) {
+            this.me = me;
+            this.game = me.getGame();
+            this.turn = game.getPhaseHandler().getTurn();
+            this.pick = pick;
+            this.host = pick.getHostCard();
+            this.habit = host.getName();
+        }
+
+        boolean doubt() {
+            return !habit.equals(host.getName());
+        }
+    }
+
+    /**
+     * A cast of a deck that is not Oswald, through the areas in the order of the scheme. Circuit 1: Centralina, Vedo,
+     * Riconosco. Circuit 2, the five areas side by side: Istinto, Conto, Automatismi, Memoria, Allarme. Circuit 3, the
+     * loop of the choice: Decido proposes now or keep, Penso tests it on copies, Decido settles. Circuit 4: Ricompensa
+     * notes what the copies said. Agisco is the spell returned to the engine.
+     *
+     * @return the spell to cast instead of the AI's pick, or null to leave the pick (held back when waiting was chosen)
+     */
+    public static SpellAbility cast(final Player p, final SpellAbility pick) {
+        final Scelta s = Centralina.receive(p, pick);
+        if (s == null) {
+            return null;
+        }
+        Vedo.look(s);
+        Riconosco.name(s);
+        Istinto.offer(s);
+        Conto.count(s);
+        Automatismi.habit(s);
+        Memoria.recall(s);
+        Decido.moment(s);
+        if (s.done) {
+            return s.act; // no thought allowed here: the right moment alone decided
+        }
+        if (s.others.isEmpty() && !s.doubt()) {
+            return null;
+        }
+        if (s.learned != null) {
+            System.out.println("[Meta] T" + s.turn + " LEARNED: " + s.learned.getHostCard().getName() + " before " + s.host.getName());
+            return s.learned;
+        }
+        if (!s.thinks) {
+            return null;
+        }
+        Conto.rank(s);
+        Allarme.feel(s);
+        if (s.alarm == null) {
+            return null; // Simone: a thought only when the action is decisive
+        }
+        Penso.think(s);
+        Decido.settle(s);
+        Ricompensa.note(s);
+        return act(s);
+    }
+
+    /** Agisco (motor cortex): the choice becomes the spell the engine casts. */
+    private static SpellAbility act(final Scelta s) {
+        if (s.chosen.equals(s.host.getName())) {
+            return null;
+        }
+        if (OswaldBranch.WAIT.equals(s.chosen)) {
+            System.out.println("[Meta] T" + s.turn + " THINK the copies prefer waiting to casting " + s.host.getName());
+            OswaldBranch.waitThisTurn(s.game, s.me);
+            return null; // the wrapper holds the pick back
+        }
+        final SpellAbility alt = OswaldPilot.spellOf(MetaThink.available(s.me), s.chosen);
+        if (alt != null && OswaldPilot.playable(s.me, alt)) {
+            System.out.println("[Meta] T" + s.turn + " THINK the copies prefer casting " + s.chosen + " to " + s.host.getName());
+            return alt;
+        }
+        s.pick.setActivatingPlayer(s.me);
+        return null;
+    }
+
     /** Thalamus: takes the state of the game in and routes it; here, the plan the turn is routed to. */
     public static final class Centralina {
         private Centralina() {
+        }
+
+        /** Takes the choice in: only a spell from the hand, in the first main phase of our turn, with an empty stack. */
+        static Scelta receive(final Player p, final SpellAbility pick) {
+            final Game g = p.getGame();
+            if (pick == null || g.isSimulationCopy() || OswaldPilot.active(p)) {
+                return null;
+            }
+            final Card host = pick.getHostCard();
+            final PhaseHandler ph = g.getPhaseHandler();
+            if (host == null || !pick.isSpell() || !host.isInZone(ZoneType.Hand) || host.isLand() || !g.getStack().isEmpty()
+                    || !ph.isPlayerTurn(p) || !ph.is(PhaseType.MAIN1)) {
+                return null;
+            }
+            final Scelta s = new Scelta(p, pick);
+            s.thinks = OswaldBranch.META_THINK && OswaldBranch.activePlay(g, p);
+            return s;
         }
 
         /** For Oswald: wall, combo, protected combo, stax. For any other deck: the group of its own deck. */
@@ -56,6 +187,14 @@ public final class Brain {
         private Allarme() {
         }
 
+        /** The moment in doubt is decisive by itself: now or keep it is the choice the copies are for. */
+        static void feel(final Scelta s) {
+            s.alarm = s.doubt() ? "the right moment is in doubt" : OswaldBranch.decisive(s.me, s.choices);
+            if (s.alarm != null && !s.alarm.isEmpty()) {
+                System.out.println("[Meta] T" + s.turn + " THINK decisive cast: " + s.alarm);
+            }
+        }
+
         public static String decisive(final Player me, final List<String> choices) {
             return OswaldBranch.decisive(me, choices);
         }
@@ -66,6 +205,11 @@ public final class Brain {
         private Vedo() {
         }
 
+        /** Who is in front of us. */
+        static void look(final Scelta s) {
+            s.opp = OswaldPilot.opponent(s.me);
+        }
+
         public static Set<String> seen(final Player opponent) {
             return OppRead.seen(opponent);
         }
@@ -74,6 +218,13 @@ public final class Brain {
     /** Temporal lobe: gives things a name. The kind of deck, its typical list, the role of a card in it. */
     public static final class Riconosco {
         private Riconosco() {
+        }
+
+        /** The table and the opponent's deck read by roles and typical list; nothing when playing blind. */
+        static void name(final Scelta s) {
+            if (Timing.ON && !OppRead.BLIND && s.opp != null) {
+                s.sight = new Timing.Sight(s.me, s.opp);
+            }
         }
 
         /** aggro, control, midrange or combo: known for a known commander, guessed from the roles otherwise. */
@@ -105,6 +256,45 @@ public final class Brain {
         private Conto() {
         }
 
+        /** How good the moment is for the pick and for every other spell; the best moments first. */
+        static void count(final Scelta s) {
+            if (s.sight == null) {
+                return;
+            }
+            s.mine = Timing.judge(s.sight, s.host);
+            s.best = s.mine;
+            final Map<Card, Integer> score = new HashMap<>();
+            for (final Card h : s.others) {
+                final Timing.Verdict v = Timing.judge(s.sight, h);
+                score.put(h, v.score);
+                if (v.score > s.best.score) {
+                    s.best = v;
+                    s.bestCard = h;
+                }
+            }
+            s.others.sort((a, b) -> Integer.compare(score.get(b), score.get(a)));
+            s.situation = s.mine.toString();
+        }
+
+        /** The choices worth a thought: the pick, then the others by what they weigh. */
+        static void rank(final Scelta s) {
+            if (!Timing.ON) {
+                // the heaviest spells first: the AI's own order of what matters, without a pilot's scores
+                s.others.sort((a, b) -> Integer.compare(b.getCMC(), a.getCMC()));
+            }
+            if (OppRead.TAGS && !Timing.ON && s.opp != null) {
+                // with the roles on: first what matters against this kind of deck (a stable sort keeps the heaviest first)
+                s.others.sort((a, b) -> Integer.compare(OppRead.weight(s.opp, b.getName()), OppRead.weight(s.opp, a.getName())));
+            }
+            s.choices.add(s.host.getName());
+            for (int i = 0; i < s.others.size() && s.choices.size() < OswaldBranch.MAX_CHOICES; i++) {
+                s.choices.add(s.others.get(i).getName());
+            }
+            if (s.doubt() && !OswaldBranch.WAIT.equals(s.habit) && !s.choices.contains(s.habit)) {
+                s.choices.set(s.choices.size() - 1, s.habit);
+            }
+        }
+
         /** {counters, removal} expected among the cards not seen yet. */
         public static double[] answersLeft(final Player opponent) {
             return OppRead.answersLeft(opponent);
@@ -126,6 +316,15 @@ public final class Brain {
         private Penso() {
         }
 
+        /** Plays the game on in copies with each choice, and with waiting. */
+        static void think(final Scelta s) {
+            if (OswaldBranch.WAIT_OPTION || Timing.ON) {
+                s.choices.add(OswaldBranch.WAIT);
+            }
+            s.out = OswaldBranch.study(s.me, s.choices, s.habit, s.habitWhy, true);
+            s.pick.setActivatingPlayer(s.me);
+        }
+
         public static String choose(final Player me, final List<String> choices, final String habit, final boolean cast) {
             return OswaldBranch.decide(OswaldBranch.study(me, choices, habit, "brain", cast), habit);
         }
@@ -137,6 +336,48 @@ public final class Brain {
      */
     public static final class Decido {
         private Decido() {
+        }
+
+        /**
+         * The first half of the loop: the thought on the right moment proposes another card now, or to keep the pick.
+         * Where a thought on copies is allowed the proposal becomes the habit to test; elsewhere it decides alone.
+         */
+        static void moment(final Scelta s) {
+            if (s.sight == null) {
+                return;
+            }
+            final boolean other = s.bestCard != null && (s.mine.score < 0 || s.best.score - s.mine.score >= 2);
+            final boolean keep = s.bestCard == null && s.mine.score < 0;
+            if (s.thinks && other) {
+                s.habit = s.bestCard.getName();
+                s.habitWhy = "timing: " + s.best + " before " + s.host.getName() + " " + s.mine;
+                s.situation = s.best.toString();
+            } else if (s.thinks && keep) {
+                s.habit = OswaldBranch.WAIT;
+                s.habitWhy = "timing: " + s.host.getName() + " " + s.mine;
+            } else if (other) {
+                final SpellAbility now = OswaldPilot.spellOf(s.all, s.bestCard.getName());
+                // once a turn per card: a cast the AI then could not make must not be asked for again
+                if (now != null && MetaThink.timed(s.game, s.turn + ":" + s.bestCard.getName())) {
+                    System.out.println("[Meta] T" + s.turn + " TIMING: " + s.bestCard.getName() + " " + s.best
+                            + " before " + s.host.getName() + " " + s.mine);
+                    s.act = now;
+                    s.done = true;
+                }
+            } else if (keep && MetaThink.timed(s.game, s.turn + ":keep")) {
+                System.out.println("[Meta] T" + s.turn + " TIMING: " + s.host.getName() + " " + s.mine);
+                OswaldBranch.waitThisTurn(s.game, s.me);
+                s.done = true;
+            }
+        }
+
+        /** The second half: the habit stays unless the copies liked another choice clearly more. */
+        static void settle(final Scelta s) {
+            s.chosen = OswaldBranch.decide(s.out, s.habit);
+            if (s.doubt()) {
+                System.out.println("[Meta] T" + s.turn + " THINK on the right moment: " + s.habitWhy + ", the copies "
+                        + (s.chosen.equals(s.habit) ? "agree" : "prefer " + s.chosen));
+            }
         }
 
         public static double margin() {
@@ -153,6 +394,11 @@ public final class Brain {
         private Automatismi() {
         }
 
+        /** For a deck that is not Oswald the habit is the pick itself: the written rules of the deck already made it. */
+        static void habit(final Scelta s) {
+            s.habit = s.host.getName();
+        }
+
         public static List<String> first(final Player me) {
             return OswaldPilot.active(me) ? OswaldPilot.priority(me, 0) : java.util.Collections.emptyList();
         }
@@ -166,6 +412,18 @@ public final class Brain {
     public static final class Ricompensa {
         private Ricompensa() {
         }
+
+        /**
+         * The outcome goes to the memory, for both its branches: every card tried with what the copies said of it, and
+         * the whole situation (the kind of card, the moment, the deck in front, table, hands, mana, lives).
+         */
+        static void note(final Scelta s) {
+            if (s.situation == null) {
+                s.situation = "no thought on the moment";
+            }
+            final SpellAbility sa = OswaldBranch.WAIT.equals(s.habit) || !s.doubt() ? null : OswaldPilot.spellOf(s.all, s.habit);
+            Timing.remember(s.me, sa == null ? s.host : sa.getHostCard(), s.situation, s.habit, s.chosen, s.out);
+        }
     }
 
     /**
@@ -175,6 +433,21 @@ public final class Brain {
      */
     public static final class Memoria {
         private Memoria() {
+        }
+
+        /** By card: a cast that the thoughts of this deck learned and Simone approved goes first, without a new thought. */
+        static void recall(final Scelta s) {
+            if (OppRead.BLIND || MetaThink.learnedFirst(s.me, s.host.getName())) {
+                return;
+            }
+            for (final Card h : s.others) {
+                if (MetaThink.learnedFirst(s.me, h.getName())) {
+                    s.learned = OswaldPilot.spellOf(s.all, h.getName());
+                    if (s.learned != null) {
+                        return;
+                    }
+                }
+            }
         }
 
         public static boolean playFirst(final Player me, final String card) {
@@ -187,6 +460,25 @@ public final class Brain {
         }
     }
 
-    // Agisco (motor cortex: casts the card, chooses the targets) and Istinto (brainstem: the rules of the game and the
-    // base AI) are the engine itself, forge.ai.AiController: everything the areas above do not decide falls there.
+    /** Brainstem: what the rules of the game allow right now. The other spells of the hand that can really be cast. */
+    public static final class Istinto {
+        private Istinto() {
+        }
+
+        static void offer(final Scelta s) {
+            s.all = MetaThink.available(s.me);
+            final Set<String> seen = new HashSet<>();
+            seen.add(s.host.getName());
+            for (final SpellAbility sa : s.all) {
+                final Card h = sa == null ? null : sa.getHostCard();
+                if (h != null && sa.isSpell() && h.isInZone(ZoneType.Hand) && !h.isLand() && seen.add(h.getName())
+                        && OswaldPilot.playable(s.me, sa)) {
+                    s.others.add(h);
+                }
+            }
+        }
+    }
+
+    // Agisco (motor cortex: casts the card, chooses the targets) is Brain.act and, for everything the areas above do not
+    // decide, the engine itself, forge.ai.AiController.
 }

@@ -349,7 +349,7 @@ public final class OswaldBranch {
         return out;
     }
 
-    private static String names(final Iterable<Card> cards, final boolean all) {
+    static String names(final Iterable<Card> cards, final boolean all) {
         final List<String> n = new ArrayList<>();
         for (final Card c : cards) {
             if (all || !c.isLand() || c.isArtifact()) {
