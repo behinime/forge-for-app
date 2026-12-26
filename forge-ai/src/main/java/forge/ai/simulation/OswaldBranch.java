@@ -384,15 +384,28 @@ public final class OswaldBranch {
                 if (COUNTER.equals(choice) && me.getController() instanceof PlayerControllerAi pc) {
                     FORCED_RESPONSE.put(g, new int[] {me.getId(), 1});
                     g.getPhaseHandler().setPriority(me); // the copy starts with the caster's priority: the answer is ours
+                    SpellAbility answer = null;
                     final List<SpellAbility> next = pc.chooseSpellAbilityToPlay();
-                    if (Boolean.getBoolean("pilot.debug")) {
-                        System.out.println("[BranchDbg] stack=" + g.getStack().size() + " top=" + g.getStack().peekAbility()
-                                + " priority=" + g.getPhaseHandler().getPriorityPlayer() + " phase=" + g.getPhaseHandler().getPhase()
-                                + " next=" + next + " hand=" + me.getCardsIn(ZoneType.Hand)
-                                + " mana=" + forge.ai.ComputerUtilMana.getAvailableManaEstimate(me, false));
-                    }
                     if (next != null && !next.isEmpty() && next.get(0).getApi() == forge.game.ability.ApiType.Counter) {
-                        pc.playChosenSpellAbility(next.get(0));
+                        answer = next.get(0);
+                    } else {
+                        // the AI of the copy picked something else or nothing: the counterspell itself, if it can be cast
+                        for (final SpellAbility sa : MetaThink.available(me)) {
+                            if (sa != null && sa.isSpell() && sa.getApi() == forge.game.ability.ApiType.Counter) {
+                                sa.setActivatingPlayer(me);
+                                final forge.ai.AiPlayDecision d = pc.getAi().canPlaySa(sa);
+                                if (Boolean.getBoolean("pilot.debug")) {
+                                    System.out.println("[BranchDbg] " + sa.getHostCard() + " -> " + d + " top=" + g.getStack().peekAbility());
+                                }
+                                if (d == forge.ai.AiPlayDecision.WillPlay) {
+                                    answer = sa;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (answer != null) {
+                        pc.playChosenSpellAbility(answer);
                         USED.add(g);
                     }
                 } else if (PASS.equals(choice)) {
