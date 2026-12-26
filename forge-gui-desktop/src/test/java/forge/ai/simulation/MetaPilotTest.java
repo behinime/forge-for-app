@@ -457,4 +457,53 @@ public class MetaPilotTest extends FlatMcTestBase {
         game.getAction().checkStaticAbilities();
         AssertJUnit.assertEquals("Jace, Wielder of Mysteries", hostOf(MetaPilot.emptyLibraryWinner(ai, plays())));
     }
+
+    private Card theirCommander(final String name) {
+        final Card c = put(name, opp, ZoneType.Command);
+        opp.addCommander(c);
+        return c;
+    }
+
+    @Test
+    public void removalIsKeptForTheWorseThreat() {
+        commander("Phelia, Exuberant Shepherd");
+        theirCommander("Aragorn, King of Gondor");
+        put("Plains", 3, ai, ZoneType.Battlefield);
+        final Card swords = put("Swords to Plowshares", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertTrue(Timing.judge(ai, swords).score < 0); // nothing on their table
+        final Card small = put("Esper Sentinel", opp, ZoneType.Battlefield);
+        AssertJUnit.assertTrue(Timing.judge(ai, swords).toString(), Timing.judge(ai, swords).score < 0); // Aragorn is still to come
+        final Card aragorn = put("Aragorn, King of Gondor", opp, ZoneType.Battlefield);
+        opp.addCommander(aragorn);
+        AssertJUnit.assertTrue(Timing.judge(ai, swords).toString(), Timing.judge(ai, swords).score > 0);
+        AssertJUnit.assertNotNull(small);
+    }
+
+    @Test
+    public void aCounterspellNeverGoesInOurOwnTurnAndACardThatDrawsDoes() {
+        commander("Aang, Swift Savior");
+        theirCommander("Lier, Disciple of the Drowned");
+        put("Island", 4, ai, ZoneType.Battlefield);
+        at(PhaseType.MAIN1, ai);
+        AssertJUnit.assertTrue(Timing.judge(ai, put("Counterspell", ai, ZoneType.Hand)).score < 0);
+        final Card wall = put("Wall of Omens", ai, ZoneType.Hand);
+        final Timing.Verdict v = Timing.judge(ai, wall);
+        AssertJUnit.assertTrue(v.toString(), v.score > 0 && v.why.contains("draw")); // it replaces itself: no reason to keep it
+    }
+
+    @Test
+    public void aThreatComesDownWhenItsProtectionIsPaidFor() {
+        commander("Aang, Swift Savior");
+        theirCommander("Atraxa, Grand Unifier");
+        put("Island", 2, ai, ZoneType.Battlefield);
+        final Card threat = put("Abhorrent Oculus", ai, ZoneType.Hand);
+        put("Counterspell", ai, ZoneType.Hand);
+        at(PhaseType.MAIN1, ai);
+        final Timing.Verdict early = Timing.judge(ai, threat);
+        put("Island", 5, ai, ZoneType.Battlefield);
+        final Timing.Verdict late = Timing.judge(ai, threat);
+        AssertJUnit.assertTrue(early + " / " + late, late.score == 2 && late.why.contains("protected"));
+        AssertJUnit.assertTrue(early.toString(), early.score <= 1);
+    }
 }

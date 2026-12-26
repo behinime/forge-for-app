@@ -39,7 +39,7 @@ public final class MetaThink {
 
     /** True when the pick must stay in the hand: the player is waiting this turn (a copy under test, or the copies' choice). */
     public static boolean heldByWait(final Player p, final SpellAbility pick) {
-        return (OswaldBranch.THINKING || p.getGame().isSimulationCopy()) && handSpell(p, pick) && OswaldBranch.waiting(p.getGame(), p);
+        return (OswaldBranch.THINKING || Timing.ON || p.getGame().isSimulationCopy()) && handSpell(p, pick) && OswaldBranch.waiting(p.getGame(), p);
     }
 
     /** In a copy of a study: the cast under test, the first time the player who is thinking decides. */
@@ -76,6 +76,12 @@ public final class MetaThink {
         return false;
     }
 
+    private static final java.util.Map<Game, Set<String>> TIMED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static boolean timed(final Game g, final String key) {
+        return TIMED.computeIfAbsent(g, k -> new HashSet<>()).add(key);
+    }
+
     /** In a real game: the pick of the AI, or a cast that the copies found clearly better. */
     public static SpellAbility think(final Player p, final SpellAbility pick) {
         final Game g = p.getGame();
@@ -99,6 +105,41 @@ public final class MetaThink {
                 others.add(h);
             }
         }
+        if (Timing.ON && !OppRead.BLIND) {
+            // the right moment by role: a card that should be kept gives way to one whose moment is now
+            final Player opp = OswaldPilot.opponent(p);
+            if (opp != null) {
+                final Timing.Sight sight = new Timing.Sight(p, opp);
+                final Timing.Verdict mine = Timing.judge(sight, host);
+                final java.util.Map<Card, Integer> score = new java.util.HashMap<>();
+                Timing.Verdict best = mine;
+                Card bestCard = null;
+                for (final Card h : others) {
+                    final Timing.Verdict v = Timing.judge(sight, h);
+                    score.put(h, v.score);
+                    if (v.score > best.score) {
+                        best = v;
+                        bestCard = h;
+                    }
+                }
+                others.sort((a, b) -> Integer.compare(score.get(b), score.get(a)));
+                final boolean thinks = OswaldBranch.META_THINK && OswaldBranch.activePlay(g, p);
+                if (!thinks && bestCard != null && (mine.score < 0 || best.score - mine.score >= 2)) {
+                    final SpellAbility now = OswaldPilot.spellOf(all, bestCard.getName());
+                    // once a turn per card: a cast the AI then could not make must not be asked for again
+                    if (now != null && timed(g, ph.getTurn() + ":" + bestCard.getName())) {
+                        System.out.println("[Meta] T" + ph.getTurn() + " TIMING: " + bestCard.getName() + " " + best
+                                + " before " + host.getName() + " " + mine);
+                        return now;
+                    }
+                }
+                if (!thinks && bestCard == null && mine.score < 0 && timed(g, ph.getTurn() + ":keep")) {
+                    System.out.println("[Meta] T" + ph.getTurn() + " TIMING: " + host.getName() + " " + mine);
+                    OswaldBranch.waitThisTurn(g, p);
+                    return null;
+                }
+            }
+        }
         if (others.isEmpty()) {
             return null;
         }
@@ -116,8 +157,10 @@ public final class MetaThink {
             return null;
         }
         // the heaviest spells first: the AI's own order of what matters, without a pilot's scores
-        others.sort((a, b) -> Integer.compare(b.getCMC(), a.getCMC()));
-        if (OppRead.TAGS) {
+        if (!Timing.ON) {
+            others.sort((a, b) -> Integer.compare(b.getCMC(), a.getCMC()));
+        }
+        if (OppRead.TAGS && !Timing.ON) {
             // with the roles on: first what matters against this kind of deck (a stable sort keeps the heaviest first)
             final Player o = OswaldPilot.opponent(p);
             if (o != null) {

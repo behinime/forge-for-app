@@ -1,5 +1,6 @@
 package forge.ai.simulation;
 
+import forge.game.card.Card;
 import forge.game.player.Player;
 
 import java.util.List;
@@ -84,6 +85,16 @@ public final class Brain {
 
         public static boolean avoid(final Player me, final String card) {
             return OswaldPilot.active(me) && OswaldPilot.learnedRule(me, OswaldPilot.LEARNED_AVOID, card);
+        }
+    }
+
+    /** Basal ganglia: the right moment of a card by its role (now, or keep it), with the reason. */
+    public static final class Tempo {
+        private Tempo() {
+        }
+
+        public static Timing.Verdict moment(final Player me, final Card card) {
+            return Timing.judge(me, card);
         }
     }
 

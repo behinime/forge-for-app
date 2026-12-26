@@ -1,0 +1,487 @@
+package forge.ai.simulation;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import forge.ai.ComputerUtilMana;
+import forge.game.card.Card;
+import forge.game.player.Player;
+import forge.game.spellability.SpellAbility;
+import forge.game.zone.ZoneType;
+
+/**
+ * The right moment of a card, by its role (Simone, 2026-12-26: "play this card first" is too simple; a removal is kept
+ * for the threats that may come, the commander comes down when it is protected, a counterspell waits for the right
+ * spell of that opponent). One thought per role tag of the catalogue: each looks at the table and at what the
+ * opponent's typical list still holds, and says "now" or "keep it", with the reason. The statistics of the thoughts
+ * say which cards are strong; these thoughts say when.
+ *
+ * Off unless -Dpilot.timing=true, until Simone has read and approved the thoughts.
+ */
+public final class Timing {
+    static final boolean ON = Boolean.getBoolean("pilot.timing");
+
+    private Timing() {
+    }
+
+    /** What a thought says of casting a card now: above zero now, below zero keep it, zero no opinion. */
+    public static final class Verdict {
+        public final int score;
+        public final String why;
+
+        Verdict(final int score, final String why) {
+            this.score = score;
+            this.why = why;
+        }
+
+        @Override
+        public String toString() {
+            return (score > 0 ? "now" : score < 0 ? "keep" : "free") + " (" + why + ")";
+        }
+    }
+
+    private static final Verdict FREE = new Verdict(0, "no reason to hurry or to wait");
+
+    /** What the player sees and expects when it weighs a card. */
+    static final class Sight {
+        final Player me;
+        final Player o;
+        final String theirGroup;
+        final String myGroup;
+        int theirPower;
+        int theirCreatures;
+        int myCreatures;
+        int myThreats; // our commander or a threat of ours on the table
+        Card worstOnTable; // their most dangerous permanent on the table
+        int worstValue;
+        double threatsToCome; // threats their list still holds, not seen yet
+        double worstToCome; // the mana value of the heaviest threat that is likely to come (odds 40% or more)
+        double sweepersToCome;
+        double recursionToCome;
+        double removalLeft;
+        double countersLeft;
+        double counterOdds;
+        boolean theirCommanderOut;
+        int mana;
+        int lands;
+        int turn;
+        int theirHand;
+        boolean pressure;
+
+        Sight(final Player me, final Player o) {
+            this.me = me;
+            this.o = o;
+            theirGroup = o.getCommanders().isEmpty() ? "midrange" : OppRead.group(o);
+            myGroup = me.getCommanders().isEmpty() ? "midrange" : OppRead.group(me);
+            for (final Card c : o.getCardsIn(ZoneType.Battlefield)) {
+                if (c.isCreature()) {
+                    theirCreatures++;
+                    theirPower += Math.max(0, c.getNetPower());
+                }
+                if (c.isLand() || c.isToken()) {
+                    continue;
+                }
+                final int v = danger(o, c);
+                if (v > worstValue) {
+                    worstValue = v;
+                    worstOnTable = c;
+                }
+                theirCommanderOut |= c.isCommander();
+            }
+            for (final Card c : me.getCardsIn(ZoneType.Battlefield)) {
+                myCreatures += c.isCreature() ? 1 : 0;
+                myThreats += !c.isLand() && (c.isCommander() || OppRead.is(c.getName(), "minaccia")) ? 1 : 0;
+                lands += c.isLand() ? 1 : 0;
+            }
+            final Set<String> seen = OppRead.seen(o);
+            for (final Map.Entry<String, Double> e : OppRead.expected(o).entrySet()) {
+                if (seen.contains(e.getKey())) {
+                    continue;
+                }
+                final List<String> r = OppRead.roles(e.getKey());
+                if (r.contains("minaccia")) {
+                    threatsToCome += e.getValue();
+                }
+                sweepersToCome += r.contains("rimozione-di-massa") ? e.getValue() : 0;
+                recursionToCome += r.contains("ricorsione") ? e.getValue() : 0;
+            }
+            if (!theirCommanderOut && !o.getCommanders().isEmpty()) {
+                threatsToCome += 1; // the commander is always still to come
+                worstToCome = 6;
+            } else if (threatsToCome >= 2) {
+                worstToCome = 5;
+            } else if (threatsToCome >= 0.8) {
+                worstToCome = 3;
+            }
+            final double[] left = OppRead.answersLeft(o);
+            countersLeft = left[0];
+            removalLeft = left[1];
+            counterOdds = OppRead.counterOdds(o);
+            mana = ComputerUtilMana.getAvailableManaEstimate(me);
+            turn = me.getGame().getPhaseHandler().getTurn();
+            theirHand = o.getCardsIn(ZoneType.Hand).size();
+            pressure = theirPower > 0 && theirPower * 3 >= me.getLife();
+        }
+
+        /** A card in our hand with this role that we could still pay for after spending {@code spent} mana. */
+        boolean holds(final String role, final Card but, final int spent) {
+            for (final Card c : me.getCardsIn(ZoneType.Hand)) {
+                if (c != but && OppRead.is(c.getName(), role) && c.getCMC() <= mana - spent) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        boolean inHand(final String role, final Card but) {
+            for (final Card c : me.getCardsIn(ZoneType.Hand)) {
+                if (c != but && !c.isLand() && OppRead.is(c.getName(), role)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    /** How dangerous a permanent of the opponent is, as a player rates it at a glance (about its mana value). */
+    static int danger(final Player o, final Card c) {
+        int v = 0;
+        if (c.isCommander()) {
+            v = Math.max(4, c.getCMC() + 1);
+        }
+        if (OppRead.threat(o, c.getName())) {
+            v = Math.max(v, Math.max(4, c.getCMC())); // a threat of that deck is always worth a removal
+        }
+        if (c.isCreature()) {
+            v = Math.max(v, Math.min(7, Math.max(0, c.getNetPower())));
+        }
+        return v;
+    }
+
+    /** The order in which the roles speak: the first one with an opinion decides. */
+    private static final List<String> ORDER = Arrays.asList("counter", "rimozione-di-massa", "rimozione", "protezione",
+            "minaccia", "stax", "hate", "mana", "tutore", "pesca", "scarto", "blocco", "pedine", "ricorsione",
+            "danno-diretto", "sacrificio", "cura", "velocita", "utility");
+
+    /** The thought of the moment for a card in the hand of {@code me}. */
+    public static Verdict judge(final Player me, final Card card) {
+        final Player o = OswaldPilot.opponent(me);
+        if (o == null || card == null) {
+            return FREE;
+        }
+        return judge(new Sight(me, o), card);
+    }
+
+    static Verdict judge(final Sight s, final Card card) {
+        final List<String> roles = OppRead.roles(card.getName());
+        if (card.isCommander()) {
+            final Verdict v = threat(s, card, true);
+            if (v.score != 0) {
+                return v;
+            }
+        }
+        for (final String role : ORDER) {
+            if (!roles.contains(role) && !(role.equals("stax") && isStax(roles))) {
+                continue;
+            }
+            final Verdict v = byRole(s, card, role, roles);
+            if (v.score != 0) {
+                return v;
+            }
+        }
+        return FREE;
+    }
+
+    private static boolean isStax(final List<String> roles) {
+        for (final String r : roles) {
+            if (r.startsWith("stax")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Verdict byRole(final Sight s, final Card card, final String role, final List<String> roles) {
+        switch (role) {
+        case "counter":
+            return counter(s, card);
+        case "rimozione-di-massa":
+            return sweeper(s);
+        case "rimozione":
+            return removal(s, card);
+        case "protezione":
+            return protection(s, card);
+        case "minaccia":
+            return threat(s, card, false);
+        case "stax":
+            return stax(s, roles);
+        case "hate":
+            return hate(s);
+        case "mana":
+            return mana(s, card);
+        case "tutore":
+            return tutor(s, card);
+        case "pesca":
+            return draw(s, card);
+        case "scarto":
+            return discard(s);
+        case "blocco":
+            return wall(s);
+        case "pedine":
+            return tokens(s);
+        case "ricorsione":
+            return recursion(s);
+        case "danno-diretto":
+            return burn(s, card);
+        case "sacrificio":
+            return sacrifice(s);
+        case "cura":
+            return life(s);
+        case "velocita":
+            return haste(s, card);
+        default:
+            return utility(s, card);
+        }
+    }
+
+    /** Counter: never thrown away in our own turn; it waits, with its mana, for the spell that matters. */
+    private static Verdict counter(final Sight s, final Card card) {
+        return new Verdict(-2, "a counterspell waits for the right spell of the opponent");
+    }
+
+    /**
+     * The spell on the stack is worth a counterspell: their commander, a threat or a combo piece of that deck, a
+     * sweeper against our table, a removal aimed at our commander or at our threat, a counterspell against ours.
+     * Null: no opinion, the AI decides as it always did.
+     */
+    public static Boolean counterThis(final Player me, final SpellAbility counter, final SpellAbility target) {
+        if (!ON || me == null || target == null || target.getHostCard() == null) {
+            return null;
+        }
+        final Player o = target.getActivatingPlayer();
+        if (o == null || o == me || OswaldPilot.active(me)) {
+            return null;
+        }
+        final Card c = target.getHostCard();
+        final List<String> r = OppRead.roles(o, c.getName());
+        String why = null;
+        if (c.isCommander() && target.isSpell()) {
+            why = "their commander";
+        } else if (r.contains("minaccia")) {
+            why = "a threat of their deck";
+        } else if (r.contains("rimozione-di-massa") && me.getCreaturesInPlay().size() >= 2) {
+            why = "a sweeper against our table";
+        } else if (r.contains("counter")) {
+            why = "it protects our spell";
+        } else if (r.contains("rimozione") && target.usesTargeting() && target.getTargets() != null) {
+            for (final Card t : target.getTargets().getTargetCards()) {
+                if (t.getController() == me && (t.isCommander() || OppRead.is(t.getName(), "minaccia"))) {
+                    why = "it saves " + t.getName();
+                }
+            }
+        }
+        int counters = 0;
+        for (final Card h : me.getCardsIn(ZoneType.Hand)) {
+            counters += OppRead.is(h.getName(), "counter") ? 1 : 0;
+        }
+        final Sight s = new Sight(me, o);
+        if (why == null && (counters >= 2 && c.getCMC() >= 3 || s.threatsToCome < 0.8 && c.getCMC() >= 2)) {
+            why = counters >= 2 ? "a second counterspell is in hand" : "their list has little left that is worse";
+        }
+        if (!me.getGame().isSimulationCopy()) {
+            System.out.println("[Timing] T" + s.turn + " counter on " + c.getName() + ": "
+                    + (why == null ? "kept, threats still to come " + String.format("%.1f", s.threatsToCome) : why));
+        }
+        return why != null;
+    }
+
+    /** Sweeper: when it takes more from them than from us, or when we are dying on the table. */
+    private static Verdict sweeper(final Sight s) {
+        if (s.theirCreatures >= s.myCreatures + 2 || s.pressure && s.theirCreatures > s.myCreatures) {
+            return new Verdict(2, "sweeper: their creatures " + s.theirCreatures + " against ours " + s.myCreatures);
+        }
+        return new Verdict(-2, "sweeper kept: it would not take more from them than from us");
+    }
+
+    /** Removal: for the worst thing they have, unless their list still holds something clearly worse. */
+    private static Verdict removal(final Sight s, final Card card) {
+        if (s.worstOnTable == null) {
+            return new Verdict(-2, "removal kept: nothing on their table");
+        }
+        if (s.pressure) {
+            return new Verdict(2, "removal now: we are under pressure");
+        }
+        if (s.worstValue >= 4 || s.worstValue >= s.worstToCome) {
+            return new Verdict(2, "removal now on " + s.worstOnTable.getName() + ": nothing worse is expected");
+        }
+        if (s.inHand("rimozione", card) || s.inHand("rimozione-di-massa", card)) {
+            return new Verdict(1, "removal now: another one stays in hand for the worse threat");
+        }
+        return new Verdict(-1, "removal kept for a worse threat: only " + s.worstOnTable.getName()
+                + " is out and " + String.format("%.1f", s.threatsToCome) + " threats are still to come");
+    }
+
+    /** Protection: a permanent when there is something to protect; an instant stays in hand for the answer. */
+    private static Verdict protection(final Sight s, final Card card) {
+        if (card.isInstant() || card.hasKeyword(forge.game.keyword.Keyword.FLASH)) {
+            return new Verdict(-2, "protection kept for their answer");
+        }
+        if (s.myThreats > 0 && s.removalLeft >= 1) {
+            return new Verdict(2, "protection now: there is something to protect and they have removal left");
+        }
+        if (s.myThreats == 0) {
+            return new Verdict(-1, "protection waits for something to protect");
+        }
+        return FREE;
+    }
+
+    /** Threat and commander: when it is protected, or when they cannot answer; else first the protection. */
+    private static Verdict threat(final Sight s, final Card card, final boolean commander) {
+        final String what = commander ? "commander" : "threat";
+        final boolean guarded = s.holds("protezione", card, card.getCMC()) || s.holds("counter", card, card.getCMC());
+        if (guarded) {
+            return new Verdict(2, what + " now: protected by a card in hand with its mana");
+        }
+        final double answers = s.removalLeft + s.countersLeft;
+        if (s.counterOdds < 0.2 && answers < 2) {
+            return new Verdict(2, what + " now: they have few answers left");
+        }
+        if ("aggro".equals(s.myGroup) || s.pressure) {
+            return new Verdict(1, what + " now: our deck wins by speed");
+        }
+        final boolean guardNextTurn = s.inHand("protezione", card) || s.inHand("counter", card);
+        if (guardNextTurn && (s.counterOdds >= 0.35 || s.removalLeft >= 4) && s.lands < card.getCMC() + 3) {
+            return new Verdict(-1, what + " waits one turn for the mana of its protection (counter odds "
+                    + Math.round(100 * s.counterOdds) + "%, removal left " + Math.round(s.removalLeft) + ")");
+        }
+        return new Verdict(1, what + " now: waiting gains nothing");
+    }
+
+    /** Stax: early and against the right kind of deck; a lock that hurts us as much waits until we are ahead. */
+    private static Verdict stax(final Sight s, final List<String> roles) {
+        final boolean fits = roles.contains("stax-attacco") && ("aggro".equals(s.theirGroup) || s.theirCreatures >= 2)
+                || roles.contains("stax-magie") && ("combo".equals(s.theirGroup) || "control".equals(s.theirGroup))
+                || roles.contains("stax-abilita") && "combo".equals(s.theirGroup);
+        if (fits) {
+            return new Verdict(2, "brake now: it stops what this " + s.theirGroup + " deck does");
+        }
+        if (roles.contains("stax-mana") || roles.contains("stax-stap")) {
+            return s.myThreats > 0 || s.myCreatures > s.theirCreatures
+                    ? new Verdict(1, "brake on mana now: we are ahead on the table")
+                    : new Verdict(-1, "brake on mana waits: it would stop us as much as them");
+        }
+        return s.turn <= 8 ? new Verdict(1, "brake early") : FREE;
+    }
+
+    /** Graveyard hate: at once against a deck that lives off the graveyard, else when the mana is free. */
+    private static Verdict hate(final Sight s) {
+        final String type = OppRead.deckType(s.o);
+        final boolean yard = type != null && (type.contains("reanimator") || type.contains("cimitero"))
+                || s.recursionToCome >= 3 || s.o.getCardsIn(ZoneType.Graveyard).size() >= 8 && s.recursionToCome >= 1;
+        return yard ? new Verdict(2, "graveyard hate now: this deck uses its graveyard") : new Verdict(-1,
+                "graveyard hate waits: their graveyard is no danger yet");
+    }
+
+    /** Mana: before anything else in the first turns; late it is only a card. */
+    private static Verdict mana(final Sight s, final Card card) {
+        if (s.lands <= 4 && card.getCMC() <= 3) {
+            return new Verdict(2, "mana first: it speeds up every turn after this");
+        }
+        return FREE;
+    }
+
+    /** Tutor: when we know what is missing and can use it soon; not while a threat or an answer is more urgent. */
+    private static Verdict tutor(final Sight s, final Card card) {
+        if (s.pressure && s.mana - card.getCMC() < 2) {
+            return new Verdict(-1, "tutor waits: under pressure the mana goes to the table");
+        }
+        return "combo".equals(s.myGroup) ? new Verdict(1, "tutor now: our deck needs its pieces") : FREE;
+    }
+
+    /** Draw: when the hand is thin or the mana is free; not when it leaves the answer in hand without mana. */
+    private static Verdict draw(final Sight s, final Card card) {
+        final int left = s.mana - card.getCMC();
+        if ((s.inHand("counter", card) || s.inHand("protezione", card)) && left < 2 && !"aggro".equals(s.theirGroup)
+                && card.isInstant()) {
+            return new Verdict(-1, "draw waits for their end step: the mana stays up for the answer");
+        }
+        if (s.me.getCardsIn(ZoneType.Hand).size() <= 3) {
+            return new Verdict(1, "draw now: the hand is thin");
+        }
+        return FREE;
+    }
+
+    /** Discard: early, while their hand is full, and before our threat to clear its way. */
+    private static Verdict discard(final Sight s) {
+        if (s.theirHand == 0) {
+            return new Verdict(-2, "discard kept: their hand is empty");
+        }
+        if (s.theirHand >= 3 && !"aggro".equals(s.theirGroup)) {
+            return new Verdict(2, "discard now: it takes their answer before our threat comes down");
+        }
+        return FREE;
+    }
+
+    /** Wall: at once against creatures; against the others it is the last thing to play. */
+    private static Verdict wall(final Sight s) {
+        if ("aggro".equals(s.theirGroup) || s.theirCreatures >= 2 || s.pressure) {
+            return new Verdict(2, "wall now: their creatures are the danger");
+        }
+        return new Verdict(-1, "wall waits: no creature to stop");
+    }
+
+    /** Tokens: wide against spot removal; not all in front of a sweeper their list still holds. */
+    private static Verdict tokens(final Sight s) {
+        if (s.sweepersToCome >= 1.5 && s.myCreatures >= 3) {
+            return new Verdict(-1, "tokens wait: their list still holds sweepers and our table is already wide");
+        }
+        return new Verdict(1, "tokens now: more bodies than their removal");
+    }
+
+    /** Recursion: only when the graveyard holds something worth it. */
+    private static Verdict recursion(final Sight s) {
+        for (final Card c : s.me.getCardsIn(ZoneType.Graveyard)) {
+            if (!c.isLand() && (OppRead.is(c.getName(), "minaccia") || c.getCMC() >= 4)) {
+                return new Verdict(1, "recursion now: " + c.getName() + " is in the graveyard");
+            }
+        }
+        return new Verdict(-2, "recursion kept: nothing worth it in the graveyard yet");
+    }
+
+    /** Burn: to the face when it closes the game or our deck races; else it is a removal and follows that thought. */
+    private static Verdict burn(final Sight s, final Card card) {
+        if (s.o.getLife() <= 6 || "aggro".equals(s.myGroup) && s.worstOnTable == null) {
+            return new Verdict(1, "burn now: their life is the target");
+        }
+        return OppRead.is(card.getName(), "rimozione") ? removal(s, card) : FREE;
+    }
+
+    /** Sacrifice outlet: when there is something to feed it. */
+    private static Verdict sacrifice(final Sight s) {
+        return s.myCreatures >= 2 ? new Verdict(1, "sacrifice outlet now: there is fodder") : new Verdict(-1,
+                "sacrifice outlet waits for fodder");
+    }
+
+    /** Life gain: against a race, not before. */
+    private static Verdict life(final Sight s) {
+        if (s.pressure || "aggro".equals(s.theirGroup) && s.me.getLife() <= 12) {
+            return new Verdict(2, "life now: it wins the race");
+        }
+        return FREE;
+    }
+
+    /** Haste: the turn the creature it speeds up comes down, or when one is already there. */
+    private static Verdict haste(final Sight s, final Card card) {
+        if (s.myThreats > 0 || s.myCreatures > 0) {
+            return new Verdict(1, "haste now: a creature is there to use it");
+        }
+        return card.isCreature() ? FREE : new Verdict(-1, "haste waits for the creature it speeds up");
+    }
+
+    /** Utility: with the mana nothing else wants. */
+    private static Verdict utility(final Sight s, final Card card) {
+        return FREE;
+    }
+}

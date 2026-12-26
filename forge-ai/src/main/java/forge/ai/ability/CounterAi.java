@@ -248,6 +248,12 @@ public class CounterAi extends SpellAbilityAi {
             }
         }
 
+        // the pilot's thought on the right spell to counter (off unless -Dpilot.timing=true)
+        final Boolean timed = forge.ai.simulation.Timing.counterThis(ai, sa, tgtSA);
+        if (timed != null) {
+            dontCounter = !timed;
+        }
+
         if (dontCounter) {
             return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
         }
