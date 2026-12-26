@@ -8,7 +8,7 @@ unsigned APK. Signing is done separately with apksig.
 import struct, sys, zipfile, os
 
 PKG = "it.simone.arena"
-APP_LABEL = "Taverna Arena"
+APP_LABEL = "DCTrainer"
 VERSION_CODE = int(os.environ.get("VERSION_CODE", "1"))
 VERSION_NAME = os.environ.get("VERSION_NAME", "2.0")
 MIN_SDK, TARGET_SDK = 26, 34

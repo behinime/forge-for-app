@@ -386,3 +386,38 @@ html,body{font-size:17px}
 @media (max-height:700px){.hand{height:112px}}
 @media (max-height:560px){.hand{height:70px}}
 @media (max-width:380px){.phases .pill{font-size:11px;padding:2px 5px}.pbar .life{font-size:30px}}
+/* ============ v2.15: generated image layers per theme ============ */
+.matw{flex:1;min-height:0;display:flex;flex-direction:column}
+[data-skin] #app{background:linear-gradient(rgba(8,5,3,var(--bgDim)),rgba(8,5,3,calc(var(--bgDim) + .12))),var(--i-bg) center/cover,var(--bg)}
+[data-skin] #wm{display:none}
+[data-skin] .game{background:linear-gradient(rgba(8,5,3,var(--bgDim)),rgba(8,5,3,calc(var(--bgDim) + .1))),var(--i-bg) center/cover,var(--bg)}
+[data-skin] .matw{margin:4px 6px;border-radius:calc(var(--r) + 6px);background:linear-gradient(rgba(0,0,0,var(--matDim)),rgba(0,0,0,var(--matDim))),radial-gradient(95% 75% at 50% 50%,transparent 45%,rgba(0,0,0,.5)),var(--i-mat) center/cover;box-shadow:0 0 0 1.5px rgba(255,255,255,.08) inset,0 0 26px rgba(0,0,0,.55) inset,0 6px 16px rgba(0,0,0,.5);overflow:hidden}
+[data-skin] .panel,[data-skin] .pbar,[data-skin] .prompt,[data-skin] .deck,[data-skin] .crow,[data-skin] .top,[data-skin] .sitem{background:linear-gradient(rgba(10,7,5,var(--panDim)),rgba(10,7,5,calc(var(--panDim) + .1))),var(--i-panel) center/cover;border-color:rgba(255,255,255,.1);box-shadow:0 0 0 1px rgba(255,255,255,.06) inset,0 -6px 14px rgba(0,0,0,.35) inset,0 6px 16px rgba(0,0,0,.5)}
+[data-skin] .top{margin:10px 10px 4px;border-radius:calc(var(--r) + 6px);padding:10px 12px}
+[data-skin] .pbar{margin:6px 6px 0;border-radius:calc(var(--r) + 4px);padding:7px 10px}
+[data-skin] .pbar.me{margin:0 6px}
+[data-skin] .sheet{background:linear-gradient(rgba(10,7,5,calc(var(--panDim) + .12)),rgba(10,7,5,calc(var(--panDim) + .2))),var(--i-panel) center/cover,var(--panel2)}
+[data-skin] .hero .art{background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.78)),var(--i-hero) center/cover!important;height:156px}
+[data-skin] .hero .ttl{text-shadow:0 2px 6px #000}
+[data-skin] .hero .sub{color:rgba(255,240,220,.85);text-shadow:0 1px 3px #000}
+[data-skin] .top .av{background:var(--i-crest) center/cover!important;box-shadow:0 0 0 2px rgba(0,0,0,.6),0 0 0 3.5px var(--acc),0 6px 14px rgba(0,0,0,.6)}
+[data-skin] .top .av svg{display:none}
+[data-skin] .b-main{background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.22),transparent 60%),var(--i-btn) center/cover,var(--m2);color:var(--btnInk);text-shadow:var(--btnSh);border-color:rgba(0,0,0,.45);box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 -5px 12px rgba(0,0,0,.3) inset,0 0 18px var(--accSoft),0 5px 12px rgba(0,0,0,.55)}
+[data-skin] .b-ghost,[data-skin] .chip,[data-skin] .ib{background:linear-gradient(rgba(10,7,5,var(--b2Dim)),rgba(10,7,5,calc(var(--b2Dim) + .1))),var(--i-btn2) center/cover;color:var(--ink);text-shadow:0 1px 3px rgba(0,0,0,.9);border-color:rgba(255,255,255,.12)}
+[data-skin] .chip.on{background:var(--i-btn) center/cover,var(--acc);color:var(--btnInk);text-shadow:var(--btnSh);box-shadow:0 0 0 1.5px var(--acc),0 0 14px var(--accSoft)}
+[data-skin] .b-main .bi{background:rgba(0,0,0,.22)}
+[data-skin] .pbar .life{width:64px;height:64px;min-width:64px;border-radius:50%;display:grid;place-items:center;text-align:center;background:var(--i-medal) center/cover;color:var(--medInk)!important;text-shadow:var(--medSh);font-size:27px;box-shadow:0 3px 8px rgba(0,0,0,.6)}
+[data-skin] .phases .pill{background:rgba(0,0,0,.5);border-radius:calc(var(--r) * .6)}
+[data-skin] .phases .pill.on{background:var(--i-btn) center/cover,var(--acc);color:var(--btnInk);text-shadow:var(--btnSh)}
+[data-skin] .sec{text-shadow:0 2px 4px rgba(0,0,0,.85)}
+[data-skin] .sec::after{height:6px;border-radius:3px;background:var(--i-btn) center/cover;opacity:.75;box-shadow:0 1px 3px rgba(0,0,0,.6)}
+[data-skin] .note,[data-skin] .kicker{text-shadow:0 1px 3px rgba(0,0,0,.85)}
+[data-skin] .prompt{border-radius:calc(var(--r) + 6px)}
+.ttile{position:relative;overflow:hidden}
+.ttile .tav img{width:100%;height:100%;border-radius:50%;display:block}
+.ttile b,.ttile small{text-shadow:0 1px 3px #000}
+/* DCTrainer: no emblem in the home header */
+#scrHome .top .av{display:none}
+/* readable text on busy generated buttons */
+[data-skin] .b-main{background:linear-gradient(rgba(0,0,0,.34),rgba(0,0,0,.5)),radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.18),transparent 60%),var(--i-btn) center/cover,var(--m2);color:#fff8ec;text-shadow:0 1px 2px #000,0 0 8px rgba(0,0,0,.8)}
+[data-skin] .chip.on,[data-skin] .phases .pill.on{background:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.45)),var(--i-btn) center/cover,var(--acc);color:#fff8ec;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8)}

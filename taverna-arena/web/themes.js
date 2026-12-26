@@ -27,6 +27,24 @@
   }
 
   let current = null;
+
+  /* v2.15: generated image layers per theme (skins/<id>.js, base64 webp -> blob urls) */
+  const SK = {}, SKL = {}, KEYS = ['bg', 'hero', 'mat', 'panel', 'btn', 'btn2', 'medal', 'crest'];
+  const toUrl = b64 => { try { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return URL.createObjectURL(new Blob([u], {type: 'image/webp'})); } catch (e) { return 'data:image/webp;base64,' + b64; } };
+  window.TA_SKIN_LOAD = function (id, imgs, L) { const u = {}; for (const k of KEYS) if (imgs[k]) u[k] = toUrl(imgs[k]); SK[id] = {u, L: L || {}}; if (current && current.id === id) applySkin(id); };
+  function applySkin(id) {
+    const R = document.documentElement.style, s = SK[id];
+    if (!s) { if (!SKL[id]) { SKL[id] = 1; const sc = document.createElement('script'); sc.src = 'skins/' + id + '.js'; sc.onerror = () => { delete document.documentElement.dataset.skin; }; document.head.appendChild(sc); } return; }
+    for (const k of KEYS) R.setProperty('--i-' + k, s.u[k] ? `url("${s.u[k]}")` : 'none');
+    const ink = l => l > 0.42 ? '#1c130a' : '#fff6e6', sh = l => l > 0.42 ? '0 1px 0 rgba(255,255,255,.55)' : '0 1px 3px rgba(0,0,0,.9)';
+    R.setProperty('--btnInk', ink(s.L.btn || 0)); R.setProperty('--btnSh', sh(s.L.btn || 0));
+    R.setProperty('--medInk', ink(s.L.medal || 0)); R.setProperty('--medSh', (s.L.medal || 0) > 0.5 ? '0 0 6px rgba(255,255,255,.9),0 0 2px #fff' : '0 0 6px #000,0 2px 3px #000');
+    R.setProperty('--panDim', String(Math.min(0.78, Math.max(0.32, 0.3 + (s.L.panel || 0) * 0.75))));
+    R.setProperty('--b2Dim', String(Math.min(0.7, Math.max(0.18, 0.15 + (s.L.btn2 || 0) * 0.75))));
+    R.setProperty('--bgDim', String(Math.min(0.8, Math.max(0.35, 0.3 + (s.L.bg || 0) * 0.8))));
+    R.setProperty('--matDim', String(Math.min(0.55, Math.max(0.24, (s.L.mat || 0) * 0.6 - 0.04))));
+    document.documentElement.dataset.skin = id;
+  }
   function applyTheme(id) {
     const t = TH.find(x => x.id === id) || TH[0];
     if (!t) return;
@@ -51,11 +69,12 @@
     set('#btnPlay .bi', 0); set('#goDecks .bi', 3); set('#goRules .bi', 4); set('#goSettings', 5);
     const av = document.querySelector('#scrHome .top .av'); if (av) { av.className = 'av glyphav'; av.innerHTML = svg(t.icons[1] || t.icons[0]); }
     const ttl = document.querySelector('#heroArt .ttl'); if (ttl) ttl.textContent = t.id === 'taverna' ? 'La sfida' : t.title;
+    applySkin(t.id);
     try { localStorage.setItem('ta_theme_v1', JSON.stringify(t.id)); } catch (e) { }
   }
   function themeGrid(onPick) {
     const cur = current ? current.id : 'taverna';
-    return `<div class="tgrid">${TH.map(t => `<button class="ttile${t.id === cur ? ' on' : ''}" data-t="${t.id}" style="--tacc:${t.acc};--tbase:${t.base};--tfont:'${t.font}',serif"><span class="tav">${svg(t.icons[0], t.acc)}</span><b>${t.label}</b><small>${t.title}</small></button>`).join('')}</div>`;
+    return `<div class="tgrid">${TH.map(t => `<button class="ttile${t.id === cur ? ' on' : ''}" data-t="${t.id}" style="--tacc:${t.acc};--tbase:${t.base};--tfont:'${t.font}',serif;${(window.TA_SKIN_THUMBS || {})[t.id] ? `background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.78)),url(data:image/webp;base64,${TA_SKIN_THUMBS[t.id].h}) center/cover` : ''}"><span class="tav">${(window.TA_SKIN_THUMBS || {})[t.id] ? `<img src="data:image/webp;base64,${TA_SKIN_THUMBS[t.id].c}" alt="">` : svg(t.icons[0], t.acc)}</span><b>${t.label}</b><small>${t.title}</small></button>`).join('')}</div>`;
   }
   window.TaTheme = {apply: applyTheme, grid: themeGrid, current: () => current, glyph: svg};
   window.__setTheme = applyTheme;

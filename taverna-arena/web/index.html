@@ -2,7 +2,7 @@
 <html lang="it"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>Taverna Arena</title>
+<title>DCTrainer</title>
 <meta name="theme-color" content="#1c1714">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="app.css">
@@ -14,7 +14,7 @@
 <section class="screen is-active" id="scrHome">
   <header class="top">
     <div class="av art-r mtn"></div>
-    <div class="t"><h1 class="big">Taverna Arena</h1><span class="kicker">Duel Commander contro l'IA</span></div>
+    <div class="t"><h1 class="big">DCTrainer</h1><span class="kicker">Duel Commander contro l'IA</span></div>
     <button class="ib" id="goSettings" aria-label="Impostazioni">⚙</button>
   </header>
   <div class="scroll">
@@ -86,12 +86,14 @@
 <!-- ============ GAME ============ -->
 <section class="screen game" id="scrGame">
   <div class="pbar opp" id="oppBar"></div>
+  <div class="matw" id="matw">
   <div class="bf opp" id="oppField"></div>
   <div class="mid">
     <div class="phases" id="phases"></div>
     <div class="stack" id="stack"></div>
   </div>
   <div class="bf me" id="myField"></div>
+  </div>
   <div class="pbar me" id="myBar"></div>
   <div class="hand" id="hand"></div>
   <div class="prompt" id="prompt">
@@ -111,6 +113,7 @@
 <script src="sample-decks.js"></script>
 <script src="meta-decks.js"></script>
 <script src="themes-data.js"></script>
+<script src="skins/thumbs.js"></script>
 <script src="themes.js"></script>
 <script src="app.js"></script>
 </body></html>
