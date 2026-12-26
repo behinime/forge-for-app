@@ -5,37 +5,83 @@ import forge.game.player.Player;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * The pilot's brain by functional areas (Simone, 2026-12-25). Every area is one job; the areas talk to each other
- * only through the calls below, so one area can be improved, measured or handed to a different author without
- * touching the others. The identity card of a deck (tools: img/cervello_aree.py) shows how far each area is filled.
+ * The pilot's brain by functional areas, laid out on the real circuits of the human brain (Simone, 2026-12-26; the
+ * first map was of 2026-12-25). Every area is one job and does in the pilot what it does in the brain; the areas talk
+ * to each other only through the calls below, so one area can be improved, measured or handed to a different author
+ * without touching the others. Pictures: img/cervello_vero.py (the circuits), img/cervello_vero2.py (the areas and
+ * the identity card of a deck, which shows how far each area is filled).
  *
  * <pre>
- *  Lettura (occipital lobe)  ──►  Mazzi noti (temporal lobe)  ──►  Smistamento (thalamus): the plan of the turn
- *        │                              │                                   │
- *        └──────────────┬───────────────┘                                   ▼
- *                       ▼                                    Regole (cerebellum): a score for every play
- *              Allarme (amygdala): is this choice decisive?                 │
- *                       │ yes                                               │  + Memoria (hippocampus):
- *                       ▼                                                   │    approved learned rules
- *              Pensiero (frontal lobe): tries the choices against hands dealt from the typical list
- *                       │            ▲
- *                       │            └── Sinergie (parietal lobe): adds the combined plays to try (protection first)
- *                       ▼
- *              the play; everything not covered falls to Istinto (brainstem): the engine's own AI
+ *  the game ──► Centralina (thalamus) ──1──► Allarme (amygdala) ──1──► wakes Penso, tells Memoria to keep this moment
+ *                    │2
+ *                    ▼
+ *  Vedo (occipital) ──► Riconosco (temporal) ──► Conto (parietal)          Memoria (hippocampus) ◄──► Riconosco
+ *                              │                     │                          │5 consolidates, once approved,
+ *                              ▼                     ▼                          ▼  into Riconosco and Automatismi
+ *                    Penso e pianifico (prefrontal cortex) ◄──► Dubbio (anterior cingulate): change the habit?
+ *                              ▲│3 the loop of the choice, back through the thalamus
+ *                              │▼
+ *  Ricompensa (dopamine) ─4─► Adesso o la tengo? (basal ganglia) ◄── Automatismi (cerebellum): habits and sequences
+ *        ▲                     │
+ *        │4                    ▼
+ *     the outcome ◄── Agisco (motor cortex) ◄── Istinto (brainstem): the engine, always on
  * </pre>
  *
- * The methods delegate to the code that already does the job (OppRead, OswaldPilot, MetaPilot, OswaldBranch,
- * MetaThink): this class is the map, the behaviour is unchanged.
+ * Circuits: 1 the fast road of the alarm, 2 the road of understanding, 3 the loop of the choice, 4 learning from the
+ * outcome, 5 consolidation. The methods delegate to the code that already does the job (OppRead, OswaldPilot,
+ * MetaPilot, OswaldBranch, MetaThink, Timing): this class is the map, the behaviour is unchanged.
  */
 public final class Brain {
     private Brain() {
     }
 
-    /** Occipital lobe: reads what is seen. The roles of a card against this opponent and the kind of deck in front. */
-    public static final class Lettura {
-        private Lettura() {
+    /** Thalamus: takes the state of the game in and routes it; here, the plan the turn is routed to. */
+    public static final class Centralina {
+        private Centralina() {
+        }
+
+        /** For Oswald: wall, combo, protected combo, stax. For any other deck: the group of its own deck. */
+        public static String plan(final Player me) {
+            return OswaldPilot.active(me) ? OswaldPilot.plan(OswaldPilot.opp(me)).name() : OppRead.group(me);
+        }
+    }
+
+    /** Amygdala: danger and decisive moments, before any reasoning. Null when the choice is not worth a thought. */
+    public static final class Allarme {
+        private Allarme() {
+        }
+
+        public static String decisive(final Player me, final List<String> choices) {
+            return OswaldBranch.decisive(me, choices);
+        }
+    }
+
+    /** Occipital lobe: what is seen. The opponent's cards shown so far this game. */
+    public static final class Vedo {
+        private Vedo() {
+        }
+
+        public static Set<String> seen(final Player opponent) {
+            return OppRead.seen(opponent);
+        }
+    }
+
+    /** Temporal lobe: gives things a name. The kind of deck, its typical list, the role of a card in it. */
+    public static final class Riconosco {
+        private Riconosco() {
+        }
+
+        /** aggro, control, midrange or combo: known for a known commander, guessed from the roles otherwise. */
+        public static String deckGroup(final Player opponent) {
+            return OppRead.group(opponent);
+        }
+
+        /** Card name to the odds that the opponent's deck holds it (seen cards are certain). */
+        public static Map<String, Double> expectedDeck(final Player opponent) {
+            return OppRead.expected(opponent);
         }
 
         public static List<String> roles(final Player opponent, final String card) {
@@ -46,20 +92,15 @@ public final class Brain {
             return OppRead.threat(opponent, card);
         }
 
-        /** aggro, control, midrange or combo: known for a known commander, guessed from the roles otherwise. */
-        public static String deckGroup(final Player opponent) {
-            return OppRead.group(opponent);
+        /** The other halves of a card's known combos. */
+        public static List<String> partners(final String card) {
+            return OppRead.partners(card);
         }
     }
 
-    /** Temporal lobe: recognises the deck. What its typical list holds, card by card, and the answers still unseen. */
-    public static final class MazziNoti {
-        private MazziNoti() {
-        }
-
-        /** Card name to the odds that the opponent's deck holds it (seen cards are certain). */
-        public static Map<String, Double> expectedDeck(final Player opponent) {
-            return OppRead.expected(opponent);
+    /** Parietal lobe: quantities and odds. */
+    public static final class Conto {
+        private Conto() {
         }
 
         /** {counters, removal} expected among the cards not seen yet. */
@@ -71,9 +112,64 @@ public final class Brain {
         public static double counterOdds(final Player opponent) {
             return OppRead.counterOdds(opponent);
         }
+
+        /** How much a card of ours weighs against this kind of opponent. */
+        public static int weight(final Player opponent, final String card) {
+            return OppRead.weight(opponent, card);
+        }
     }
 
-    /** Hippocampus: what the thoughts learned and Simone approved, per deck faced. */
+    /** Prefrontal cortex: holds the situation, imagines the futures on copies of the game, returns the play. */
+    public static final class Penso {
+        private Penso() {
+        }
+
+        public static String choose(final Player me, final List<String> choices, final String habit, final boolean cast) {
+            return OswaldBranch.decide(OswaldBranch.study(me, choices, habit, "brain", cast), habit);
+        }
+    }
+
+    /** Anterior cingulate: habit and thought disagree; the habit changes only when the thought wins by this margin. */
+    public static final class Dubbio {
+        private Dubbio() {
+        }
+
+        public static double margin() {
+            return OswaldBranch.MARGIN;
+        }
+    }
+
+    /** Basal ganglia: of the plays proposed one passes, the others are held. The right moment of a card by its role. */
+    public static final class Tempo {
+        private Tempo() {
+        }
+
+        public static Timing.Verdict moment(final Player me, final Card card) {
+            return Timing.judge(me, card);
+        }
+    }
+
+    /** Cerebellum: what is done without thinking. The cards the written rules of the deck put first. */
+    public static final class Automatismi {
+        private Automatismi() {
+        }
+
+        public static List<String> first(final Player me) {
+            return OswaldPilot.active(me) ? OswaldPilot.priority(me, 0) : java.util.Collections.emptyList();
+        }
+    }
+
+    /**
+     * Midbrain dopamine: the outcome, better or worse than expected, strengthens or weakens a choice. Today the
+     * outcomes of the thoughts are only collected in the logs (tools/impara_pensieri.py, tools/torneo_ris.py) and
+     * change nothing by themselves: Simone approves first.
+     */
+    public static final class Ricompensa {
+        private Ricompensa() {
+        }
+    }
+
+    /** Hippocampus: what the thoughts learned and Simone approved. */
     public static final class Memoria {
         private Memoria() {
         }
@@ -88,58 +184,6 @@ public final class Brain {
         }
     }
 
-    /** Basal ganglia: the right moment of a card by its role (now, or keep it), with the reason. */
-    public static final class Tempo {
-        private Tempo() {
-        }
-
-        public static Timing.Verdict moment(final Player me, final Card card) {
-            return Timing.judge(me, card);
-        }
-    }
-
-    /** Amygdala: danger and decisive moments. Null when the choice is not worth a thought, else the reason. */
-    public static final class Allarme {
-        private Allarme() {
-        }
-
-        public static String decisive(final Player me, final List<String> choices) {
-            return OswaldBranch.decisive(me, choices);
-        }
-    }
-
-    /** Thalamus: routes the turn to a plan (for Oswald: wall, combo, protected combo, stax). */
-    public static final class Smistamento {
-        private Smistamento() {
-        }
-
-        public static String plan(final Player me) {
-            return OswaldPilot.active(me) ? OswaldPilot.plan(OswaldPilot.opp(me)).name() : OppRead.group(me);
-        }
-    }
-
-    /** Parietal lobe: plays that are worth more together. The other halves of a card's known combos. */
-    public static final class Sinergie {
-        private Sinergie() {
-        }
-
-        public static List<String> partners(final String card) {
-            return OppRead.partners(card);
-        }
-
-        /** The role of a card against this kind of opponent, as a weight: what to try first. */
-        public static int weight(final Player opponent, final String card) {
-            return OppRead.weight(opponent, card);
-        }
-    }
-
-    /** Frontal lobe: tries the choices on copies of the game and returns the one to play. */
-    public static final class Pensiero {
-        private Pensiero() {
-        }
-
-        public static String choose(final Player me, final List<String> choices, final String rulesPick, final boolean cast) {
-            return OswaldBranch.decide(OswaldBranch.study(me, choices, rulesPick, "brain", cast), rulesPick);
-        }
-    }
+    // Agisco (motor cortex: casts the card, chooses the targets) and Istinto (brainstem: the rules of the game and the
+    // base AI) are the engine itself, forge.ai.AiController: everything the areas above do not decide falls there.
 }
