@@ -234,10 +234,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .bd.at{background:#4a3f25;color:#f3dfa6;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pile{border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px;margin-bottom:10px;cursor:pointer}
 .pile .ocards{pointer-events:none}
-.pbtns{grid-template-columns:auto 1fr 1fr}
+.pbtns{grid-template-columns:46px auto 1fr 1fr}
 #b3{min-width:46px;font-size:20px}
 #b3.hide{display:none}
-.pbtns:has(#b3.hide){grid-template-columns:1fr 1fr}
+.pbtns:has(#b3.hide){grid-template-columns:46px 1fr 1fr}
 .cd.phased{opacity:.38;filter:grayscale(.6)}
 .cd .pt.loy,.tapw>.pt.loy{right:auto;left:2px;background:#2b2440;color:#e9dcff}
 .phases{cursor:pointer}
@@ -421,3 +421,13 @@ html,body{font-size:17px}
 /* readable text on busy generated buttons */
 [data-skin] .b-main{background:linear-gradient(rgba(0,0,0,.34),rgba(0,0,0,.5)),radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.18),transparent 60%),var(--i-btn) center/cover,var(--m2);color:#fff8ec;text-shadow:0 1px 2px #000,0 0 8px rgba(0,0,0,.8)}
 [data-skin] .chip.on,[data-skin] .phases .pill.on{background:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.45)),var(--i-btn) center/cover,var(--acc);color:#fff8ec;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8)}
+/* bug report: in the button row, and at the top left while a question covers that row */
+#bugBtn{flex:0 0 46px;min-width:46px;padding-left:0;padding-right:0;font-size:19px}
+.bugfab{display:none;position:fixed;left:10px;top:calc(14px + var(--safe-t));z-index:24;width:44px;height:44px;border-radius:50%;font-size:20px;background:var(--panel2);border:1px solid var(--line);box-shadow:0 3px 10px rgba(0,0,0,.6)}
+body.ingame #sheet.on ~ .bugfab{display:block}
+.bugover{z-index:35;align-items:flex-start;padding-top:calc(24px + var(--safe-t))}
+.bugover h2{font-size:26px}
+.bugover .note{padding:0 0 10px}
+.bugover textarea{width:100%;box-sizing:border-box;margin:0 0 12px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:inherit;font:inherit;font-size:16px;resize:none}
+.buglist{text-align:left;font-size:13.5px;max-height:22vh;overflow-y:auto;margin:0 0 12px}
+.buglist div{padding:3px 0;opacity:.85}

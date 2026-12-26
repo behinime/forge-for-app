@@ -49,6 +49,7 @@ import forge.game.ability.ApiType;
 import forge.game.cost.Cost;
 import forge.game.cost.CostPart;
 import forge.game.cost.CostTap;
+import forge.game.cost.CostTapType;
 import forge.game.event.GameEventCardStatsChanged;
 import forge.game.keyword.Keyword;
 import forge.game.keyword.KeywordInterface;
@@ -1722,6 +1723,49 @@ public abstract class SpellAbility extends CardTraitBase implements ISpellAbilit
     }
     public void setUndoable(boolean b) {
         undoable = b;
+    }
+
+    /** Like {@link #isUndoable()}, but tapping other permanents is fine too: see {@link #undoWithTaps()}. */
+    public boolean isUndoableWithTaps() {
+        if (!undoable || !getHostCard().isInPlay()) {
+            return false;
+        }
+        for (final CostPart part : payCosts.getCostParts()) {
+            if (!part.isUndoable() && !(part instanceof CostTapType)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Takes back a mana ability paid by tapping other permanents (Survivors' Encampment, Springleaf Drum).
+     * Only for a cancelled cast, where the triggers of those taps are dropped too: anywhere else
+     * the permanents would untap and still have triggered.
+     */
+    public boolean undoWithTaps() {
+        if (!isUndoableWithTaps() || !payCosts.hasSpecificCostType(CostTapType.class)) {
+            return false;
+        }
+        // the cost's own lists are already cleared by now, what was tapped is remembered here
+        final CardCollection tapped = new CardCollection(getPaidList("TappedCards"));
+        if (tapped.isEmpty()) {
+            return false;
+        }
+        for (final Card c : tapped) {
+            if (!c.isInPlay() || !c.isTapped()) {
+                return false;
+            }
+        }
+        if (!getActivatingPlayer().getManaPool().accountFor(getManaPart())) {
+            return false;
+        }
+        payCosts.refundPaidCost(hostCard);
+        for (final Card c : tapped) {
+            c.setTapped(false);
+        }
+        resetPaidHash();
+        return true;
     }
 
     public boolean undo() {

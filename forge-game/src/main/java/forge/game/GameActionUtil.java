@@ -1031,7 +1031,7 @@ public final class GameActionUtil {
 
         //ability.clearTargets();
         ability.resetOnceResolved();
-        payment.refundPayment();
+        payment.refundPayment(true);
 
         game.getStack().setFrozen(false);
         game.getTriggerHandler().clearWaitingTriggersFrom(waitingMark);

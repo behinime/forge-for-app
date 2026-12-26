@@ -32,11 +32,20 @@ public class AiCostDecision extends CostDecisionMakerBase {
     /** What the sacrifice parts decided so far have chosen: a permanent can be sacrificed for one of them only. */
     private final CardCollection sacrificed = new CardCollection();
 
+    /** Lets the person choose what to tap when their Auto button pays with a mana ability that taps other permanents. */
+    public interface TapChooser {
+        CardCollectionView choose(SpellAbility ability, CostTapType cost, CardCollection options, int amount);
+    }
+    /** Set only while a person's Auto payment runs, on that game's thread. */
+    public static final ThreadLocal<TapChooser> TAP_CHOOSER = new ThreadLocal<>();
+    private final boolean payMana;
+
     public AiCostDecision(Player ai0, SpellAbility sa, final boolean effect) {
         this(ai0, sa, effect, false);
     }
     public AiCostDecision(Player ai0, SpellAbility sa, final boolean effect, final boolean payMana) {
         super(ai0, effect, sa, sa.getHostCard());
+        this.payMana = payMana;
 
         discarded = new CardCollection();
         tapped = new CardCollection();
@@ -490,6 +499,18 @@ public class AiCostDecision extends CostDecisionMakerBase {
         } else {
             int c = cost.getAbilityAmount(ability);
             totap = ComputerUtil.chooseTapType(player, type, source, !cost.canTapSource, c, exclude, ability);
+            final TapChooser chooser = payMana ? TAP_CHOOSER.get() : null;
+            if (chooser != null && totap != null) {
+                CardCollection options = CardLists.getValidCards(player.getCardsIn(ZoneType.Battlefield), type.split(";"), player, source, ability);
+                options.removeAll(exclude);
+                options = CardLists.filter(options, CardPredicates.CAN_TAP);
+                if (!cost.canTapSource) {
+                    options.remove(source);
+                }
+                if (options.size() > c) {
+                    totap = chooser.choose(ability, cost, options, c);
+                }
+            }
         }
 
         if (totap == null) {

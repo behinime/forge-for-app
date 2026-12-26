@@ -49,6 +49,8 @@ public class DevServer {
                     res = String.valueOf(GameRecorder.clear());
                 } else if (fn.equals("note")) {
                     GameRecorder.note(o.get("text").getAsString());
+                } else if (fn.equals("bug")) {
+                    res = String.valueOf(GameRecorder.bug(o.get("text").getAsString(), o.get("shown").getAsString()));
                 } else if (fn.equals("training")) {
                     GameRecorder.training(o.get("text").getAsString());
                 } else if (fn.equals("unsent")) {

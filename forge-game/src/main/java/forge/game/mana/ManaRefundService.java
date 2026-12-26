@@ -18,8 +18,16 @@ public class ManaRefundService {
 
     private final SpellAbility sa;
 
+    /** The whole cast is cancelled, so permanents tapped for mana can be untapped too. */
+    private final boolean cancelledCast;
+
     public ManaRefundService(SpellAbility sa) {
+        this(sa, false);
+    }
+
+    public ManaRefundService(SpellAbility sa, boolean cancelledCast) {
         this.sa = sa;
+        this.cancelledCast = cancelledCast;
     }
 
     public void refundManaPaid() {
@@ -41,7 +49,7 @@ public class ManaRefundService {
         final List<SpellAbility> undone = Lists.newArrayList();
         for (final SpellAbility am : payingAbilities) {
             // What if am is owned by a different player?
-            if (am.undo()) {
+            if (am.undo() || cancelledCast && am.undoWithTaps()) {
                 undone.add(am);
             }
         }
@@ -50,7 +58,7 @@ public class ManaRefundService {
         for (final SpellAbility am : payingAbilities) {
             if (undone.contains(am)) {
                 // Recursively refund abilities that were used
-                new ManaRefundService(am).refundManaPaid();
+                new ManaRefundService(am, cancelledCast).refundManaPaid();
             } else {
                 // CR 733.1: a mana ability that could not be reversed keeps the mana
                 // spent on it, so the abilities that paid for it are not reversed either.

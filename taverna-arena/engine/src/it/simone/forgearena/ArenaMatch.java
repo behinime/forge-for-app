@@ -55,7 +55,7 @@ public final class ArenaMatch {
         GameRecorder.attach(m.getGame());
     }
 
-    public static final String VERSION = "2.16";
+    public static final String VERSION = "2.17";
 
     /** True when the deck's commander is one the pilots were trained on (Oswald and the metagame decks). */
     public static boolean trained(String deckText) {

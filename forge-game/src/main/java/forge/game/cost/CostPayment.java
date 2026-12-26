@@ -121,6 +121,11 @@ public class CostPayment extends ManaConversionMatrix {
      * </p>
      */
     public final void refundPayment() {
+        refundPayment(false);
+    }
+
+    /** @param cancelledCast the cast is rolled back together with the triggers that were waiting because of it */
+    public final void refundPayment(final boolean cancelledCast) {
         Card sourceCard = this.ability.getHostCard();
         for (final CostPart part : this.paidCostParts) {
             part.refund(sourceCard);
@@ -130,7 +135,7 @@ public class CostPayment extends ManaConversionMatrix {
             }
         }
 
-        new ManaRefundService(this.ability).refundManaPaid();
+        new ManaRefundService(this.ability, cancelledCast).refundManaPaid();
     }
 
     public boolean payCost(final CostDecisionMakerBase decisionMaker) {
@@ -180,6 +185,11 @@ public class CostPayment extends ManaConversionMatrix {
         // here without being set
         if (this.ability.getActivatingPlayer() == null) {
             this.ability.setActivatingPlayer(decisionMaker.getPlayer());
+        }
+
+        if (this.ability.isManaAbility()) {
+            // a mana ability is the same object every turn: forget what paid for it last time
+            this.ability.resetPaidHash();
         }
 
         Map<CostPart, PaymentDecision> decisions = Maps.newHashMap();

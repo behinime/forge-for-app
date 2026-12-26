@@ -3,6 +3,7 @@ package it.simone.forgearena;
 import forge.game.Game;
 import forge.game.GameLogEntry;
 import forge.game.GameLogEntryType;
+import forge.game.GameState;
 import forge.game.card.Card;
 import forge.game.player.Player;
 import forge.game.zone.ZoneType;
@@ -158,7 +159,7 @@ public final class GameRecorder {
                     + "\nprofilo=" + profile + "\npiloti=" + pilots + "\ntraining=" + training + "\ncomandante_umano=" + commander(myDeck)
                     + "\ncomandante_ia=" + commander(aiDeck) + "\n\n[MAZZO UMANO]\n" + myDeck.trim()
                     + "\n\n[MAZZO IA]\n" + aiDeck.trim()
-                    + "\n\n[EVENTI]\n# L = registro del motore, P = pensiero del pilota, S = stato a inizio turno e a fine partita, C = carte spostate (nomi inglesi)\n");
+                    + "\n\n[EVENTI]\n# L = registro del motore, P = pensiero del pilota, S = stato a inizio turno e a fine partita, C = carte spostate (nomi inglesi), B = bug segnalato dal giocatore (poi B+ = cosa vedeva, B= = partita in quel momento)\n");
             r.flush();
             current = r;
         } catch (IOException e) { current = null; }
@@ -225,6 +226,26 @@ public final class GameRecorder {
         try (Writer w = new OutputStreamWriter(new FileOutputStream(files[files.length - 1], true), StandardCharsets.UTF_8)) {
             w.write("\n[NOTA]\n" + text.trim() + "\n");
         } catch (IOException ignored) { }
+    }
+
+    /**
+     * A bug the person reports while playing: written at once in the game's file, with what the page was showing
+     * and the whole position in the engine's own state format, so it can be set up again on the bench.
+     */
+    public static synchronized boolean bug(String text, String shown) {
+        GameRecorder r = current;
+        if (r == null) return false;
+        r.pump();
+        r.flushMoves();
+        r.line("B " + (text == null || text.trim().isEmpty() ? "(senza descrizione)" : text.trim().replace('\n', ' ')));
+        if (shown != null) for (String l : shown.split("\n")) if (!l.trim().isEmpty()) r.line("B+ " + l.trim());
+        try {
+            GameState st = new GameState();
+            st.initFromGame(r.game);
+            for (String l : st.toString().split("\n")) if (!l.trim().isEmpty()) r.line("B= " + l.trim());
+        } catch (Throwable t) { r.line("B= stato non disponibile: " + t); }
+        r.flush();
+        return true;
     }
 
     /** The person's answers to the training questions about the game just played: appended to the newest file. */

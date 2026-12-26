@@ -1,6 +1,7 @@
 package forge.gamemodes.match.input;
 
 import com.google.common.collect.Lists;
+import forge.ai.AiCostDecision;
 import forge.ai.ComputerUtilMana;
 import forge.ai.PlayerControllerAi;
 import forge.card.ColorSet;
@@ -11,6 +12,8 @@ import forge.game.GameActionUtil;
 import forge.game.card.Card;
 import forge.game.card.CardView;
 import forge.game.card.CardCollection;
+import forge.game.card.CardCollectionView;
+import forge.game.cost.CostTapType;
 import forge.game.mana.ManaCostBeingPaid;
 import forge.game.player.PlaySpellAbility;
 import forge.game.player.Player;
@@ -397,10 +400,24 @@ public abstract class InputPayMana extends InputSyncronizedBase {
             final Runnable proc = () -> ComputerUtilMana.payManaCost(manaCost, saPaidFor, player, effect);
             //must run in game thread as certain payment actions can only be automated there
             game.getAction().invoke(() -> {
-                runAsAi(proc);
+                AiCostDecision.TAP_CHOOSER.set(this::chooseWhatToTap);
+                try {
+                    runAsAi(proc);
+                } finally {
+                    AiCostDecision.TAP_CHOOSER.remove();
+                }
                 onStateChanged();
             });
         }
+    }
+
+    /** Auto pays by itself, but which creature gets tapped (Survivors' Encampment, Springleaf Drum) is up to the player. */
+    private CardCollectionView chooseWhatToTap(final SpellAbility ability, final CostTapType cost, final CardCollection options, final int amount) {
+        final InputSelectCardsFromList inp = new InputSelectCardsFromList(getController(), amount, amount, options, ability);
+        inp.setCancelAllowed(false);
+        inp.setMessage(Localizer.getInstance().getMessage("lblSelectATargetToTap", cost.getDescriptiveType(), "%d"));
+        inp.showAndWait();
+        return new CardCollection(inp.getSelected());
     }
 
     protected void updateButtons() {

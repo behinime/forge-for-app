@@ -26,13 +26,15 @@ const Bridge = isAndroid ? {
   logCount() { try { return Promise.resolve(Arena.logCount ? Arena.logCount() : 0); } catch (e) { return Promise.resolve(0); } },
   exportLogs() { if (Arena.exportLogs) Arena.exportLogs(); },
   clearLogs() { try { return Promise.resolve(Arena.clearLogs ? Arena.clearLogs() : 0); } catch (e) { return Promise.resolve(0); } },
-  note(text) { try { if (Arena.note) Arena.note(text); } catch (e) {} }
+  note(text) { try { if (Arena.note) Arena.note(text); } catch (e) {} },
+  bug(text, shown) { try { return Promise.resolve(!!(Arena.bug && Arena.bug(text, shown))); } catch (e) { return Promise.resolve(false); } }
 } : {
   trained(deck) { return this.post({fn: 'trained', deck}).then(r => r.json()).catch(() => false); },
   logCount() { return this.post({fn: 'logCount'}).then(r => r.json()).catch(() => 0); },
   exportLogs() { this.post({fn: 'exportLogs'}).then(r => r.json()).then(v => window.onLogsExported(String(v))).catch(() => window.onLogsExported('errore')); },
   clearLogs() { return this.post({fn: 'clearLogs'}).then(r => r.json()).catch(() => 0); },
   note(text) { this.post({fn: 'note', text}); },
+  bug(text, shown) { return this.post({fn: 'bug', text, shown}).then(r => r.json()).catch(() => false); },
   prepare() { setTimeout(() => window.onReady('motore di prova'), 50); this.poll(); },
   post(o) { return fetch('/api/call', {method: 'POST', body: JSON.stringify(o)}); },
   start(my, ai, prof, training) { this.post({fn: 'start', my, ai, profile: prof, training: !!training}); },
@@ -54,6 +56,7 @@ window.onReady = s => { engineReady = true; $('#engineStatus').textContent = '';
 window.onError = s => { $('#engineStatus').textContent = 'Errore del motore: ' + s.split('\n')[0]; console.error(s); };
 window.onArena = raw => { try { handle(JSON.parse(raw)); } catch (e) { console.error(e, raw); } };
 window.handleAndroidBack = () => {
+  if ($('#bugOver')) { closeBug(); return true; }
   if ($('#zoom').classList.contains('on')) { closeZoom(); return true; }
   if ($('.over') && $('#ovHome')) { $('#ovHome').click(); return true; }
   if ($('#sheet').classList.contains('on') && !sheetLocked) { const wasLeave = !!$('#leaveYes'); closeSheet(); if (wasLeave && pendingAsk) renderAsk(pendingAsk); return true; }
@@ -65,6 +68,7 @@ window.handleAndroidBack = () => {
 /* ------------------------------------------------------------------ navigation */
 let cur = 'scrHome'; const hist = [];
 function show(id, push = true) {
+  document.body.classList.toggle('ingame', id === 'scrGame');
   if (push && cur !== id) hist.push(cur);
   $$('.screen').forEach(s => s.classList.toggle('is-active', s.id === id));
   cur = id;
@@ -880,6 +884,30 @@ function recordLeave() {
   if (gameMeta) { history.unshift({r: 'l', ai: gameMeta.ai, turn: (G && G.turn) || 0, at: Date.now()}); history = history.slice(0, 50); LS.set('ta_hist_v1', history); gameMeta = null; }
   LS.set('ta_running', null);
 }
+/* a bug noted while playing goes straight into the game's file, with what the page shows at that moment */
+let bugs = [], bugTrail = [];
+{ const act = Bridge.action.bind(Bridge); Bridge.action = o => { bugTrail.push('tocco: ' + JSON.stringify(o) + (o && o.id !== undefined && nameById[o.id] ? ' ' + nameById[o.id] : '')); bugTrail = bugTrail.slice(-12); act(o); }; }
+function bugShown() {
+  const one = e => ((e && e.innerText) || '').replace(/\s+/g, ' ').trim();
+  const out = [`turno ${G ? G.turn : '?'} fase ${G ? G.phase : '?'} ${G && G.active === myId ? '(del giocatore)' : "(dell'IA)"}`, 'messaggio: ' + one($('#pmsg')), 'tasti: ' + ['#b3', '#b2', '#b1'].map(q => $(q)).filter(b => b && !b.classList.contains('hide')).map(one).join(' | ')];
+  if ($('#sheet').classList.contains('on')) out.push('foglio aperto: ' + one($('#sheetBody')).slice(0, 900));
+  if ($('#stack') && one($('#stack'))) out.push('pila: ' + one($('#stack')).slice(0, 600));
+  return out.concat(bugTrail).join('\n');
+}
+function closeBug() { const o = $('#bugOver'); if (o) o.remove(); }
+function bugSheet() {
+  if (cur !== 'scrGame' || $('#bugOver')) return;
+  const shown = bugShown(), o = document.createElement('div'); o.className = 'over bugover'; o.id = 'bugOver';
+  o.innerHTML = `<div class="panel box"><h2>Segnala un bug</h2><p class="note">Scrivi cosa non va. Salvo da solo anche il momento della partita, poi parte con «Invia i dati».</p>
+    <textarea id="bugTxt" rows="3" placeholder="Es.: ho toccato la terra e non è successo niente"></textarea>
+    ${bugs.length ? `<div class="buglist"><b>Già in coda in questa partita: ${bugs.length}</b>${bugs.map(b => `<div>T${b.turn} · ${esc(b.text || 'senza descrizione')}</div>`).join('')}</div>` : ''}
+    <div class="grid2"><button class="btn b-ghost sm" id="bugNo">Annulla</button><button class="btn b-main sm" id="bugYes">Metti in coda</button></div></div>`;
+  document.body.appendChild(o);
+  $('#bugNo').onclick = closeBug;
+  $('#bugYes').onclick = () => { const text = $('#bugTxt').value.trim(), turn = G ? G.turn : 0; $('#bugYes').disabled = true; Bridge.bug(text, shown).then(ok => { closeBug(); if (ok) bugs.push({turn, text}); toast(ok ? 'Bug in coda: parte con i dati della partita' : 'Non sono riuscito a salvarlo: la partita non è registrata', 3000); }); };
+}
+$('#bugBtn').onclick = bugSheet; $('#bugFab').onclick = bugSheet;
+
 function confirmLeave() {
   openSheet(`<div class="sh-head"><h2>Lasci la partita?</h2><p>Se esci adesso la partita conta come persa.</p></div>
   <div class="sh-foot"><button class="btn b-ghost" id="leaveNo">Resta</button><button class="btn b-mull" id="leaveYes">Abbandona</button></div>`);
@@ -889,7 +917,7 @@ function confirmLeave() {
 
 function handle(m) {
   switch (m.t) {
-    case 'start': myId = m.me; pendingAsk = null; stopsSent = false; if (settings.stops) { sendStops(); stopsSent = true; } break;
+    case 'start': bugs = []; bugTrail = []; closeBug(); myId = m.me; pendingAsk = null; stopsSent = false; if (settings.stops) { sendStops(); stopsSent = true; } break;
     case 'state': if (cur !== 'scrGame' || leaving) break; if (/^Priorit/.test(m.prompt || '') && !(m.stack || []).length && !(modeSeq.t && Date.now() - modeSeq.t < 2500)) modeSeq = {}; if (m.turn && (!G || G.turn !== m.turn)) { const rr = LS.get('ta_running', null); if (rr) { rr.turn = m.turn; LS.set('ta_running', rr); } } G = m; if (m.me >= 0) myId = m.me; if (!stopsSent && settings.stops) { sendStops(); stopsSent = true; } renderGame(); break;
     case 'ask': if (cur !== 'scrGame' || leaving) { pendingAsk = null; break; } if (!(m.kind === 'choose' && /modalit/i.test(cleanText(m.title || '')))) modeSeq = {};
     if (m.kind === 'choose' && /modalit/i.test(cleanText(m.title || ''))) { const k = m.title; modeSeq = modeSeq.k === k && Date.now() - modeSeq.t < 60000 ? {k, n: modeSeq.n + 1, t: Date.now()} : {k, n: 1, t: Date.now()}; m.title = cleanText(k) + ' (scelta ' + modeSeq.n + ')'; } pendingAsk = m; renderAsk(m); $('#pmsg').textContent = 'Rispondi alla domanda qui sotto.'; break;
@@ -2048,13 +2076,14 @@ function gameOver(m) {
   LS.set('ta_running', null);
   if (gameMeta) { history.unshift({r, ai: gameMeta.ai, turn: m.turn, at: Date.now()}); history = history.slice(0, 50); LS.set('ta_hist_v1', history); gameMeta = null; }
   if (leaving || cur !== 'scrGame') { leaving = false; if (cur === 'scrHome') renderHome(); return; }
-  closeSheet();
+  closeSheet(); closeBug();
   const training = trainingGame; trainingGame = false;
   const TA = 'width:100%;box-sizing:border-box;margin:0 0 12px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:inherit;font:inherit;font-size:13.5px;resize:none';
   const o = document.createElement('div'); o.className = 'over';
   o.innerHTML = `<div class="panel box"><span class="kicker">Turno ${m.turn}</span><h2>${r === 'w' ? 'Hai vinto!' : r === 'l' ? 'Hai perso' : 'Pareggio'}</h2><p class="note" style="padding:0 0 14px">${r === 'w' ? "L'IA è a terra. Un'altra?" : r === 'l' ? "L'IA ha avuto la meglio. Rivincita?" : 'Nessun vincitore. Rivincita?'}</p>
     ${training ? `<div style="text-align:left;max-height:46vh;overflow-y:auto;margin:0 0 12px"><div class="note" style="padding:0 0 8px">Modalità training: racconta la partita. Scorri le domande e rispondi a quelle che vuoi: puoi lasciare vuote le altre.</div>${TRAIN_Q.map((q, i) => `<label style="display:block;font-size:13.5px;font-weight:700;margin:0 0 4px">${i + 1}. ${q[1]}</label>` + (q[2] ? `<div class="chips ovR" data-k="${q[0]}" style="padding:0 0 12px;justify-content:flex-start">${[1, 2, 3, 4, 5].map(v => `<button class="chip" data-v="${v}" style="min-width:42px">${v}</button>`).join('')}</div>` : `<textarea class="ovQ" data-k="${q[0]}" rows="2" style="${TA}"></textarea>`)).join('')}</div>`
       : `<textarea id="ovNote" rows="2" placeholder="Nota per allenare l'IA (facoltativa): cosa ha sbagliato, cosa ha fatto bene" style="${TA}"></textarea>`}
+    ${bugs.length ? `<p class="note" style="padding:0 0 12px">🐞 ${bugs.length === 1 ? 'Un bug segnalato, già salvato' : bugs.length + ' bug segnalati, già salvati'} nei dati di questa partita.</p>` : ''}
     <div class="grid2"><button class="btn b-ghost sm" id="ovHome">Home</button><button class="btn b-main sm" id="ovAgain">Rivincita</button></div></div>`;
   document.body.appendChild(o);
   o.querySelectorAll('.ovR .chip').forEach(c => c.onclick = () => { const was = c.classList.contains('on'); c.parentNode.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); if (!was) c.classList.add('on'); });

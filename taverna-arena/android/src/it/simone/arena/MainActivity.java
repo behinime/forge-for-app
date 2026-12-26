@@ -266,6 +266,12 @@ public class MainActivity extends Activity {
             try { return it.simone.forgearena.GameRecorder.clear(); } catch (Throwable t) { return 0; }
         }
 
+        /** A bug reported while playing: goes into the game's file with the position of that moment. */
+        @JavascriptInterface
+        public boolean bug(final String text, final String shown) {
+            try { return it.simone.forgearena.GameRecorder.bug(text, shown); } catch (Throwable ignored) { return false; }
+        }
+
         @JavascriptInterface
         public void note(final String text) {
             try { it.simone.forgearena.GameRecorder.note(text); } catch (Throwable ignored) { }
